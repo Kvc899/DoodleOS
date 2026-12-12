@@ -1,9 +1,9 @@
 <div align="center">
 
-<a href="https://doodleos.kvchub.com/"><picture>
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="os/docs/front/hero-dark.png">
   <img src="os/docs/front/hero-light.png" alt="DoodleOS. Your computer, but brighter. The Spotlight search and the Virus Protection page in Settings." width="100%">
-</picture></a>
+</picture>
 
 <br>
 
@@ -169,21 +169,10 @@ DoodleOS saves a copy of the system before each update. Your own files are never
 
 Before a program opens for the first time, **App Check** looks at where it came from and what's inside:
 
-```mermaid
-flowchart LR
-  A["📥 You open a program"] --> B{"🦠 Is it clean?"}
-  B -- no --> Q["🔐 Locked away in quarantine"]
-  B -- yes --> C{"✍️ Do we know who made it?"}
-  C -- yes --> S["✅ It opens in its sandbox"]
-  C -- no --> W["✋ It waits for your OK"]
-  W -- "Open Anyway" --> S
-  classDef sun fill:#F5E636,stroke:#403A1B,color:#403A1B
-  classDef paper fill:#FFF8A8,stroke:#403A1B,color:#403A1B
-  classDef olive fill:#403A1B,stroke:#F5E636,color:#FFF8A8
-  class A,S sun
-  class B,C paper
-  class Q,W olive
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="os/docs/front/check-dark.png">
+  <img src="os/docs/front/check-light.png" alt="You open a program. If it isn't clean, it's locked away in quarantine. If it's clean and DoodleOS knows who made it, it opens in its own sandbox. If nobody knows who made it, it waits until you choose Open Anyway." width="100%">
+</picture>
 
 * **Two virus engines:** ClamAV's 3.6 million signatures, plus DoodleOS's own checks for disguised programs
 * **Private by design:** App Check works offline and never reports what you open. The AI answers on your own computer

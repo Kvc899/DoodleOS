@@ -1,5 +1,5 @@
 <!doctype html><meta charset=utf-8>
-<!-- The pictures at the top of the GitHub page. Open with #hero-light, #hero-dark, #steps-light, #cards-light or #cards-dark;
+<!-- The pictures at the top of the GitHub page. Open with #hero-light, #hero-dark, #steps-light, #cards-light, #cards-dark, #check-light or #check-dark;
      make.sh turns each into a PNG next to this file. -->
 <style>
 @font-face{font-family:Outfit;src:url(../../website/public/fonts/Outfit.woff2);font-weight:100 900}
@@ -31,6 +31,11 @@ h1,h2,h3{font-family:Outfit;letter-spacing:-.025em;line-height:1.02}
 .c h3{font-size:30px;font-weight:650;margin:24px 0 10px}.c p{font-size:18px;line-height:1.45;color:var(--soft)}
 .c.y{background:#F5E636;border-color:#F5E636;color:#403A1B}.c.y p{color:#5a5220}.c.y i{background:#FFF8A8}
 .c.o{background:#403A1B;border-color:#403A1B;color:#FFF8A8}.c.o p{color:#e2dbac}
+/* App Check */
+.check{height:430px;padding:0 40px}.check svg{position:absolute;inset:0;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
+.n{position:absolute;width:250px;height:120px;border-radius:24px;padding:22px 24px;background:var(--card);border:1px solid var(--line)}.n h3{font-size:24px;font-weight:650}.n p{font-size:16px;line-height:1.35;color:var(--soft);margin-top:8px}
+.n.y{background:#F5E636;border-color:#F5E636;color:#403A1B}.n.y p{color:#5a5220}.n.o{background:#403A1B;border-color:#403A1B;color:#FFF8A8}.n.o p{color:#e2dbac}.dark .n.o{border-color:#6b6230}
+.l{position:absolute;font:600 16px Inter;background:var(--bg);color:var(--ink);padding:2px 8px;transform:translate(-50%,-50%)}
 </style><body>
 <section class="a hero" id=hero><div class=t><div class=brand><img src="../../website/public/img/logo.svg">DoodleOS</div><h1>Your<br>computer,<br>but <em>brighter.</em></h1><p>A free operating system for PCs, with search, apps, virus protection and an AI that runs on it.</p></div>
 <img class="s s1" data-l=settings-virus data-d=settings-dark><div class="s s2"></div></section>
@@ -42,7 +47,14 @@ h1,h2,h3{font-family:Outfit;letter-spacing:-.025em;line-height:1.02}
 <div class=c><i><svg viewBox="0 0 24 24"><path d="M4 8h16l-1 12H5z"/><path d="M8 8a4 4 0 018 0"/></svg></i><h3>Thousands of apps</h3><p>From Flathub, and many Windows programs run too.</p></div>
 <div class="c o"><i><svg viewBox="0 0 24 24"><path d="M4 5v5h5"/><path d="M4.5 10A8 8 0 1112 20"/></svg></i><h3>Updates you can undo</h3><p>A snapshot comes first, so a bad update can be taken back.</p></div>
 <div class="c y"><i><svg viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg></i><h3>Make your own apps</h3><p>HTML, CSS and JavaScript, with an SDK for every computer.</p></div>
-</section><script>
+</section><section class="a check" id=check><svg viewBox="0 0 1280 430"><path d="M290 112H338l-9-8m9 8l-9 8M600 112H648l-9-8m9 8l-9 8M910 112H978l-9-8m9 8l-9 8M475 172V248l-8-9m8 9l8-9M785 172V248l-8-9m8 9l8-9M910 312H1110V182l-8 9m8-9l8 9"/></svg>
+<div class="n y" style="left:40px;top:52px"><h3>You open it</h3><p>A program from the web, for the first time</p></div>
+<div class=n style="left:350px;top:52px"><h3>Is it clean?</h3><p>Two virus engines look inside</p></div>
+<div class=n style="left:660px;top:52px"><h3>Who made it?</h3><p>App Store, a signature or someone you trust</p></div>
+<div class="n y" style="left:990px;top:52px"><h3>It opens</h3><p>In its own sandbox</p></div>
+<div class="n o" style="left:350px;top:258px"><h3>Locked away</h3><p>Sealed in quarantine, so it can't run</p></div>
+<div class="n o" style="left:660px;top:258px"><h3>It waits for you</h3><p>You decide in Settings, and can say no</p></div>
+<span class=l style="left:475px;top:206px">no</span><span class=l style="left:785px;top:206px">unknown</span><span class=l style="left:1010px;top:312px">Open Anyway</span></section><script>
 const d=location.hash.includes('dark');if(d)document.body.className='dark';document.querySelectorAll('[data-l]').forEach(i=>i.src='../../website/public/img/'+(d?i.dataset.d:i.dataset.l)+'.png')
 const p=document.querySelector('.s2');if(p)p.style.backgroundImage=`url(../../website/public/img/spotlight${d?'-dark':''}.png)`
-const w=location.hash.match(/(hero|steps|cards)/)[1];document.querySelectorAll('section').forEach(s=>s.id!==w&&s.remove())</script>
+const w=location.hash.match(/(hero|steps|cards|check)/)[1];document.querySelectorAll('section').forEach(s=>s.id!==w&&s.remove())</script>
