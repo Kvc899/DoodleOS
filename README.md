@@ -109,17 +109,12 @@ It takes about ten minutes. After the restart, a short setup helps you with Wi-F
 3. Open **Settings › AI** if you'd like the built-in AI. It recommends a model that fits your computer.
 4. Open **Settings › Appearance** to choose light, dark or automatic.
 
-<details>
-<summary><b>🛟 Something went wrong after an update?</b></summary>
-
-<br>
+### 🛟 Something went wrong after an update?
 
 DoodleOS saves a copy of the system before each update. Your own files are never touched when you go back.
 
 * Open **Settings › Software Update › Undo last update** and restart, or
 * if the computer won't start, press <kbd>Esc</kbd> a few times while it starts and choose **Undo last update**.
-
-</details>
 
 📖 More detail is in the [install guide](os/docs/INSTALL.md).
 

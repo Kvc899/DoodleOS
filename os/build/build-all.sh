@@ -91,4 +91,4 @@ for a in $arches; do
   echo "== image ($a)"
   OUT="$OUT" bash "$OS/build/build-iso.sh" "$a" "$OUT"
 done
-ls -la "$OUT"/*.iso "$OUT"/*.deb 2>/dev/null
+ls -la "$OUT"/*.iso "$OUT"/*.deb 2>/dev/null || true      # `packages` makes no ISO, and that isn't a failure
