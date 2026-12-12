@@ -113,6 +113,36 @@ class GitHubTests(unittest.TestCase):
         (self.t / "token").write_text(TOKEN)
         self.assertIn("refusing to send the token", self.run_("check", "ada/DoodleOS").stderr)
 
+    @unittest.skipUnless(shutil.which("shasum"), "needs shasum")
+    def test_downloads(self):
+        """The whole command, in a UTF-8 terminal: both ISOs, their checksums and the two scripts; a damaged ISO isn't sent."""
+        os_, isos = self.t / "os", self.t / "isos"
+        for d in (os_ / "packaging", os_ / "install", isos):
+            d.mkdir(parents=True)
+        for f in ("packaging/publish-github.sh", "packaging/github-release.py", "install/from-windows.ps1", "install/from-linux.sh"):
+            shutil.copy(ROOT / f, os_ / f)
+        conf = os_ / "packaging" / "release.conf"
+        conf.write_text("GITHUB_REPO=ada/DoodleOS\nRELEASE=1.0\nVERSION=1.02\nSITE_URL=https://example.com/\n")
+        for a in ("amd64", "arm64"):
+            iso = isos / f"doodleos-1.0-{a}.iso"
+            iso.write_bytes(a.encode() * 1000)
+            (isos / (iso.name + ".sha256")).write_text(f"{hashlib.sha256(iso.read_bytes()).hexdigest()}  {iso.name}\n")
+        run = lambda: subprocess.run(["/bin/sh", str(os_ / "packaging" / "publish-github.sh"), "downloads", str(isos)],
+                                     env={**self.env, "LC_ALL": "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"}, capture_output=True, text=True)
+        r = run()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(self.s.releases[0]["draft"])
+        self.assertEqual(sorted(self.s.assets), ["doodleos-1.0-amd64.iso", "doodleos-1.0-amd64.iso.sha256", "doodleos-1.0-arm64.iso",
+                                                 "doodleos-1.0-arm64.iso.sha256", "from-linux.sh", "from-windows.ps1"])
+        self.s.log.clear()
+        (isos / "doodleos-1.0-arm64.iso").write_bytes(b"damaged")
+        r = run()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("doesn't match", r.stderr)
+        self.assertEqual(self.s.log, [])
+        conf.write_text("GITHUB_REPO=ada/DoodleOS\nRELEASE=1.0\n")          # stopping on an unset variable is a failure too
+        self.assertNotEqual(run().returncode, 0)
+
     @unittest.skipUnless(shutil.which("git") and shutil.which("awk"), "needs git")
     def test_source(self):
         """An empty repository gets one commit, the same source isn't sent twice, and somebody else's repository stays as it was."""
@@ -120,9 +150,11 @@ class GitHubTests(unittest.TestCase):
         (os_ / "packaging").mkdir(parents=True)
         for f in ("publish-github.sh", "github-release.py"):
             shutil.copy(ROOT / "packaging" / f, os_ / "packaging" / f)
-        (os_ / "packaging" / "release.conf").write_text("GITHUB_REPO=ada/DoodleOS\nRELEASE=1.0\nVERSION=1.02\nSITE_URL=https://example.com/\n")
+        (os_ / "packaging" / "release.conf").write_text("GITHUB_REPO=ada/DoodleOS\nRELEASE=1.0\nVERSION=1.02\nSITE_URL=https://example.com/\nDEV_SITE_URL=https://dev.example.com/\nDOWNLOADS_URL=https://example.com/d\n")
+        (os_ / "docs" / "front").mkdir(parents=True)
+        (os_ / "docs" / "front" / "page.md").write_text("# %%VERSION%% %%REPO%% %%SITE%%/x\n")
         fake = os_ / "packaging" / "publish-source.sh"
-        fake.write_text('#!/bin/sh\nmkdir -p "$2/os/packaging"; printf -- "---\\nlicense: other\\n---\\n\\n# Title\\n\\n---\\nend\\n" > "$2/README.md"; echo x > "$2/os/packaging/release.conf"; echo "2 files"\n')
+        fake.write_text('#!/bin/sh\nmkdir -p "$2/os/packaging"; echo old > "$2/README.md"; echo x > "$2/os/packaging/release.conf"; echo "2 files"\n')
         fake.chmod(0o755)
         git = lambda *a, d=self.t: subprocess.run(["git", "-C", str(d), *a], check=True, capture_output=True, text=True).stdout
         git("init", "-q", "--bare", "up.git")
@@ -131,7 +163,7 @@ class GitHubTests(unittest.TestCase):
         r = run()
         self.assertEqual(r.returncode, 0, r.stderr)
         up = self.t / "up.git"
-        self.assertEqual(git("show", "main:README.md", d=up), "# Title\n\n---\nend\n")
+        self.assertEqual(git("show", "main:README.md", d=up), "# 1.02 https://github.com/ada/DoodleOS https://example.com/x\n")
         self.assertRegex(git("log", "main", "--format=%an %ae", d=up), r"^DoodleOS noreply@")
         self.assertIn("up to date", run().stdout)
         self.assertEqual(len(re.findall("commit", git("log", "main", d=up))), 1)

@@ -1,0 +1,48 @@
+<!doctype html><meta charset=utf-8>
+<!-- The pictures at the top of the GitHub page. Open with #hero-light, #hero-dark, #steps-light, #cards-light or #cards-dark;
+     make.sh turns each into a PNG next to this file. -->
+<style>
+@font-face{font-family:Outfit;src:url(../../website/public/fonts/Outfit.woff2);font-weight:100 900}
+@font-face{font-family:Inter;src:url(../../website/public/fonts/Inter.woff2);font-weight:100 900}
+*{box-sizing:border-box;margin:0}html,body{background:transparent}body{width:1280px;font-family:Inter;-webkit-font-smoothing:antialiased}
+.a{--ink:#403A1B;--soft:#6f6844;--bg:#F2F1E6;--card:#fff;--line:#e2dfcc}.dark .a,.a.dark{--ink:#F7F4DE;--soft:#bdb68d;--bg:#1C1A0C;--card:#2a2711;--line:#403a1b}
+.a{color:var(--ink);background:var(--bg);border-radius:28px;position:relative;overflow:hidden;width:1280px}
+h1,h2,h3{font-family:Outfit;letter-spacing:-.025em;line-height:1.02}
+/* hero */
+.hero{height:640px}
+.hero:before{content:"";position:absolute;right:-220px;top:-320px;width:1000px;height:1000px;background:radial-gradient(closest-side,rgba(245,230,54,.95),rgba(245,230,54,0))}
+.hero:after{content:"";position:absolute;left:-300px;bottom:-420px;width:820px;height:820px;background:radial-gradient(closest-side,#FFF8A8,rgba(255,248,168,0))}
+.dark .hero:before{opacity:.5}.dark .hero:after{opacity:.16}
+.hero .t{position:absolute;left:64px;top:74px;width:520px;z-index:2}
+.brand{display:flex;gap:16px;align-items:center;font:700 34px Outfit;letter-spacing:-.02em}.brand img{width:60px}
+.hero h1{font-size:80px;font-weight:700;line-height:1.14;margin-top:40px;white-space:nowrap}.hero h1 em{font-style:normal;background:#F5E636;color:#403A1B;border-radius:18px;padding:0 14px 8px;line-height:1;display:inline-block}
+.hero p{font-size:23px;line-height:1.45;color:var(--soft);margin-top:26px;width:430px}
+.hero .s{position:absolute;z-index:2;border-radius:16px;box-shadow:0 30px 70px -18px rgba(40,35,5,.55),0 0 0 1px rgba(64,58,27,.12)}
+.s1{width:860px;left:640px;top:56px}.s2{width:476px;height:296px;left:590px;top:304px;z-index:3!important;background-size:1008px;background-position:-266px -101px;border-radius:15px!important}.dark .s2{height:241px;top:350px}
+/* steps */
+.steps{height:300px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding:28px;background:#F5E636!important;color:#403A1B}
+.st{background:#FFFDF0;border-radius:20px;padding:26px 24px}.st b{display:grid;place-items:center;width:46px;height:46px;border-radius:15px;background:#403A1B;color:#F5E636;font:700 24px Outfit}
+.st h3{font-size:27px;font-weight:650;margin:22px 0 10px}.st p{font-size:17px;line-height:1.45;color:#6f6844}
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;background:transparent!important;border-radius:0}
+.c{height:262px;border-radius:26px;padding:30px;background:var(--bg);position:relative;overflow:hidden;border:1px solid var(--line)}
+.c i{display:grid;place-items:center;width:58px;height:58px;border-radius:19px;background:#F5E636}
+.c i svg{width:32px;height:32px;fill:none;stroke:#403A1B;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c h3{font-size:30px;font-weight:650;margin:24px 0 10px}.c p{font-size:18px;line-height:1.45;color:var(--soft)}
+.c.y{background:#F5E636;border-color:#F5E636;color:#403A1B}.c.y p{color:#5a5220}.c.y i{background:#FFF8A8}
+.c.o{background:#403A1B;border-color:#403A1B;color:#FFF8A8}.c.o p{color:#e2dbac}
+</style><body>
+<section class="a hero" id=hero><div class=t><div class=brand><img src="../../website/public/img/logo.svg">DoodleOS</div><h1>Your<br>computer,<br>but <em>brighter.</em></h1><p>A free operating system for PCs, with search, apps, virus protection and an AI that runs on it.</p></div>
+<img class="s s1" data-l=settings-virus data-d=settings-dark><div class="s s2"></div></section>
+<section class="a steps" id=steps><div class=st><b>1</b><h3>Get it</h3><p>Run one line on Windows or Linux, or write a USB stick.</p></div><div class=st><b>2</b><h3>Restart</h3><p>The installer starts. From a USB stick you can try DoodleOS first.</p></div><div class=st><b>3</b><h3>Choose</h3><p>Keep your system next to it, or replace it. Encrypt it if you like.</p></div><div class=st><b>4</b><h3>Say hello</h3><p>Set up Wi-Fi, the look and, if you want one, the AI.</p></div></section>
+<section class="a cards" id=cards>
+<div class="c y"><i><svg viewBox="0 0 24 24"><circle cx=11 cy=11 r=7 /><path d="M16.5 16.5L21 21"/></svg></i><h3>Find anything</h3><p>One shortcut for apps, settings, files, sums and the web.</p></div>
+<div class=c><i><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></i><h3>Protected from day one</h3><p>An antivirus, a firewall and a sandbox around every app from the web.</p></div>
+<div class="c o"><i><svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg></i><h3>An AI that stays home</h3><p>Optional. It runs on your computer, even without internet.</p></div>
+<div class=c><i><svg viewBox="0 0 24 24"><path d="M4 8h16l-1 12H5z"/><path d="M8 8a4 4 0 018 0"/></svg></i><h3>Thousands of apps</h3><p>From Flathub, and many Windows programs run too.</p></div>
+<div class="c o"><i><svg viewBox="0 0 24 24"><path d="M4 5v5h5"/><path d="M4.5 10A8 8 0 1112 20"/></svg></i><h3>Updates you can undo</h3><p>A snapshot comes first, so a bad update can be taken back.</p></div>
+<div class="c y"><i><svg viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg></i><h3>Make your own apps</h3><p>HTML, CSS and JavaScript, with an SDK for every computer.</p></div>
+</section><script>
+const d=location.hash.includes('dark');if(d)document.body.className='dark';document.querySelectorAll('[data-l]').forEach(i=>i.src='../../website/public/img/'+(d?i.dataset.d:i.dataset.l)+'.png')
+const p=document.querySelector('.s2');if(p)p.style.backgroundImage=`url(../../website/public/img/spotlight${d?'-dark':''}.png)`
+const w=location.hash.match(/(hero|steps|cards)/)[1];document.querySelectorAll('section').forEach(s=>s.id!==w&&s.remove())</script>

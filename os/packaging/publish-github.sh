@@ -11,14 +11,17 @@ OS=$(cd "$(dirname "$0")/.." && pwd)
 die() { echo "publish-github: $*" >&2; exit 1; }
 gh() { python3 "$OS/packaging/github-release.py" "$@"; }
 [ -n "${GITHUB_REPO:-}" ] || die "set GITHUB_REPO in packaging/release.conf first."
-W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; trap 'exit 130' INT TERM HUP
+# Only a run that got to the end counts as a success: the Mac's sh forgets the failure when it stops on an unset variable.
+W=$(mktemp -d); OK=; trap 'rm -rf "$W"; [ -n "$OK" ] || exit 1' EXIT; trap 'exit 130' INT TERM HUP
 
 case ${1:-} in
 source)
   gh check "$GITHUB_REPO"
   "$OS/packaging/publish-source.sh" --local "$W/src" | sed -n 1p
-  awk 'NR==1 && $0=="---" {skip=1; next} skip && $0=="---" {skip=0; next} !skip' "$W/src/README.md" | sed '/./,$!d' > "$W/readme"   # Hugging Face's header
-  mv "$W/readme" "$W/src/README.md"
+  # GitHub has a front page of its own (docs/front: page.md, and art.html that its pictures are drawn from)
+  sed -e "s|%%RELEASE%%|$RELEASE|g" -e "s|%%VERSION%%|$VERSION|g" -e "s|%%SITE%%|${SITE_URL%/}|g" -e "s|%%DEV%%|${DEV_SITE_URL%/}|g" \
+      -e "s|%%BASE%%|${DOWNLOADS_URL%/}|g" -e "s|%%REPO%%|https://github.com/$GITHUB_REPO|g" "$OS/docs/front/page.md" > "$W/src/README.md"
+  ! grep -n '%%[A-Z_]*%%' "$W/src/README.md" >&2 || die "a placeholder in docs/front/page.md wasn't filled in"
   # No personal git settings: the commits carry no name or e-mail of yours. The token goes in through the environment, unseen by `ps`.
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
   export GIT_AUTHOR_NAME=DoodleOS GIT_AUTHOR_EMAIL=noreply@doodleos.invalid GIT_COMMITTER_NAME=DoodleOS GIT_COMMITTER_EMAIL=noreply@doodleos.invalid
@@ -35,7 +38,7 @@ source)
   git ls-files -z | xargs -0 rm -f
   cp -R "$W/src/." .
   git add -A
-  if git diff --cached --quiet 2>/dev/null && git rev-parse -q --verify HEAD >/dev/null; then echo "The source on GitHub is up to date."; exit 0; fi
+  if git diff --cached --quiet 2>/dev/null && git rev-parse -q --verify HEAD >/dev/null; then echo "The source on GitHub is up to date."; OK=1; exit 0; fi
   git commit -q -m "${MESSAGE:-DoodleOS $VERSION}"
   git push -q origin HEAD:refs/heads/main
   echo "Published: https://github.com/$GITHUB_REPO" ;;
@@ -45,7 +48,7 @@ downloads)
   for a in amd64 arm64; do
     iso=doodleos-$RELEASE-$a.iso
     [ -s "$DIR/$iso" ] && [ -s "$DIR/$iso.sha256" ] || die "$DIR needs $iso and $iso.sha256"
-    echo "Checking $iso…"
+    echo "Checking ${iso}…"
     (cd "$DIR" && shasum -a 256 -c "$iso.sha256" >/dev/null) || die "$iso doesn't match $iso.sha256"
     set -- "$@" "$DIR/$iso" "$DIR/$iso.sha256"
   done
@@ -65,3 +68,4 @@ EOF
 -h|--help|'') sed -n '2,/^set -eu/{/^#/s/^# \{0,1\}//p;}' "$0" ;;
 *) die "unknown command: $1 (see --help)" ;;
 esac
+OK=1
