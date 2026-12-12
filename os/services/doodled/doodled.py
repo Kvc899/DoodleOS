@@ -49,7 +49,7 @@ import system  # noqa: E402  (helpers + section table)
 UID = os.getuid() if hasattr(os, "getuid") else 1000
 PORT = int(os.environ.get("DOODLE_PORT") or 20000 + UID % 10000 * 2)
 RUNNER = f"http://127.0.0.1:{PORT + 1}"
-SHELL_DIR = Path(os.environ.get("DOODLE_SHELL", "/usr/share/doodle/shell"))
+SHELL_DIR = Path(os.environ.get("DOODLE_SHELL") or (Path(__file__).resolve().parents[2] / "shell" if DEV else "/usr/share/doodle/shell"))
 OPEN_BIN = os.environ.get("DOODLE_OPEN") or shutil.which("doodle-open") or "/usr/bin/doodle-open"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or store.DATA) / "doodle"
 TOKEN = secrets.token_urlsafe(32)
@@ -883,7 +883,7 @@ def main():
         threading.Thread(target=printer_watcher, daemon=True).start()
     ThreadingHTTPServer.daemon_threads = True
     srv = Server(("127.0.0.1", PORT), H)
-    print(f"doodled on http://127.0.0.1:{PORT}", flush=True)
+    print(f"doodled on http://127.0.0.1:{PORT}" + ("/dev.html  (a preview with a pretend computer; Ctrl+C stops it)" if DEV else ""), flush=True)
     srv.serve_forever()
 
 if __name__ == "__main__":

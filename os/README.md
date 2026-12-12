@@ -12,6 +12,7 @@ else (kernel, drivers, apps) is Debian's, so it runs what any Linux computer run
 * Downloads: https://github.com/Kvc899/DoodleOS/releases (the ISOs, their checksums and the no-USB scripts)
 * Installing: [docs/INSTALL.md](docs/INSTALL.md)
 * Making apps, including a browser, and using the built-in AI: [docs/APPS.md](docs/APPS.md)
+* New to coding? Make your first app, then change DoodleOS itself: [docs/CODING.md](docs/CODING.md)
 * The DoodleOS SDK (`.doodle` apps, Doodle Signature): [docs/SDK.md](docs/SDK.md)
 
 ## What's where
@@ -159,8 +160,8 @@ Pieces on their own:
 
 Trying the desktop in the VM without building an ISO: install `doodleos-desktop`, then
 `packaging/vm-session.sh` runs a real session on a virtual screen, and `vm-session.sh shot FILE` takes a screenshot.
-The UI alone also runs in a browser on any machine: `DOODLE_DEV=1 python3 services/doodled/doodled.py`,
-then open `shell/dev.html`.
+The UI alone also runs in a browser on a Mac or any Linux: `DOODLE_DEV=1 DOODLE_HOME=$PWD/try DOODLE_PORT=8642 python3
+services/doodled/doodled.py`, then open http://127.0.0.1:8642/dev.html. [docs/CODING.md](docs/CODING.md) shows how to start.
 
 ## Pushing an update
 

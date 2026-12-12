@@ -24,7 +24,7 @@ esac
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT INT TERM
 mkdir "$W/src" "$W/src/os"
 COPYFILE_DISABLE=1 tar -C "$OS" --no-xattrs --exclude .wrangler --exclude __pycache__ --exclude .DS_Store --exclude '*.backup' \
-  --exclude '*.iso' --exclude target --exclude node_modules --exclude out \
+  --exclude '*.iso' --exclude target --exclude node_modules --exclude out --exclude ./try \
   --exclude ./services/notary --exclude ./tests/test_notary_deploy.py -cf - . | tar -C "$W/src/os" -xf -
 
 # nothing private may slip through: keys, tokens, home folders, e-mail addresses

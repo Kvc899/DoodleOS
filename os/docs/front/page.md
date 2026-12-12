@@ -12,7 +12,7 @@
 [![Built on Debian 13](https://img.shields.io/badge/built_on-Debian_13-F5E636?style=for-the-badge&labelColor=403A1B&logo=debian&logoColor=FFF8A8)](https://www.debian.org)
 [![Free for personal use](https://img.shields.io/badge/free_for-personal_use-F5E636?style=for-the-badge&labelColor=403A1B)](LICENSE)
 
-### [⬇️ Download](#%EF%B8%8F-download) &nbsp;·&nbsp; [🚀 Set it up](#-set-it-up) &nbsp;·&nbsp; [📸 See it](#-see-it) &nbsp;·&nbsp; [⌨️ Shortcuts](#%EF%B8%8F-shortcuts) &nbsp;·&nbsp; [🧩 Make an app](#-make-an-app) &nbsp;·&nbsp; [🌐 Website](%%SITE%%/)
+### [⬇️ Download](#%EF%B8%8F-download) &nbsp;·&nbsp; [🚀 Set it up](#-set-it-up) &nbsp;·&nbsp; [📸 See it](#-see-it) &nbsp;·&nbsp; [⌨️ Shortcuts](#%EF%B8%8F-shortcuts) &nbsp;·&nbsp; [👩‍💻 Code it](#-how-to-code-it) &nbsp;·&nbsp; [🌐 Website](%%SITE%%/)
 
 </div>
 
@@ -181,24 +181,156 @@ Before a program opens for the first time, **App Check** looks at where it came 
 
 **🪟 Windows programs:** open an `.exe` and DoodleOS asks first, then runs it with Wine in the sandbox. Many work well. Some don't, especially games with anti-cheat.
 
-## 🧩 Make an app
+## 👩‍💻 How to code it
 
-If you can make a web page, you can make a DoodleOS app. The SDK works on Mac, Windows and Linux, and is already on DoodleOS.
+**Never coded before? That's fine.** Make a real app in about 15 minutes. The [**beginner's guide**](os/docs/CODING.md) explains each step in plain words.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**1. Get the SDK.** DoodleOS already has it. On another computer, paste one line into a terminal:
 
 ```sh
-curl -fsSL %%DEV%%/sdk/install.sh | sh        # Mac and Linux
-irm %%DEV%%/sdk/install.ps1 | iex             # Windows, in PowerShell
+# Mac and Linux
+curl -fsSL %%DEV%%/sdk/install.sh | sh
 ```
+
+```powershell
+# Windows, in PowerShell
+irm %%DEV%%/sdk/install.ps1 | iex
+```
+
+**2. Make an app and open it.** It updates each time you save:
 
 ```sh
-doodle-sdk new hello      # make an app
-doodle-sdk run hello      # see it, live, while you edit
-doodle-sdk keygen         # once: your developer key
-doodle-sdk pack hello     # one .doodle file to share
+doodle-sdk new todo
+doodle-sdk run todo
 ```
 
-Apps can use the on-device AI, files, printing, notifications and their own shortcuts, each with the person's permission where it matters.
-**Your apps are yours, and you may sell them.** → [Developer site](%%DEV%%/) · [SDK guide](os/docs/SDK.md)
+**3. Write the code.** Open the `todo` folder in an editor, such as [VS Code](https://code.visualstudio.com), and paste in the three files below.
+
+</td>
+<td width="50%" valign="top">
+<img src="os/docs/front/todo.png" alt="The finished to-do app with three things in it, one of them done">
+<p align="center"><sub>The app you make</sub></p>
+</td>
+</tr>
+</table>
+
+<details>
+<summary><b>📄 index.html</b>: what's on the page</summary>
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My To-Do</title>
+<link rel="stylesheet" href="/_doodle/ui.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <h1>My To-Do</h1>
+  <form id="form">
+    <input class="field" id="text" placeholder="What do you need to do?">
+    <button class="btn primary">Add</button>
+  </form>
+  <div class="group" id="list"></div>
+</main>
+</body>
+</html>
+```
+
+</details>
+
+<details>
+<summary><b>🎨 style.css</b>: how it looks</summary>
+
+```css
+main { max-width: 520px; margin: 0 auto; padding: 32px 24px; }
+form { display: flex; gap: 8px; margin: 20px 0; }
+#text { flex: 1; }
+.done { text-decoration: line-through; opacity: 0.5; }
+#list { margin-top: 20px; }
+#list input { accent-color: gold; }
+```
+
+</details>
+
+<details>
+<summary><b>🧠 app.js</b>: what it does</summary>
+
+```js
+import { $ } from '/_doodle/ui.js';
+
+// 1. Get the list that was saved last time. The first time, it's empty.
+const todos = await doodle.storage.get('todos', []);
+
+// 2. Draw the list on the screen.
+function draw() {
+  $('#list').replaceChildren(...todos.map((todo, number) => {
+    const row = document.createElement('label');
+    row.className = 'item';
+
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = todo.done;
+    box.onchange = () => { todo.done = box.checked; save(); };
+
+    const words = document.createElement('span');
+    words.className = todo.done ? 'lbl done' : 'lbl';
+    words.textContent = todo.text;
+
+    const remove = document.createElement('button');
+    remove.className = 'btn';
+    remove.textContent = 'Delete';
+    remove.onclick = () => { todos.splice(number, 1); save(); };
+
+    row.append(box, words, remove);
+    return row;
+  }));
+}
+
+// 3. Save the list, then draw it again.
+function save() {
+  doodle.storage.set('todos', todos);
+  draw();
+}
+
+// 4. When someone presses Add, put the new thing in the list.
+$('#form').onsubmit = event => {
+  event.preventDefault();
+  const text = $('#text').value.trim();
+  if (!text) return;
+  todos.push({ text, done: false });
+  $('#text').value = '';
+  save();
+};
+
+draw();
+```
+
+</details>
+
+**4. Make it yours.** Change a word, a color or a button, save, and watch the app change. Then [add the AI](os/docs/CODING.md#5-add-the-ai) and [share it](os/docs/CODING.md#6-share-your-app) as one `.doodle` file.
+Your apps are yours, and you may sell them.
+
+### Change DoodleOS itself
+
+The desktop is made of web pages too, so you can work on it in a browser, on a Mac or Linux computer, without installing DoodleOS:
+
+```sh
+git clone %%REPO%%.git
+cd DoodleOS
+DOODLE_DEV=1 DOODLE_HOME="$PWD/try" DOODLE_PORT=8642 python3 os/services/doodled/doodled.py
+```
+
+Open <http://127.0.0.1:8642/dev.html>, change a file in [`os/shell`](os/shell), and reload the page. [Which file does what](os/docs/CODING.md#7-change-doodleos-itself)
+
+📚 [Beginner's guide](os/docs/CODING.md) · [SDK guide](os/docs/SDK.md) · [Developer site](%%DEV%%/) · [Linux apps on DoodleOS](os/docs/APPS.md)
 
 ## 🔨 Build it yourself
 
