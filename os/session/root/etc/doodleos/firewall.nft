@@ -1,0 +1,22 @@
+#!/usr/sbin/nft -f
+# DoodleOS firewall. Nothing on the network can connect to this computer unless this computer started the
+# conversation, or it's one of the basics every network needs (addresses, finding printers). Connections this
+# computer makes are not affected, and neither are virtual machines or containers.
+# Settings › Privacy & Security › Firewall turns it off and on (doodle-admin firewall off|on).
+table inet doodle_firewall
+delete table inet doodle_firewall
+
+table inet doodle_firewall {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		ct state established,related accept
+		ct state invalid drop
+		iif lo accept
+		meta l4proto { icmp, ipv6-icmp } accept comment "ping, path MTU, IPv6 neighbours"
+		udp dport 68 accept comment "DHCP: getting an address"
+		ip6 saddr fe80::/10 udp dport 546 accept comment "DHCPv6"
+		udp dport 5353 accept comment "mDNS: printers, speakers and other devices"
+		udp dport { 53, 67 } accept comment "Hotspot: only answered while you share a connection"
+		tcp dport 53 accept comment "Hotspot DNS"
+	}
+}

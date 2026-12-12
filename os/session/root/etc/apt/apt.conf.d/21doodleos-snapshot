@@ -1,0 +1,3 @@
+// Updates that install by themselves get the same safety net as updates from Settings: a snapshot first,
+// so "Undo last update" in the start-up menu works for them too.
+DPkg::Pre-Invoke { "/usr/lib/doodle/auto-update-snapshot || true"; };

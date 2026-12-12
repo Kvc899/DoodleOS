@@ -1,0 +1,1401 @@
+#!/usr/bin/python3
+"""Runs an app made with the DoodleOS SDK, inside its sandbox.
+
+  doodle-run <app id> [file…]          an installed app (what Launchpad and Spotlight start)
+  doodle-run --dev <folder> [file…]    an app you're making: Web Inspector on, reloads when you save
+  doodle-run --install <file.doodle>   the install window (what double-clicking a .doodle file opens)
+
+How an app is kept in its place:
+  • Its code runs in WebKit's web process, which WebKit itself locks in a bubblewrap sandbox with a
+    system-call filter: no files, no devices, no other programs. Everything else goes through this host,
+    which checks the app's permissions (doodle.json) and asks the person before first use.
+  • Pages come from the app's own folder only (doodle-app://<id>/), with a Content-Security-Policy that
+    runs only the app's own scripts and lets it reach only the HTTPS hosts it declared.
+  • An app without "network" (or whose internet access was turned off in Settings) runs in its own
+    network namespace: the kernel gives it no network at all, whatever its code tries.
+  • Files: only the ones the person picks, opens with the app, or saves from it.
+  • Its storage, cookies and caches are its own (~/.local/share/doodle/app-data/<id>/)."""
+import base64
+import html
+import http.client
+import json
+import mimetypes
+import os
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+from pathlib import Path
+
+LIB = Path(os.environ.get("DOODLE_SDK_LIB", "/usr/lib/doodle/sdk"))
+SHARE = Path(os.environ.get("DOODLE_SDK_SHARE", "/usr/share/doodle/sdk"))
+UI_DIR = Path(os.environ.get("DOODLE_SHELL", "/usr/share/doodle/shell")) / "ui"
+sys.path.insert(0, str(LIB))
+import doodlepkg as pkg  # noqa: E402
+
+SELF = os.path.realpath(__file__)
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+APPS_SOCK = RUN / "doodle" / "apps.sock"
+AI_SOCK = RUN / "doodle-ai" / "socket"
+MAX_READ = 64 << 20
+MAX_STORAGE = 25 << 20
+CLIP_FREE = 500                     # characters any app may copy without the "clipboard" permission
+MIME = {".html": "text/html", ".htm": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
+        ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".png": "image/png",
+        ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".ico": "image/x-icon",
+        ".avif": "image/avif", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf",
+        ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav",
+        ".flac": "audio/flac", ".mp4": "video/mp4", ".webm": "video/webm", ".txt": "text/plain", ".md": "text/markdown",
+        ".xml": "application/xml", ".map": "application/json", ".csv": "text/csv"}
+SYSTEM_FILES = {"ui.css": UI_DIR / "kit.css", "kit.js": UI_DIR / "kit.js", "ui.js": SHARE / "runtime" / "ui.js"}
+
+def say(*a):
+    print("doodle-run:", *a, file=sys.stderr, flush=True)
+
+# ---------------------------------------------------------------- talking to doodled (permission prompts, look)
+def doodled(method, timeout=3, **kw):
+    """One request on doodled's socket for apps. doodled tells apps apart by the process at the other end."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(timeout)
+    try:
+        s.connect(str(APPS_SOCK))
+        s.sendall((json.dumps({"m": method, **kw}) + "\n").encode())
+        line = s.makefile("rb").readline(1 << 20)
+        return json.loads(line or b"{}")
+    except (OSError, ValueError):
+        return {}
+    finally:
+        s.close()
+
+class UnixHTTP(http.client.HTTPConnection):
+    def __init__(self, path, timeout=900):
+        super().__init__("ai", timeout=timeout)
+        self.path = path
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(str(self.path))
+
+# ---------------------------------------------------------------- start: pick the sandbox, then run the host
+def file_args(args):
+    out = []
+    for f in args:
+        if f.startswith("file://"):
+            f = urllib.parse.unquote(urllib.parse.urlsplit(f).path)
+        elif "://" in f:
+            continue
+        out.append(os.path.abspath(f))
+    return out
+
+def bwrap_works():
+    try:
+        return subprocess.run(["bwrap", "--dev-bind", "/", "/", "--unshare-net", "--", "true"],
+                               capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+def launch(app_id, root, m, files, dev, shortcut=None):
+    who = f"doodle-dev:{app_id}" if dev else f"doodle:{app_id}"
+    offline = "network" not in (m.get("permissions") or {}) or pkg.grant(who, "network") is False
+    argv = [sys.executable, SELF, "--host", app_id] + (["--dev", str(root)] if dev else []) + (["--shortcut", shortcut] if shortcut else []) + ["--"] + files
+    env = dict(os.environ, DOODLE_OFFLINE="1" if offline else "0")
+    if offline:
+        if not (shutil.which("bwrap") and bwrap_works()):
+            # Fail closed: an app promised to be offline doesn't start without the kernel's guarantee.
+            msg = f"{m['name']} can't start: DoodleOS couldn't put it in its offline sandbox (bubblewrap isn't working)."
+            subprocess.run(["notify-send", "-a", m["name"], "App didn't start", msg], capture_output=True)
+            sys.exit("doodle-run: " + msg)
+        # Same files and devices as the person; no network. --new-session: no typing into a terminal it came from.
+        argv = ["bwrap", "--dev-bind", "/", "/", "--unshare-net", "--new-session", "--"] + argv
+    os.execvpe(argv[0], argv, env)
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ("-h", "--help"):
+        print(__doc__.split("\n\nHow")[0])
+        return 0
+    if a[0] == "--install":
+        if len(a) < 2:
+            sys.exit("usage: doodle-run --install <file.doodle>")
+        return install_window(file_args(a[1:2])[0] if a[1].startswith("file://") else a[1])
+    if a[0] == "--host":
+        return host(a[1:])
+    if a[0] == "--dev":
+        if len(a) < 2:
+            sys.exit("usage: doodle-run --dev <folder>")
+        root = Path(a[1]).resolve()
+        try:
+            m, errors, warnings = pkg.check_app(root)
+        except pkg.PackageError as e:
+            sys.exit(str(e))
+        for w in warnings:
+            say("warning:", w)
+        if errors:
+            sys.exit("doodle-run: fix these first:\n  • " + "\n  • ".join(errors))
+        return launch(m["id"], root, m, file_args(a[2:]), True)
+    found = pkg.find_app(a[0])
+    if not found:
+        sys.exit(f"doodle-run: {a[0]} isn't installed")
+    root, m = found
+    ok, why = pkg.may_open(a[0])
+    if not ok:
+        return blocked_window(a[0], m, why)
+    shortcut = None
+    if a[1:2] == ["--shortcut"]:                 # a keyboard shortcut of the app was pressed (doodled's shortcuts.py)
+        shortcut, a = a[2] if len(a) > 2 else "", a[:1]
+        if shortcut not in [s["id"] for s in pkg.describe_shortcuts(m)]:
+            sys.exit(f"doodle-run: {a[0]} has no shortcut called {shortcut!r}")
+    return launch(a[0], root, m, file_args(a[1:]), False, shortcut)
+
+# ---------------------------------------------------------------- the host
+def host(a):
+    app_id, rest, dev_root = a[0], a[1:], None
+    if rest[:1] == ["--dev"]:
+        dev_root, rest = Path(rest[1]), rest[2:]
+    shortcut = None
+    if rest[:1] == ["--shortcut"]:
+        shortcut, rest = rest[1], rest[2:]
+    if rest[:1] == ["--"]:
+        rest = rest[1:]
+    if dev_root:
+        root, m = dev_root, pkg.load_manifest(dev_root)
+        if m.get("id") != app_id:
+            sys.exit("doodle-run: the app's id changed; start it again")
+    else:
+        found = pkg.find_app(app_id)
+        if not found:
+            sys.exit(f"doodle-run: {app_id} isn't installed")
+        root, m = found
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Adw", "1")
+    gi.require_version("WebKit", "6.0")
+    gi.require_version("JavaScriptCore", "6.0")
+    gi.require_version("Soup", "3.0")
+    from gi.repository import Gio, GLib
+    GLib.set_prgname(app_id)                     # the window's app id, so the dock matches it to <id>.desktop
+    GLib.set_application_name(m["name"])
+    app = make_host_class()(app_id, Path(root), m, bool(dev_root), rest)
+    if shortcut:
+        app.register(None)
+        app.activate_action("shortcut", GLib.Variant("s", shortcut))     # goes to the running copy when there is one
+        if app.get_is_remote():
+            app.activate()                                                # and that copy comes forward
+            Gio.bus_get_sync(Gio.BusType.SESSION, None).flush_sync(None)
+            return 0
+    return app.run([sys.argv[0]] + rest)
+
+def make_host_class():
+    from gi.repository import Adw, Gdk, Gio, GLib, Gtk, JavaScriptCore, Soup, WebKit
+
+    class Denied(Exception):
+        pass
+
+    class Reply:
+        """Answers one JavaScript call. Safe from any thread."""
+
+        def __init__(self, reply, ctx):
+            self.reply, self.ctx, self.done = reply, ctx, False
+
+        def ok(self, value=None):
+            GLib.idle_add(self._send, json.dumps(value), None)
+
+        def fail(self, msg):
+            GLib.idle_add(self._send, None, str(msg))
+
+        def _send(self, value, err):
+            if not self.done:
+                self.done = True
+                if err is None:
+                    self.reply.return_value(JavaScriptCore.Value.new_string(self.ctx, value))
+                else:
+                    self.reply.return_error_message(err)
+            return False
+
+    class Host(Adw.Application):
+        def __init__(self, app_id, root, m, dev, files):
+            flags = Gio.ApplicationFlags.HANDLES_OPEN | (Gio.ApplicationFlags.NON_UNIQUE if dev else Gio.ApplicationFlags.DEFAULT_FLAGS)
+            super().__init__(application_id=app_id, flags=flags)
+            self.app_id, self.root, self.m, self.dev = app_id, root, m, dev
+            self.who = f"doodle-dev:{app_id}" if dev else f"doodle:{app_id}"
+            self.perms = m.get("permissions") or {}
+            self.offline = os.environ.get("DOODLE_OFFLINE") == "1"
+            self.csp = pkg.csp(m, app_id)
+            self.meta_csp = "; ".join(p for p in self.csp.split("; ") if not p.startswith("frame-ancestors"))
+            self.data = pkg.data_dir(app_id, dev)
+            self.store_file = self.data / "storage.json"
+            self.store = None
+            self.handles = {}
+            self.launched = []
+            self.shortcuts, self.shortcuts_ready = [], False      # pressed before the page was listening
+            self.win = self.view = None
+            self.printing, self.print_stopped = False, 0.0
+            self.look_cache = {}
+            self.crashes = []
+            self.opened_urls = []
+            self.stamp = None
+
+        # ---- windows
+        def do_startup(self):
+            Adw.Application.do_startup(self)
+            act = Gio.SimpleAction.new("shortcut", GLib.VariantType.new("s"))
+            act.connect("activate", lambda _a, v: self.on_shortcut(v.get_string()))
+            self.add_action(act)
+            act = Gio.SimpleAction.new("print", None)             # Ctrl+P, and Super + P (doodled presses Ctrl+P). The page
+            act.connect("activate", lambda *_: self.print_page()) # gets the key first and can do something else with it.
+            self.add_action(act)
+            self.set_accels_for_action("app.print", ["<Control>p"])
+            css = Gtk.CssProvider()
+            css.load_from_string(":root{--accent-bg-color:#F5E636;--accent-fg-color:#403A1B;}")
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self.emit_look())
+            threading.Thread(target=self.refresh_look, daemon=True).start()
+
+        def do_activate(self):
+            self.ensure_window()
+            self.win.present()
+
+        def do_open(self, files, *_rest):
+            self.ensure_window()
+            new = [self.add_handle(f.get_path(), write="files" in self.perms) for f in files if f.get_path()]
+            self.launched.extend(new)
+            if new:
+                self.emit("open", new)
+            self.win.present()
+
+        def on_shortcut(self, sid):
+            s = next((s for s in pkg.describe_shortcuts(self.m) if s["id"] == sid), None)
+            if not s:
+                return
+            if self.shortcuts_ready:
+                self.emit("shortcut", s)
+            else:
+                self.shortcuts = (self.shortcuts + [s])[-8:]
+
+        def m_shortcut_ready(self, _a, _r):
+            """The page started listening: everything pressed until now, once."""
+            self.shortcuts_ready, out, self.shortcuts = True, self.shortcuts, []
+            return out
+
+        def ensure_window(self):
+            if self.win:
+                return
+            w = self.m.get("window") or {}
+            self.win = Adw.ApplicationWindow(application=self, title=self.m["name"] + (" (development)" if self.dev else ""),
+                                             default_width=w.get("width", 960), default_height=w.get("height", 680),
+                                             resizable=w.get("resizable", True))
+            if w.get("min_width") or w.get("min_height"):
+                self.win.set_size_request(w.get("min_width", -1), w.get("min_height", -1))
+            self.view = self.make_view()
+            tv = Adw.ToolbarView()
+            hb = Adw.HeaderBar()
+            hb.add_css_class("flat")
+            if w.get("titlebar") == "minimal":
+                hb.set_show_title(False)
+            tv.add_top_bar(hb)
+            tv.set_content(self.view)
+            self.win.set_content(tv)
+            self.win.connect("notify::is-active", self.on_active)
+            self.view.load_uri(f"doodle-app://{self.app_id}/{self.m.get('entry', 'index.html')}")
+            if self.dev:
+                self.stamp = self.source_stamp()
+                GLib.timeout_add(800, self.watch_sources)
+
+        def make_view(self):
+            ctx = WebKit.WebContext.get_default()
+            ctx.register_uri_scheme("doodle-app", self.on_scheme)
+            sec = ctx.get_security_manager()
+            sec.register_uri_scheme_as_secure("doodle-app")
+            sec.register_uri_scheme_as_cors_enabled("doodle-app")
+            cache = pkg.HOME / ".cache/doodle/app-cache" / (("dev." if self.dev else "") + self.app_id)
+            session = WebKit.NetworkSession.new(str(self.data / "web"), str(cache))
+            session.set_itp_enabled(True)                         # no cross-site tracking
+            session.set_tls_errors_policy(WebKit.TLSErrorsPolicy.FAIL)
+            session.connect("download-started", lambda _s, d: d.cancel())   # files leave apps through doodle.files.save
+            ucm = WebKit.UserContentManager()
+            info = {"id": self.app_id, "name": self.m["name"], "version": self.m["version"], "dev": self.dev}
+            src = (SHARE / "runtime" / "bridge.js").read_text().replace("__APP__", json.dumps(info))
+            ucm.add_script(WebKit.UserScript.new(src, WebKit.UserContentInjectedFrames.TOP_FRAME,
+                                                 WebKit.UserScriptInjectionTime.START, None, None))
+            ucm.register_script_message_handler_with_reply("doodle", None)
+            ucm.connect("script-message-with-reply-received::doodle", self.on_call)
+            s = WebKit.Settings()
+            media = "camera" in self.perms or "microphone" in self.perms
+            for name, val in (("enable_developer_extras", self.dev), ("enable_webrtc", False), ("enable_media_stream", media),
+                              ("enable_mediasource", True), ("enable_page_cache", False),
+                              ("javascript_can_open_windows_automatically", False), ("javascript_can_access_clipboard", False),
+                              ("allow_file_access_from_file_urls", False), ("allow_universal_access_from_file_urls", False),
+                              ("enable_back_forward_navigation_gestures", False), ("enable_write_console_messages_to_stdout", self.dev),
+                              ("allow_modal_dialogs", False), ("enable_encrypted_media", False)):
+                setter = getattr(s, "set_" + name, None)
+                if setter:
+                    setter(val)
+            view = WebKit.WebView(network_session=session, user_content_manager=ucm, settings=s, vexpand=True, hexpand=True)
+            clear = Gdk.RGBA()
+            clear.parse("rgba(0,0,0,0)")
+            view.set_background_color(clear)
+            view.connect("decide-policy", self.on_policy)
+            view.connect("load-changed", self.on_load)
+            view.connect("permission-request", self.on_permission)
+            view.connect("run-file-chooser", self.on_file_chooser)
+            view.connect("script-dialog", self.on_script_dialog)
+            view.connect("web-process-terminated", self.on_crash)
+            view.connect("create", lambda *_: None)               # no pop-up windows
+            view.connect("print", self.on_print)                  # window.print()
+            view.connect("notify::title", lambda v, _p: v.get_title() and self.win.set_title(v.get_title()[:120]))
+            if not self.dev:
+                view.connect("context-menu", lambda _v, menu, _hit: not editable_menu(menu))
+            return view
+
+        def on_load(self, _view, event):
+            if event == WebKit.LoadEvent.STARTED:                 # a new page has to say it's listening
+                self.shortcuts_ready = False
+
+        def on_active(self, win, _p):
+            active = win.is_active()
+            self.emit("focus" if active else "blur", {})
+            if active:
+                threading.Thread(target=self.refresh_look, daemon=True).start()
+
+        def in_front(self):
+            """is_active() follows the keyboard, and a tablet may not have one: the window itself knows too."""
+            surface = self.win and self.win.get_surface()
+            return bool(surface and (self.win.is_active() or surface.get_state() & Gdk.ToplevelState.FOCUSED))
+
+        def emit(self, type_, data):
+            def go():
+                if self.view:
+                    self.view.evaluate_javascript(f"window.__doodleEvent&&window.__doodleEvent({json.dumps(type_)},{json.dumps(data)})",
+                                                  -1, None, None, None, None, None)
+                return False
+            GLib.idle_add(go)
+
+        # ---- the app's files
+        def on_scheme(self, req):
+            u = urllib.parse.urlsplit(req.get_uri())
+            if u.netloc != self.app_id or req.get_http_method() not in ("GET", "HEAD"):
+                return self.respond(req, 403, b"", "text/plain")
+            path = urllib.parse.unquote(u.path)
+            if path.startswith("/_doodle/"):
+                rel = path[len("/_doodle/"):]
+                if rel in SYSTEM_FILES:
+                    real = str(SYSTEM_FILES[rel])
+                elif rel.startswith("fonts/") and pkg.safe_relpath(rel):
+                    real = os.path.realpath(UI_DIR / rel)
+                    if not real.startswith(str(UI_DIR.resolve() / "fonts") + os.sep):
+                        return self.respond(req, 404, b"", "text/plain")
+                else:
+                    return self.respond(req, 404, b"", "text/plain")
+            else:
+                rel = path.lstrip("/") or self.m.get("entry", "index.html")
+                if rel.endswith("/"):
+                    rel += "index.html"
+                if not pkg.safe_relpath(rel):
+                    return self.respond(req, 404, b"", "text/plain")
+                base = os.path.realpath(self.root)
+                real = os.path.realpath(os.path.join(base, rel))
+                if not real.startswith(base + os.sep):
+                    return self.respond(req, 404, b"", "text/plain")    # a link out of the app's folder
+            if not os.path.isfile(real):
+                return self.respond(req, 404, b"Not found", "text/plain")
+            ext = os.path.splitext(real)[1].lower()
+            mime = MIME.get(ext) or mimetypes.guess_type(real)[0] or "application/octet-stream"
+            if mime == "text/html":
+                body = Path(real).read_bytes()
+                meta = f'<meta http-equiv="Content-Security-Policy" content="{html.escape(self.meta_csp, quote=True)}">'.encode()
+                m = re.search(rb"<head[^>]*>", body, re.I)
+                body = body[:m.end()] + meta + body[m.end():] if m else meta + body
+                return self.respond(req, 200, body, "text/html; charset=utf-8")
+            stream = Gio.File.new_for_path(real).read(None)
+            return self.respond(req, 200, stream, mime, size=os.path.getsize(real))
+
+        def respond(self, req, status, body, mime, size=None):
+            if isinstance(body, bytes):
+                size = len(body)
+                body = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(body))
+            resp = WebKit.URISchemeResponse.new(body, size)
+            resp.set_status(status, None)
+            h = Soup.MessageHeaders.new(Soup.MessageHeadersType.RESPONSE)
+            # The type goes in with the other headers: setting headers replaces the type set on its own, and
+            # with nosniff a stylesheet without one is refused.
+            for k, v in (("Content-Type", mime), ("Content-Security-Policy", self.csp), ("X-Content-Type-Options", "nosniff"),
+                         ("Referrer-Policy", "no-referrer"), ("Cross-Origin-Opener-Policy", "same-origin"),
+                         ("Cache-Control", "no-cache")):
+                h.append(k, v)
+            resp.set_http_headers(h)
+            resp.set_content_type(mime)
+            req.finish_with_response(resp)
+
+        def source_stamp(self):
+            try:
+                return max((p.stat().st_mtime for _r, p in pkg.app_files(self.root)), default=0)
+            except (OSError, pkg.PackageError):
+                return self.stamp
+
+        def watch_sources(self):
+            s = self.source_stamp()
+            if s != self.stamp:
+                self.stamp = s
+                try:
+                    self.m = pkg.load_manifest(self.root)
+                except pkg.PackageError as e:
+                    say(e)
+                self.view.reload_bypass_cache()
+            return True
+
+        # ---- where pages may go
+        def on_policy(self, _view, decision, kind):
+            T = WebKit.PolicyDecisionType
+            if kind in (T.NAVIGATION_ACTION, T.NEW_WINDOW_ACTION):
+                action = decision.get_navigation_action()
+                uri = action.get_request().get_uri()
+                if kind == T.NAVIGATION_ACTION and (uri.startswith(f"doodle-app://{self.app_id}/") or uri.startswith("about:")):
+                    return False
+                decision.ignore()
+                if uri.startswith(("https://", "http://", "mailto:")) and action.is_user_gesture():
+                    try:
+                        self.open_url(uri)                        # links open in the person's browser
+                    except Denied as e:
+                        say(e)
+                return True
+            if kind == T.RESPONSE and not decision.is_mime_type_supported():
+                decision.ignore()                                 # no downloads
+                return True
+            return False
+
+        def open_url(self, url):
+            now = time.time()
+            self.opened_urls = [t for t in self.opened_urls if now - t < 10]
+            if len(self.opened_urls) >= 3:
+                raise Denied("The app is opening too many web pages at once.")
+            self.opened_urls.append(now)
+            # doodled opens it, outside this app's sandbox (an offline app's browser would have no internet).
+            threading.Thread(target=doodled, args=("open-url",), kwargs={"url": url}, daemon=True).start()
+
+        def on_crash(self, view, reason):
+            if reason == WebKit.WebProcessTerminationReason.TERMINATED_BY_API:
+                return
+            now = time.time()
+            self.crashes = [t for t in self.crashes if now - t < 60] + [now]
+            if len(self.crashes) <= 3:
+                view.reload()
+            else:
+                d = Adw.AlertDialog(heading=f"{self.m['name']} keeps stopping", body="Try opening it again later. If it keeps happening, tell the app's developer.")
+                d.add_response("ok", "Close")
+                d.connect("response", lambda *_: self.win.close())
+                d.present(self.win)
+
+        # ---- permissions
+        def need(self, perm):
+            if perm not in self.perms:
+                raise Denied(f'This app hasn\'t asked for "{perm}". Add it to "permissions" in doodle.json.')
+
+        def state(self, perm):
+            """granted | denied | prompt | undeclared"""
+            if perm not in pkg.PERMISSIONS:
+                raise Denied(f"There's no permission called {perm!r}.")
+            if perm not in self.perms:
+                return "undeclared"
+            if perm == "files":
+                return "granted"
+            if perm == "network":
+                return "denied" if self.offline else "granted"
+            return doodled("perm", name=perm).get("state", "prompt")
+
+        def ask_all(self, perms, done):
+            """Ask for each (in order) where needed; done(True) only if all are allowed. Doesn't block the window."""
+            def work():
+                ok = True
+                for p in perms:
+                    if p not in self.perms:
+                        ok = False
+                        break
+                    st = self.state(p)
+                    if st == "prompt":
+                        st = "granted" if doodled("ask", timeout=150, name=p).get("allow") else "denied"
+                    if st != "granted":
+                        ok = False
+                        break
+                GLib.idle_add(lambda: done(ok) and False)
+            threading.Thread(target=work, daemon=True).start()
+
+        def on_permission(self, _view, req):
+            def answer(ok):
+                (req.allow if ok else req.deny)()
+            if isinstance(req, WebKit.UserMediaPermissionRequest):
+                want = (["microphone"] if req.props.is_for_audio_device else []) + (["camera"] if req.props.is_for_video_device else [])
+                self.ask_all(want, answer)
+            elif isinstance(req, WebKit.NotificationPermissionRequest):
+                self.ask_all(["notifications"], answer)
+            elif isinstance(req, WebKit.ClipboardPermissionRequest):
+                self.ask_all(["clipboard"], answer)
+            elif isinstance(req, WebKit.DeviceInfoPermissionRequest):
+                media = [p for p in ("camera", "microphone") if p in self.perms]
+                if not media:
+                    req.deny()
+                else:
+                    def check():                                  # only answers; never asks
+                        ok = all(self.state(p) == "granted" for p in media)
+                        GLib.idle_add(lambda: answer(ok) and False)
+                    threading.Thread(target=check, daemon=True).start()
+            elif isinstance(req, WebKit.PointerLockPermissionRequest):
+                # Games capture the pointer; only the window the person is using may, and Esc always releases it.
+                answer(self.in_front())
+            else:
+                req.deny()                                        # location, storage access, DRM…
+            return True
+
+        def on_file_chooser(self, _view, req):
+            if "files" not in self.perms:
+                req.cancel()                                     # <input type=file> needs "files" like doodle.files.open
+                return True
+            return False
+
+        # ---- calls from the app (window.doodle)
+        def on_call(self, _ucm, value, reply):
+            r = Reply(reply, value.get_context())
+            try:
+                msg = json.loads(value.to_string())
+                method, args = str(msg["method"]), msg.get("args") or {}
+                if not isinstance(args, dict):
+                    raise ValueError
+            except (ValueError, KeyError, TypeError):
+                r.fail("Bad call.")
+                return True
+            fn = getattr(self, "m_" + method.replace(".", "_"), None)
+            if not fn or not re.fullmatch(r"[a-z]+(\.[a-z]+)?", method):
+                r.fail(f"doodle has no {method}().")
+                return True
+            try:
+                out = fn(args, r)
+                if out is not Pending:
+                    r.ok(out)
+            except Denied as e:
+                r.fail(e)
+            except Exception as e:                                # a bug here mustn't take the app down
+                say(f"{method}: {type(e).__name__}: {e}")
+                r.fail("Something went wrong in DoodleOS. Try again.")
+            return True
+
+        def m_perm_query(self, a, _r):
+            return self.state(str(a.get("name")))
+
+        def m_perm_request(self, a, r):
+            p = str(a.get("name"))
+            if self.state(p) == "undeclared":
+                raise Denied(f'This app hasn\'t asked for "{p}". Add it to "permissions" in doodle.json.')
+            if p == "ai":
+                threading.Thread(target=lambda: r.ok(bool(doodled("ask", timeout=150, name="ai").get("allow"))), daemon=True).start()
+            else:
+                self.ask_all([p], r.ok)
+            return Pending
+
+        # look
+        def refresh_look(self):
+            d = doodled("look")
+            if d and d != self.look_cache:
+                self.look_cache = d
+                self.emit_look()
+
+        def look(self):
+            sm = Adw.StyleManager.get_default()
+            lk = self.look_cache
+            return {"dark": sm.get_dark(), "textSize": lk.get("text_size", "normal"),
+                    "highContrast": bool(lk.get("high_contrast")) or sm.get_high_contrast(), "reduceMotion": bool(lk.get("reduce_motion"))}
+
+        def emit_look(self):
+            GLib.idle_add(lambda: self.emit("look", self.look()) and False)
+
+        def m_look_get(self, _a, _r):
+            return self.look()
+
+        # window
+        def on_print(self, _view, _op):
+            if self.may_print():
+                GLib.idle_add(lambda: self.print_page() and False)
+            return True
+
+        def may_print(self):
+            """Only the window in front, one at a time, and not again and again after the person said no."""
+            return self.in_front() and not self.printing and time.monotonic() - self.print_stopped > 1
+
+        def print_page(self, done=lambda printed: None):
+            """DoodleOS's print window: the desktop portal shows it and prints, outside the app's sandbox, so an app without
+            internet prints on a network printer too. The app's code never sees the printers or what was chosen."""
+            if self.printing or not self.view:
+                return done(False)
+            self.printing = True
+            title = (self.win.get_title() or self.m["name"])[:120]
+
+            def end(printed, why=None):
+                self.printing = False
+                if not printed:
+                    self.print_stopped = time.monotonic()
+                if why:
+                    say(f"print: {why}")
+                    d = Adw.AlertDialog(heading="It couldn’t be printed", body="Try again. Settings › Printers shows the printers DoodleOS sees.")
+                    d.add_response("ok", "OK")
+                    d.present(self.win)
+                done(printed)
+
+            def chosen(code, res):
+                if code != 0:
+                    return end(False, None if code == 1 else "the print window closed")       # 1: the person cancelled
+                try:
+                    token = res.lookup_value("token", None).get_uint32()
+                    self.page_pdf(res.lookup_value("settings", None), res.lookup_value("page-setup", None),
+                                  lambda pdf, err: send(pdf, token) if pdf else end(False, err))
+                except Exception as e:                            # whatever it is, the next try must work again
+                    end(False, f"{type(e).__name__}: {e}")
+
+            def send(pdf, token):
+                try:
+                    fd = os.open(pdf, os.O_RDONLY | os.O_CLOEXEC)
+                finally:
+                    os.unlink(pdf)
+                fds = Gio.UnixFDList.new_from_array([fd])                                      # takes the fd over
+                self.portal("Print", "(ssha{sv})", lambda o: (self.win_handle, title, 0, {**o, "token": GLib.Variant("u", token)}),
+                            lambda code, _res: end(code == 0, None if code in (0, 1) else "the page wasn't taken"), fds)
+
+            def go(handle):
+                self.win_handle = handle
+                self.portal("PreparePrint", "(ssa{sv}a{sv}a{sv})", lambda o: (handle, title, {}, {}, {**o, "modal": GLib.Variant("b", True)}), chosen)
+            try:
+                import gi
+                gi.require_version("GdkWayland", "4.0")
+                from gi.repository import GdkWayland  # noqa: F401
+                self.win.get_surface().export_handle(lambda _s, h, *_: go("wayland:" + h))
+            except (ValueError, ImportError, AttributeError, TypeError):
+                go("")
+
+        def portal(self, method, sig, args, done, fds=None):
+            """One request to the desktop portal's Print interface. done(code, results): 0 is yes, 1 cancelled, 2 anything else."""
+            bus, token = self.get_dbus_connection(), "doodle" + secrets.token_hex(8)
+            path = f"/org/freedesktop/portal/desktop/request/{bus.get_unique_name()[1:].replace('.', '_')}/{token}"
+            sub = []
+
+            def finish(code, res):
+                if sub:
+                    bus.signal_unsubscribe(sub.pop())
+                    done(code, res)
+
+            def called(b, r):
+                try:
+                    b.call_with_unix_fd_list_finish(r)
+                except GLib.Error as e:
+                    say(f"{method}: {e.message}")
+                    finish(2, None)
+            sub.append(bus.signal_subscribe("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request", "Response", path, None,
+                                            Gio.DBusSignalFlags.NONE, lambda _b, _s, _o, _i, _n, v: finish(v[0], v.get_child_value(1))))
+            bus.call_with_unix_fd_list("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Print", method,
+                                       GLib.Variant(sig, args({"handle_token": GLib.Variant("s", token)})), GLib.VariantType.new("(o)"),
+                                       Gio.DBusCallFlags.NONE, -1, fds, None, called)
+
+        def page_pdf(self, settings, setup, done):
+            """Draws the page as a PDF for the chosen paper. done(path, None) or done(None, what went wrong)."""
+            virtual = []
+            Gtk.enumerate_printers(lambda p, *_: bool(p.is_virtual() and p.accepts_pdf() and virtual.append(p.get_name()) is None), None, True)
+            if not virtual:
+                return done(None, "GTK can't make PDFs here")
+            fd, path = tempfile.mkstemp(prefix="doodle-print-", suffix=".pdf", dir=RUN)
+            os.close(fd)
+            ps = Gtk.PrintSettings.new_from_gvariant(settings)
+            ps.set_printer(virtual[0])
+            for k, v in (("output-uri", "file://" + path), ("output-file-format", "pdf"),
+                         ("n-copies", "1"), ("collate", "false"), ("reverse", "false"), ("number-up", "1")):   # the printer does these
+                ps.set(k, v)
+            op, failed = WebKit.PrintOperation.new(self.view), []
+            op.set_print_settings(ps)
+            op.set_page_setup(Gtk.PageSetup.new_from_gvariant(setup))
+            op.connect("failed", lambda _o, e: failed.append(e.message))
+
+            def finished(_o):
+                self.print_op = None
+                if failed or not os.path.getsize(path):
+                    os.unlink(path)
+                    return done(None, failed[0] if failed else "the page came out empty")
+                done(path, None)
+            op.connect("finished", finished)
+            self.print_op = op                                    # it draws after this returns
+            op.print_()
+
+        def m_print(self, _a, r):
+            if not self.may_print():
+                raise Denied("Apps can print only while they're the window in front, one thing at a time.")
+            GLib.idle_add(lambda: self.print_page(r.ok) and False)
+            return Pending
+
+        def m_window_title(self, a, _r):
+            self.win.set_title(str(a.get("title", ""))[:120] or self.m["name"])
+
+        def m_window_close(self, _a, _r):
+            GLib.idle_add(lambda: self.win.close() and False)
+
+        def m_window_minimize(self, _a, _r):
+            self.win.minimize()
+
+        def m_window_maximize(self, _a, _r):
+            self.win.unmaximize() if self.win.is_maximized() else self.win.maximize()
+
+        def m_window_fullscreen(self, a, _r):
+            self.win.fullscreen() if a.get("on", True) else self.win.unfullscreen()
+
+        def m_open_url(self, a, _r):
+            url = str(a.get("url", ""))
+            if not re.match(r"(https?://[^\s]+|mailto:[^\s]+)$", url) or len(url) > 4000:
+                raise Denied("openURL takes https://, http:// or mailto: addresses.")
+            self.open_url(url)
+
+        # storage
+        def load_store(self):
+            if self.store is None:
+                try:
+                    self.store = json.loads(self.store_file.read_text())
+                except (OSError, ValueError):
+                    self.store = {}
+            return self.store
+
+        def save_store(self):
+            b = json.dumps(self.store).encode()
+            if len(b) > MAX_STORAGE:
+                raise Denied(f"The app's storage is full ({MAX_STORAGE >> 20} MB). Remove something first, or save big things as files.")
+            tmp = self.store_file.with_suffix(".tmp")
+            tmp.write_bytes(b)
+            os.replace(tmp, self.store_file)
+
+        def m_storage_get(self, a, _r):
+            return self.load_store().get(str(a.get("key")))
+
+        def m_storage_set(self, a, _r):
+            st = self.load_store()
+            k = str(a.get("key"))
+            old = st.get(k, None)
+            st[k] = a.get("value")
+            try:
+                self.save_store()
+            except Denied:
+                st[k] = old
+                if old is None:
+                    st.pop(k, None)
+                raise
+
+        def m_storage_remove(self, a, _r):
+            self.load_store().pop(str(a.get("key")), None)
+            self.save_store()
+
+        def m_storage_keys(self, _a, _r):
+            return sorted(self.load_store())
+
+        def m_storage_clear(self, _a, _r):
+            self.store = {}
+            self.save_store()
+
+        # files
+        def add_handle(self, path, write):
+            h = secrets.token_urlsafe(12)
+            self.handles[h] = {"path": path, "write": write}
+            return self.file_info(h)
+
+        def file_info(self, h, as_=None):
+            p = self.handles[h]["path"]
+            st = os.stat(p)
+            info = {"handle": h, "name": os.path.basename(p), "size": st.st_size, "modified": int(st.st_mtime * 1000),
+                    "type": mimetypes.guess_type(p)[0] or "application/octet-stream", "writable": self.handles[h]["write"]}
+            if as_ in ("text", "bytes"):
+                if st.st_size > MAX_READ:
+                    raise Denied(f"{info['name']} is larger than {MAX_READ >> 20} MB, too big to read at once.")
+                b = Path(p).read_bytes()
+                if as_ == "text":
+                    info.update(encoding="text", data=b.decode("utf-8", errors="replace"))
+                else:
+                    info.update(encoding="base64", data=base64.b64encode(b).decode())
+            return info
+
+        def filters(self, dlg, types):
+            if not isinstance(types, list) or not types:
+                return
+            store = Gio.ListStore.new(Gtk.FileFilter)
+            for t in types[:20]:
+                if not isinstance(t, dict):
+                    continue
+                f = Gtk.FileFilter(name=str(t.get("name") or "Files")[:60])
+                for e in (t.get("extensions") or [])[:30]:
+                    if isinstance(e, str) and re.fullmatch(r"[A-Za-z0-9]{1,16}", e):
+                        f.add_suffix(e)
+                store.append(f)
+            if store.get_n_items():
+                dlg.set_filters(store)
+                dlg.set_default_filter(store.get_item(0))
+
+        def in_thread(self, r, fn):
+            def go():
+                try:
+                    r.ok(fn())
+                except Denied as e:
+                    r.fail(e)
+                except OSError as e:
+                    r.fail(f"Couldn't use the file: {e.strerror or e}")
+            threading.Thread(target=go, daemon=True).start()
+            return Pending
+
+        def m_files_open(self, a, r):
+            self.need("files")
+            as_ = a.get("as") if a.get("as") in ("text", "bytes", "none") else "text"
+            dlg = Gtk.FileDialog(title="Open", modal=True)
+            self.filters(dlg, a.get("types"))
+            multi = bool(a.get("multiple"))
+
+            def picked(d, res):
+                try:
+                    if multi:
+                        model = d.open_multiple_finish(res)
+                        files = [model.get_item(i) for i in range(model.get_n_items())]
+                    else:
+                        files = [d.open_finish(res)]
+                except GLib.Error:
+                    return r.ok([])                               # cancelled
+                paths = [f.get_path() for f in files if f and f.get_path()]
+                self.in_thread(r, lambda: [self.file_info(self.add_handle(p, True)["handle"], as_) for p in paths])
+            (dlg.open_multiple if multi else dlg.open)(self.win, None, picked)
+            return Pending
+
+        def decode(self, a):
+            data = a.get("data", "")
+            if not isinstance(data, str):
+                raise Denied("Bad file data.")
+            b = base64.b64decode(data) if a.get("encoding") == "base64" else data.encode()
+            if len(b) > MAX_READ * 4:
+                raise Denied("That's too much to write at once.")
+            return b
+
+        def write_file(self, path, b):
+            d = os.path.dirname(path)
+            fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
+            try:
+                with os.fdopen(fd, "wb") as f:
+                    f.write(b)
+                if os.path.exists(path):
+                    shutil.copymode(path, tmp)
+                else:
+                    os.chmod(tmp, 0o644)
+                os.replace(tmp, path)
+            except BaseException:
+                Path(tmp).unlink(missing_ok=True)
+                raise
+
+        def m_files_save(self, a, r):
+            self.need("files")
+            b = self.decode(a)
+            name = os.path.basename(str(a.get("name") or "Untitled"))[:200] or "Untitled"
+            dlg = Gtk.FileDialog(title="Save", modal=True, initial_name=name)
+            self.filters(dlg, a.get("types"))
+
+            def picked(d, res):
+                try:
+                    f = d.save_finish(res)
+                except GLib.Error:
+                    return r.ok(None)
+                p = f.get_path() if f else None
+                if not p:
+                    return r.ok(None)
+
+                def go():
+                    self.write_file(p, b)
+                    return self.add_handle(p, True)
+                self.in_thread(r, go)
+            dlg.save(self.win, None, picked)
+            return Pending
+
+        def handle(self, a):
+            h = self.handles.get(str(a.get("handle")))
+            if not h:
+                raise Denied("The app doesn't have that file (handles last until the app closes; ask the person again with files.open).")
+            return str(a.get("handle")), h
+
+        def m_files_read(self, a, r):
+            key, _h = self.handle(a)
+            as_ = a.get("as") if a.get("as") in ("text", "bytes", "none") else "text"
+            return self.in_thread(r, lambda: self.file_info(key, as_))
+
+        def m_files_write(self, a, r):
+            key, h = self.handle(a)
+            if not h["write"]:
+                raise Denied('The app can only read this file. (It needs the "files" permission to save.)')
+            b = self.decode(a)
+            return self.in_thread(r, lambda: (self.write_file(h["path"], b), self.file_info(key))[1])
+
+        def m_files_launched(self, _a, _r):
+            return self.launched
+
+        # notifications and clipboard
+        def m_notify(self, a, r):
+            def send(ok):
+                if not ok:
+                    return r.fail("Notifications aren't allowed for this app. The person can allow them in Settings › Privacy.")
+                n = Gio.Notification.new(str(a.get("title", ""))[:120] or self.m["name"])
+                if a.get("body"):
+                    n.set_body(str(a["body"])[:600])
+                self.send_notification(None, n)
+                r.ok(True)
+            self.need("notifications")
+            self.ask_all(["notifications"], send)
+            return Pending
+
+        def m_clipboard_write(self, a, r):
+            """Any app may copy up to CLIP_FREE characters while it's the window in front; more needs "clipboard"."""
+            text = str(a.get("text", ""))
+            if not self.in_front():
+                raise Denied("Apps can only copy while they're the window in front.")
+            if len(text) > CLIP_FREE:
+                if "clipboard" not in self.perms:
+                    raise Denied(f'Apps can copy up to {CLIP_FREE} characters. To copy more, add "clipboard" to permissions in doodle.json.')
+
+                def allowed(ok):
+                    if not ok:
+                        return r.fail("Copying that much isn't allowed for this app. The person can allow it in Settings › Privacy.")
+                    self.set_clipboard(text)
+                    r.ok(True)
+                self.ask_all(["clipboard"], allowed)
+                return Pending
+            self.set_clipboard(text)
+            return True
+
+        def set_clipboard(self, text):
+            b = GLib.Bytes.new(text.encode())
+            prov = Gdk.ContentProvider.new_union([Gdk.ContentProvider.new_for_bytes("text/plain;charset=utf-8", b),
+                                                  Gdk.ContentProvider.new_for_bytes("text/plain", b)])
+            Gdk.Display.get_default().get_clipboard().set_content(prov)
+
+        def m_clipboard_read(self, _a, r):
+            self.need("clipboard")
+
+            def allowed(ok):
+                if not ok:
+                    return r.fail("Reading the clipboard isn't allowed for this app. The person can allow it in Settings › Privacy.")
+                cb = Gdk.Display.get_default().get_clipboard()
+
+                def got(c, res):
+                    try:
+                        text = c.read_text_finish(res)
+                    except GLib.Error:
+                        text = None
+                    r.ok(text or "")
+                    threading.Thread(target=doodled, args=("notice",), kwargs={"what": "clipboard"}, daemon=True).start()
+                cb.read_text_async(None, got)
+            self.ask_all(["clipboard"], allowed)
+            return Pending
+
+        # the AI
+        def m_ai_status(self, _a, _r):
+            return {"permission": self.state("ai")}
+
+        def m_ai_chat(self, a, r):
+            self.need("ai")
+            msgs = a.get("messages")
+            if not isinstance(msgs, list) or not msgs or len(json.dumps(msgs)) > (16 << 20):
+                raise Denied("ai.chat takes a list of messages: [{ role: 'user', content: 'Hello' }].")
+            for mm in msgs:
+                if not isinstance(mm, dict) or mm.get("role") not in ("system", "user", "assistant"):
+                    raise Denied("Each message needs a role (system, user or assistant) and content.")
+                c = mm.get("content")
+                if isinstance(c, list):
+                    for part in c:
+                        url = ((part or {}).get("image_url") or {}).get("url", "") if isinstance(part, dict) else ""
+                        if part.get("type") == "image_url" and not url.startswith("data:image/"):
+                            raise Denied("Pictures go to the AI as data: URLs (it can't fetch from the internet).")
+                elif not isinstance(c, str):
+                    raise Denied("A message's content is text, or a list of parts.")
+            body = {"messages": msgs, "stream": True}
+            if isinstance(a.get("temperature"), (int, float)):
+                body["temperature"] = max(0.0, min(2.0, float(a["temperature"])))
+            if isinstance(a.get("max_tokens"), int) and a["max_tokens"] > 0:
+                body["max_tokens"] = min(a["max_tokens"], 8192)
+            if a.get("json"):
+                body["response_format"] = {"type": "json_object"}
+            sid = a.get("stream")
+
+            def go():
+                try:
+                    c = UnixHTTP(AI_SOCK)
+                    c.request("POST", "/v1/chat/completions", json.dumps(body), {"Content-Type": "application/json"})
+                    resp = c.getresponse()
+                    if resp.status != 200:
+                        return r.fail(ai_error(resp))
+                    out = []
+                    while True:
+                        line = resp.readline()
+                        if not line:
+                            break
+                        line = line.strip()
+                        if not line.startswith(b"data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == b"[DONE]":
+                            break
+                        try:
+                            delta = json.loads(data)["choices"][0].get("delta", {}).get("content")
+                        except (ValueError, KeyError, IndexError, TypeError):
+                            continue
+                        if delta:
+                            out.append(delta)
+                            if sid is not None:
+                                self.emit("ai.token", {"stream": sid, "text": delta})
+                    r.ok("".join(out))
+                except OSError:
+                    r.fail("The AI isn't running. Turn it on in Settings › AI.")
+            threading.Thread(target=go, daemon=True).start()
+            return Pending
+
+        def m_ai_embed(self, a, r):
+            self.need("ai")
+            inp = a.get("input")
+            if not isinstance(inp, list) or not all(isinstance(x, str) for x in inp) or len(inp) > 256:
+                raise Denied("ai.embed takes text, or a list of up to 256 texts.")
+
+            def go():
+                try:
+                    c = UnixHTTP(AI_SOCK)
+                    c.request("POST", "/v1/embeddings", json.dumps({"input": inp}), {"Content-Type": "application/json"})
+                    resp = c.getresponse()
+                    if resp.status != 200:
+                        return r.fail(ai_error(resp))
+                    r.ok([d["embedding"] for d in json.loads(resp.read())["data"]])
+                except (OSError, ValueError, KeyError):
+                    r.fail("The AI couldn't make embeddings.")
+            threading.Thread(target=go, daemon=True).start()
+            return Pending
+
+        # alert(), confirm() and prompt(): proper dialogs, without the app's address
+        def on_script_dialog(self, _view, dialog):
+            T = WebKit.ScriptDialogType
+            kind = dialog.get_dialog_type()
+            if kind not in (T.ALERT, T.CONFIRM, T.PROMPT):
+                return False
+            held = dialog.copy()
+            text = (dialog.get_message() or "").strip()[:2000]
+            mm = re.match(r"(.{1,90}?[?.!])\s+(.+)", text, re.S)
+            head, body = (mm.group(1), mm.group(2)) if mm else (text, "")
+            d = Adw.AlertDialog(heading=head, body=body)
+            entry = None
+            if kind == T.ALERT:
+                d.add_response("ok", "OK")
+                d.set_close_response("ok")
+            else:
+                d.add_response("cancel", "Cancel")
+                d.add_response("ok", "OK")
+                d.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
+                d.set_close_response("cancel")
+                if kind == T.PROMPT:
+                    entry = Gtk.Entry(text=dialog.prompt_get_default_text() or "", activates_default=True)
+                    d.set_extra_child(entry)
+            d.set_default_response("ok")
+
+            def answered(_d, response):
+                if kind == T.CONFIRM:
+                    held.confirm_set_confirmed(response == "ok")
+                elif kind == T.PROMPT and response == "ok":
+                    held.prompt_set_text(entry.get_text())
+                held.close()
+            d.connect("response", answered)
+            d.present(self.win)
+            return True
+
+    def editable_menu(menu):
+        A = WebKit.ContextMenuAction
+        keep = {A.CUT, A.COPY, A.PASTE, A.SELECT_ALL, A.DELETE, A.SPELLING_GUESS, A.IGNORE_SPELLING, A.LEARN_SPELLING}
+        for item in list(menu.get_items()):
+            if item.get_stock_action() not in keep:
+                menu.remove(item)
+        return bool(menu.get_n_items())
+
+    def ai_error(resp):
+        try:
+            e = json.loads(resp.read() or b"{}").get("error")
+            msg = e.get("message") if isinstance(e, dict) else e
+        except (ValueError, AttributeError, OSError):
+            msg = None
+        if resp.status == 403:
+            return msg or "This app isn't allowed to use the AI. The person can change that in Settings › Privacy."
+        return msg or f"The AI couldn't answer ({resp.status})."
+
+    return Host
+
+class _Pending:
+    def __repr__(self):
+        return "Pending"
+
+Pending = _Pending()
+
+# ---------------------------------------------------------------- App Check said no
+def blocked_window(app_id, m, why):
+    """Explains why an app didn't open: not checked (allow it in Settings) or known to be harmful (remove it)."""
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+    GLib.set_prgname("org.doodleos.AppCheck")
+    name = m.get("name", app_id)
+
+    def activate(app):
+        css = Gtk.CssProvider()
+        css.load_from_string(":root{--accent-bg-color:#F5E636;--accent-fg-color:#403A1B;}")
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        app.hold()          # the dialog is its own window (no empty one behind it); the app lives until it's answered
+        if why.get("why") == "revoked":
+            d = Adw.AlertDialog(heading=f"“{name}” is harmful",
+                                body=f"DoodleOS has learned that this app is harmful ({why.get('reason', 'reported as harmful')}), "
+                                     "so it won't open. Removing it is the safe choice.")
+            d.add_response("keep", "Keep It")
+            d.add_response("remove", "Remove App")
+            d.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+            d.set_default_response("remove")
+        else:
+            d = Adw.AlertDialog(heading=f"“{name}” can't be opened yet",
+                                body="DoodleOS hasn't checked this app: it has no Doodle Signature, and its developer isn't verified. "
+                                     "It was scanned for malware when it was installed and nothing harmful was found.\n\n"
+                                     "If you trust where it came from, choose Open Anyway in Settings › Privacy & Security.")
+            d.add_response("ok", "OK")
+            d.add_response("settings", "Open Settings")
+            d.set_response_appearance("settings", Adw.ResponseAppearance.SUGGESTED)
+            d.set_default_response("settings")
+
+        def answered(_d, r):
+            if r == "remove":
+                try:
+                    pkg.remove(app_id)
+                except pkg.PackageError as e:
+                    say(e)
+            elif r == "settings":
+                subprocess.Popen(["doodle-app", "settings", "privacy"], start_new_session=True)
+            app.release()
+            app.quit()
+        d.connect("response", answered)
+        d.present(None)
+
+    app = Adw.Application(application_id="org.doodleos.AppCheck", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.connect("activate", activate)
+    app.run([sys.argv[0]])
+    return 1
+
+# ---------------------------------------------------------------- the install window
+def install_window(path):
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+    GLib.set_prgname("org.doodleos.AppInstaller")
+    try:
+        p = pkg.Package(path)
+        info, err = p.summary(), None
+    except pkg.PackageError as e:
+        p, info, err = None, None, str(e)
+
+    def activate(app):
+        css = Gtk.CssProvider()
+        css.load_from_string(":root{--accent-bg-color:#F5E636;--accent-fg-color:#403A1B;} .fp{font-family:monospace;font-size:11px}")
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        win = Adw.ApplicationWindow(application=app, title="Install App", default_width=500, default_height=640)
+        tv = Adw.ToolbarView()
+        hb = Adw.HeaderBar()
+        hb.add_css_class("flat")
+        tv.add_top_bar(hb)
+        win.set_content(tv)
+        if err:
+            sp = Adw.StatusPage(icon_name="dialog-warning-symbolic", title="This app can't be installed", description=GLib.markup_escape_text(err))
+            b = Gtk.Button(label="Close", halign=Gtk.Align.CENTER, css_classes=["pill"])
+            b.connect("clicked", lambda *_: win.close())
+            sp.set_child(b)
+            tv.set_content(sp)
+            win.present()
+            return
+        if info["revoked"]:
+            sp = Adw.StatusPage(icon_name="dialog-error-symbolic", title=f"“{GLib.markup_escape_text(info['name'])}” is harmful",
+                                description=GLib.markup_escape_text(f"DoodleOS has learned this app is harmful ({info['revoked']}). It can't be installed."))
+            b = Gtk.Button(label="Close", halign=Gtk.Align.CENTER, css_classes=["pill"])
+            b.connect("clicked", lambda *_: win.close())
+            sp.set_child(b)
+            tv.set_content(sp)
+            win.present()
+            return
+        # Every app is checked for malware before it can be installed.
+        checking = Adw.StatusPage(title=f"Checking “{GLib.markup_escape_text(info['name'])}”",
+                                  description="Doodle Antivirus is looking for malware…")
+        checking.set_child(Adw.Spinner(halign=Gtk.Align.CENTER, width_request=32, height_request=32))
+        tv.set_content(checking)
+        win.present()
+
+        def scanned(verdict):
+            if verdict and verdict.get("verdict") == "threat":
+                sp = Adw.StatusPage(icon_name="security-low-symbolic", title="Malware found",
+                                    description=GLib.markup_escape_text(
+                                        f"Doodle Antivirus found {verdict.get('name', 'a threat')} in “{info['name']}” and moved the file to "
+                                        "quarantine, where it can't do anything. You can erase it for good, or open it anyway, "
+                                        "in Settings › Virus Protection."))
+                box = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
+                close = Gtk.Button(label="Close", css_classes=["pill"])
+                st = Gtk.Button(label="Open Settings", css_classes=["pill", "suggested-action"])
+                close.connect("clicked", lambda *_: win.close())
+                st.connect("clicked", lambda *_: (subprocess.Popen(["doodle-app", "settings", "antivirus"], start_new_session=True), win.close()))
+                box.append(close)
+                box.append(st)
+                sp.set_child(box)
+                tv.set_content(sp)
+                return False
+            details(verdict)
+            return False
+        threading.Thread(target=lambda: GLib.idle_add(scanned, pkg.antivirus({"m": "check", "path": str(Path(path).resolve())})),
+                         daemon=True).start()
+
+    def details(verdict):
+        win = app.get_active_window()
+        tv = win.get_content()
+        page = Adw.PreferencesPage()
+        head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6, margin_bottom=6)
+        try:
+            tex = Gdk.Texture.new_from_bytes(GLib.Bytes.new(p.icon_bytes()))
+            head.append(Gtk.Image(paintable=tex, pixel_size=96, halign=Gtk.Align.CENTER))
+        except GLib.Error:
+            head.append(Gtk.Image(icon_name="application-x-executable", pixel_size=96))
+        head.append(Gtk.Label(label=info["name"], css_classes=["title-1"], wrap=True, justify=Gtk.Justification.CENTER))
+        sub = f"{info['developer']} · Version {info['version']}"
+        if info["installed_version"]:
+            sub += f" (you have {info['installed_version']})"
+        head.append(Gtk.Label(label=sub, css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER))
+        if info["description"]:
+            head.append(Gtk.Label(label=info["description"], wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=48, margin_top=6))
+        g0 = Adw.PreferencesGroup()
+        g0.add(head)
+        page.add(g0)
+
+        gw = Adw.PreferencesGroup(title="Safety")
+        if info["key_changed"]:
+            row = Adw.ActionRow(title="Signed by a different developer",
+                                subtitle="This file claims to update an app you have, but someone else signed it. It may not be genuine.")
+            row.add_prefix(Gtk.Image(icon_name="dialog-error-symbolic"))
+        elif info["verified"]:
+            row = Adw.ActionRow(title=f"Verified: {GLib.markup_escape_text(info['verified'])}", subtitle="DoodleOS knows who made this app.")
+            row.add_prefix(Gtk.Image(icon_name="security-high-symbolic"))
+        else:
+            row = Adw.ActionRow(title="Unverified developer",
+                                subtitle="The package is intact and signed, but DoodleOS can't tell who signed it. Install it only if you trust where it came from.")
+            row.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic"))
+        gw.add(row)
+        if info["notarized"]:
+            ns = Adw.ActionRow(title="Doodle Signature", subtitle="DoodleOS checked this exact app for malware before it was published.")
+            ns.add_prefix(Gtk.Image(icon_name="security-high-symbolic"))
+        else:
+            ns = Adw.ActionRow(title="No Doodle Signature",
+                               subtitle="DoodleOS hasn't checked this app. " + ("" if info["verified"] else
+                                        "Before it opens the first time, you'll allow it in Settings › Privacy & Security."))
+            ns.add_prefix(Gtk.Image(icon_name="dialog-information-symbolic"))
+        gw.add(ns)
+        if verdict is None:
+            av = Adw.ActionRow(title="Not scanned", subtitle="Doodle Antivirus isn't running, so this app wasn't checked for malware.")
+            av.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic"))
+        elif verdict.get("verdict") == "suspicious":
+            av = Adw.ActionRow(title="Doodle Antivirus: be careful",
+                               subtitle=GLib.markup_escape_text("; ".join(verdict.get("reasons") or ["It looks suspicious."])))
+            av.add_prefix(Gtk.Image(icon_name="dialog-warning-symbolic"))
+        elif verdict.get("verdict") == "clean" and verdict.get("clamav") is False:
+            # a computer that hasn't been online yet has no virus list: say what was checked, and what wasn't
+            av = Adw.ActionRow(title="No malware found so far",
+                               subtitle="DoodleOS's own checks found nothing. " + (
+                                   "ClamAV couldn't check it this time." if verdict.get("definitions") else
+                                   "The virus list downloads the first time you're online, and then everything is checked again."))
+            av.add_prefix(Gtk.Image(icon_name="dialog-information-symbolic"))
+        else:
+            av = Adw.ActionRow(title="No malware found", subtitle="Doodle Antivirus checked every file in it.")
+            av.add_prefix(Gtk.Image(icon_name="security-high-symbolic"))
+        gw.add(av)
+        fp = Adw.ActionRow(title="Developer key", subtitle=info["fingerprint"])
+        fp.add_css_class("property")
+        gw.add(fp)
+        page.add(gw)
+
+        gp = Adw.PreferencesGroup(title="What it can do", description="It runs in a sandbox: everything else stays off-limits. "
+                                  "It asks before first using anything marked “asks first”, and you can change your answers in Settings › Privacy.")
+        for perm in info["permissions"]:
+            r = Adw.ActionRow(title=GLib.markup_escape_text(perm["text"] + (" (asks first)" if perm["asked"] else "")),
+                              subtitle=GLib.markup_escape_text(perm["purpose"]))
+            gp.add(r)
+        page.add(gp)
+        if info["shortcuts"]:
+            gs = Adw.PreferencesGroup(title="Keyboard shortcuts", description="They work even when the app is closed. If another app already "
+                                      "uses one, DoodleOS asks you. You can switch them off in Settings › Keyboard.")
+            for s in info["shortcuts"]:
+                r = Adw.ActionRow(title=GLib.markup_escape_text(s["title"]))
+                r.add_suffix(Gtk.Label(label=s["keys"], css_classes=["dim-label"]))
+                gs.add(r)
+            page.add(gs)
+        gpv = Adw.PreferencesGroup(title="Privacy")
+        gpv.add(Adw.ActionRow(title=GLib.markup_escape_text(info["privacy"]["text"]),
+                              subtitle="What the developer says the app collects. An app without internet access can't send anything."))
+        page.add(gpv)
+
+        bottom = Gtk.Box(spacing=10, halign=Gtk.Align.END, margin_top=12, margin_bottom=12, margin_end=16)
+        cancel = Gtk.Button(label="Cancel")
+        trusted = info["verified"] or info["notarized"]
+        go = Gtk.Button(label="Install" if trusted else "Install Anyway", css_classes=["suggested-action"])
+        go.set_sensitive(not info["key_changed"])
+        cancel.connect("clicked", lambda *_: win.close())
+        bottom.append(cancel)
+        bottom.append(go)
+        tv.set_content(page)
+        tv.add_bottom_bar(bottom)
+
+        def done(folder, error):
+            if error:
+                d = Adw.AlertDialog(heading="Couldn't install it", body=error)
+                d.add_response("ok", "OK")
+                d.present(win)
+                go.set_sensitive(True)
+                return False
+            ok, _why = pkg.may_open(info["id"])   # not checked: this puts it on Settings' list, ready for Open Anyway
+            sp = Adw.StatusPage(icon_name="emblem-ok-symbolic", title=f"{info['name']} is installed",
+                                description="Find it in Launchpad and Spotlight." if ok else
+                                "Before it opens the first time, allow it in Settings › Privacy & Security (Open Anyway).")
+            box = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
+            close = Gtk.Button(label="Done", css_classes=["pill"])
+            open_ = Gtk.Button(label="Open" if ok else "Open Settings", css_classes=["pill", "suggested-action"])
+            close.connect("clicked", lambda *_: win.close())
+
+            def run(*_):
+                subprocess.Popen(["doodle-run", info["id"]] if ok else ["doodle-app", "settings", "privacy"], start_new_session=True)
+                win.close()
+            open_.connect("clicked", run)
+            box.append(close)
+            box.append(open_)
+            sp.set_child(box)
+            tv.set_content(sp)
+            bottom.set_visible(False)
+            return False
+
+        def install(*_):
+            go.set_sensitive(False)
+
+            def work():
+                try:
+                    folder = pkg.install(p)
+                    GLib.idle_add(done, folder, None)
+                except (pkg.PackageError, OSError) as e:
+                    GLib.idle_add(done, None, str(e))
+            threading.Thread(target=work, daemon=True).start()
+        go.connect("clicked", install)
+        win.present()
+
+    app = Adw.Application(application_id="org.doodleos.AppInstaller", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.connect("activate", activate)
+    return app.run([sys.argv[0]])
+
+if __name__ == "__main__":
+    sys.exit(main() or 0)

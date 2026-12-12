@@ -1,0 +1,19 @@
+[Unit]
+Description=DoodleOS firewall (blocks connections nobody asked for)
+Documentation=file:///etc/doodleos/firewall.nft
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+After=local-fs.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/doodleos/firewall.nft
+ExecStop=/usr/sbin/nft delete table inet doodle_firewall
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=sysinit.target

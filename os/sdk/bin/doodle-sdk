@@ -1,0 +1,328 @@
+#!/usr/bin/python3 -I
+"""doodle-sdk: make apps for DoodleOS.
+
+  doodle-sdk new FOLDER [--template basic|ai] [--id com.you.App] [--name "My App"] [--developer "You"]
+  doodle-sdk run [FOLDER]            open it, with live reload of your files (development mode). On Mac, Windows and
+                                     other Linux systems: a preview in your browser (--ai URL uses a local AI there)
+  doodle-sdk check [FOLDER]          what DoodleOS will say about it, before you package it
+  doodle-sdk keygen [--force]        your developer key (once; keep it safe: updates must use the same key)
+  doodle-sdk pack [FOLDER] [-o FILE] check, sign and package it as a .doodle file
+  doodle-sdk notarize FILE [--server URL]
+                                     get a Doodle Signature: DoodleOS checks the package for malware and, if it's
+                                     clean, adds its signature. Notarized apps install and open without the extra step
+                                     in Settings. Free; the ticket travels inside the file.
+  doodle-sdk info FILE               what's inside a .doodle file, and whether its signatures check out
+  doodle-sdk install FILE            install it (the same checks as double-clicking it)
+  doodle-sdk list                    apps you installed
+  doodle-sdk remove ID [--keep-data]
+
+Guide: {docs}
+Types for editors: {types}"""
+import argparse
+import json
+import re
+import os
+import shutil
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+# Two homes: part of DoodleOS (/usr/bin, /usr/lib/doodle/sdk, /usr/share/doodle), or the SDK for Mac, Windows and
+# other Linux systems, a Python package with everything beside this file (sdk/build-wheel.py makes it).
+PORTABLE = HERE.parent / "data" if (HERE.parent / "data").is_dir() else None
+if PORTABLE:
+    sys.path.insert(0, str(HERE.parent))
+else:
+    sys.path[:0] = [os.environ.get("DOODLE_SDK_LIB", "/usr/lib/doodle/sdk"), str(HERE.parents[1] / "lib")]
+import doodlepkg as pkg  # noqa: E402
+
+TEMPLATES = [PORTABLE / "templates"] if PORTABLE else \
+    [Path(os.environ.get("DOODLE_SDK_TEMPLATES", "/usr/share/doodle/sdk/templates")), HERE.parents[1] / "templates"]
+NOTARY_CONF = [Path("/etc/doodleos/notary.conf")] + ([PORTABLE / "notary.conf"] if PORTABLE else [])
+DOCS = PORTABLE / "SDK.md" if PORTABLE else Path("/usr/share/doc/doodleos-sdk/SDK.md")
+TYPES = PORTABLE / "runtime" / "doodle.d.ts" if PORTABLE else Path("/usr/share/doodle/sdk/runtime/doodle.d.ts")
+ON_DOODLEOS = bool(shutil.which("doodle-run"))
+if PORTABLE and not os.environ.get("DOODLE_NOTARY_KEYS"):
+    pkg.NOTARY_KEY_DIRS.append(PORTABLE / "notary-keys")
+
+def out(*a):
+    print(*a, flush=True)
+
+def fail(msg, code=1):
+    print(f"doodle-sdk: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+def cmd_new(a):
+    dest = Path(a.folder)
+    if dest.exists() and any(dest.iterdir()):
+        fail(f"{dest} isn't empty.")
+    src = next((t / a.template for t in TEMPLATES if (t / a.template / "doodle.json").is_file()), None)
+    if not src:
+        fail(f"no template called {a.template!r} (there are: basic, ai)")
+    shutil.copytree(src, dest, dirs_exist_ok=True)
+    m = json.loads((dest / "doodle.json").read_text(encoding="utf-8"))
+    name = a.name or dest.resolve().name.replace("-", " ").replace("_", " ").title()[:40] or m["name"]
+    ident = a.id or "com.example." + "".join(c for c in name.title() if c.isalnum()) or m["id"]
+    m.update({"name": name, "id": ident})
+    if a.developer:
+        m["developer"] = a.developer
+    errors, _w = pkg.check_manifest(m)
+    if errors:
+        shutil.rmtree(dest)
+        fail("\n  • ".join(["that doesn't make a valid app:"] + errors))
+    (dest / "doodle.json").write_bytes((json.dumps(m, indent=2, ensure_ascii=False) + "\n").encode())
+    page = dest / m.get("entry", "index.html")
+    if page.is_file():   # the window's title comes from the page
+        import html as _html
+        page.write_bytes(re.sub(r"<title>[^<]*</title>", lambda _m: f"<title>{_html.escape(name)}</title>",
+                                page.read_text(encoding="utf-8"), count=1).encode())
+    out(f"Made {name} in {dest}{os.sep}")
+    out(f"  Try it:      doodle-sdk run {dest}")
+    out(f"  Package it:  doodle-sdk keygen   (once), then  doodle-sdk pack {dest}")
+
+def cmd_run(a):
+    if ON_DOODLEOS and not a.browser:
+        os.execvp("doodle-run", ["doodle-run", "--dev", str(Path(a.folder).resolve())])
+    for d in ([HERE.parent / "preview"] if PORTABLE else [Path("/usr/share/doodle/sdk/preview"), HERE.parents[1] / "preview"]):
+        if (d / "server.py").is_file():
+            sys.path.insert(0, str(d))
+            import server as preview
+            break
+    else:
+        fail("the browser preview isn't installed here.")
+    sys.exit(preview.run(Path(a.folder), port=a.port, ai=a.ai, ai_model=a.ai_model, open_browser=not a.no_open))
+
+def doodleos_only(what):
+    if PORTABLE and not ON_DOODLEOS:
+        fail(f"{what} works on a DoodleOS computer. Copy your .doodle file there and double-click it. "
+             "To try your app here: doodle-sdk run")
+
+def cmd_check(a):
+    try:
+        m, errors, warnings = pkg.check_app(Path(a.folder))
+    except pkg.PackageError as e:
+        fail(str(e))
+    for w in warnings:
+        out("  warning:", w)
+    for e in errors:
+        out("  error:  ", e)
+    if errors:
+        sys.exit(1)
+    out(f"{m['name']} {m['version']} looks good." + (" (see the warnings above)" if warnings else ""))
+    for s in pkg.describe_shortcuts(m):
+        out(f"Shortcut: {s['keys']}  {s['title']}")
+    out("Its permissions, as people will see them: " + (", ".join(p["text"] for p in pkg.describe_permissions(m)) or "nothing"))
+
+def cmd_keygen(a):
+    try:
+        path, fp = pkg.keygen(force=a.force)
+    except pkg.PackageError as e:
+        fail(str(e))
+    out(f"Your developer key: {path}")
+    out(f"Fingerprint: {fp}   (people see this when they install your apps)")
+    out("Back it up somewhere safe. Updates to your apps must be signed with this same key.")
+
+def cmd_pack(a):
+    try:
+        path, m, fp = pkg.pack(Path(a.folder), a.output)
+    except pkg.PackageError as e:
+        fail(str(e))
+    out(f"{path}  ({m['name']} {m['version']}, signed by {fp})")
+    out(f"Optional: doodle-sdk notarize {path}   adds a Doodle Signature, so it opens without the extra step.")
+
+def notary_url(arg):
+    if arg:
+        return arg.rstrip("/")
+    if os.environ.get("DOODLE_NOTARY_URL"):
+        return os.environ["DOODLE_NOTARY_URL"].rstrip("/")
+    for conf in NOTARY_CONF:
+        try:
+            for line in conf.read_text(encoding="utf-8").splitlines():
+                k, _, v = line.partition("=")
+                if k.strip() == "url" and v.strip():
+                    return v.strip().rstrip("/")
+        except OSError:
+            pass
+    fail("No notary server is set up on this computer yet (url= in /etc/doodleos/notary.conf, or --server URL).")
+
+def web(req, timeout):
+    """urlopen that also knows certifi's certificates: Python from python.org on a Mac has none of its own."""
+    import ssl
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+        ctx.load_verify_locations(certifi.where())
+    except (ImportError, OSError):
+        pass
+    return urllib.request.urlopen(req, timeout=timeout, context=ctx)
+
+def cmd_notarize(a):
+    try:
+        p = pkg.Package(a.file)
+    except pkg.PackageError as e:
+        fail(str(e))
+    url = notary_url(a.server)
+    if not url.startswith("https://") and not url.startswith("http://127.0.0.1") and not url.startswith("http://localhost"):
+        fail("The notary server must use https.")
+    out(f"Sending {p.manifest['name']} {p.manifest['version']} to {url} to be checked…")
+    # Ask first: that wakes a notary that sleeps when nobody has used it for a while (free hosting does that),
+    # and tells us how big an app it takes, so a big one isn't uploaded in vain.
+    health = None
+    for i, wait in enumerate((10, 90, 90)):
+        try:
+            with web(urllib.request.Request(url + "/health", headers={"User-Agent": "doodle-sdk/1"}), wait) as r:
+                health = json.loads(r.read(1 << 16))
+            break
+        except (urllib.error.URLError, OSError, ValueError):
+            if i == 0:
+                out("Waking the notary up (it sleeps when it hasn't been used for a while). This can take a minute…")
+    if health is None:
+        fail("couldn't reach the notary. Check the internet connection, or try again in a few minutes.")
+    size, limit = Path(a.file).stat().st_size, health.get("max_mb")
+    if isinstance(limit, int) and size > limit << 20:
+        fail(f"{Path(a.file).name} is {size / 1048576:.0f} MB, and this notary takes apps up to {limit} MB.")
+    data = Path(a.file).read_bytes()
+    req = urllib.request.Request(url + "/v1/notarize", data=data, method="POST",
+                                 headers={"Content-Type": "application/x-doodle-app", "User-Agent": "doodle-sdk/1"})
+    try:
+        with web(req, 600) as r:
+            res = json.loads(r.read(1 << 20))
+    except urllib.error.HTTPError as e:
+        try:
+            res = json.loads(e.read(1 << 20))
+        except ValueError:
+            fail(f"the notary answered {e.code}")
+        if res.get("findings"):
+            out("DoodleOS didn't notarize it:")
+            for f in res["findings"]:
+                out(f"  • {f}")
+            sys.exit(1)
+        fail(res.get("error", f"the notary answered {e.code}"))
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        if isinstance(e, (BrokenPipeError, ConnectionResetError)) or isinstance(getattr(e, "reason", None), (BrokenPipeError, ConnectionResetError)):
+            fail("the notary closed the connection before the upload finished (the app may be too big for it).")
+        fail(f"couldn't reach the notary: {e}")
+    ticket = res["ticket"].encode()
+    p.close()
+    pkg.staple(a.file, ticket, res["sig"].encode())
+    check = pkg.Package(a.file)
+    if check.notary:
+        out(f"Doodle Signature added to {a.file}. It installs and opens straight away on DoodleOS.")
+    else:
+        out(f"Doodle Signature added to {a.file}. (This computer doesn't have the notary's key, so it can't confirm it here.)")
+
+def cmd_info(a):
+    try:
+        p = pkg.Package(a.file)
+    except pkg.PackageError as e:
+        fail(str(e))
+    s = p.summary()
+    out(f"{s['name']} {s['version']}  ({s['id']})")
+    tag = "  (unverified)" if not s["verified"] else "  (verified)" if s["verified"] == s["developer"] else f"  (verified as {s['verified']})"
+    out(f"  Developer:        {s['developer']}" + tag)
+    out(f"  Developer key:    {s['fingerprint']}   signature OK, all {len(p.files)} files accounted for")
+    if s["revoked"]:
+        out(f"  REVOKED:          DoodleOS knows this app is harmful ({s['revoked']})")
+    elif p.notary:
+        import time
+        out(f"  Doodle Signature: yes, checked {time.strftime('%Y-%m-%d', time.gmtime(p.notary['issued']))}")
+    else:
+        out("  Doodle Signature: no" + ("" if s["verified"] else " (people allow it once in Settings before it opens)"))
+    out("  Can use:          " + (", ".join(x["text"] for x in s["permissions"]) or "nothing"))
+    for x in s["shortcuts"]:
+        out(f"  Shortcut:         {x['keys']}  {x['title']}")
+    out(f"  Privacy:          {s['privacy']['text']}")
+
+def cmd_install(a):
+    doodleos_only("Installing apps")
+    try:
+        p = pkg.Package(a.file)
+    except pkg.PackageError as e:
+        fail(str(e))
+    v = pkg.antivirus({"m": "check", "path": str(Path(a.file).resolve())})
+    if v and v.get("verdict") == "threat":
+        fail(f"Doodle Antivirus found {v.get('name')} in it and moved it to quarantine.")
+    if v is None:
+        out("(Doodle Antivirus isn't running, so it wasn't scanned.)")
+    elif v.get("clamav") is False and not v.get("definitions"):
+        out("(Only DoodleOS's own checks looked at it: the virus list downloads the first time this computer is online.)")
+    try:
+        folder = pkg.install(p)
+    except pkg.PackageError as e:
+        fail(str(e))
+    ok, _why = pkg.may_open(p.id)
+    out(f"Installed {p.manifest['name']} in {folder}")
+    if not ok:
+        out("It has no Doodle Signature: allow it once in Settings › Privacy & Security (Open Anyway) before it opens.")
+
+def cmd_list(a):
+    doodleos_only("The list of installed apps")
+    for x in pkg.installed():
+        out(f"{x['id']:40} {x['version']:10} {x['name']}" + ("" if x["where"] == "user" else "  (system)"))
+
+def cmd_remove(a):
+    doodleos_only("Removing apps")
+    try:
+        pkg.remove(a.id, keep_data=a.keep_data)
+    except pkg.PackageError as e:
+        fail(str(e))
+    out(f"Removed {a.id}" + (" (its data was kept)" if a.keep_data else ""))
+
+def version():
+    """The SDK's version, when it's the one for other systems; on DoodleOS, DoodleOS's own."""
+    if PORTABLE:
+        return "doodle-sdk " + (PORTABLE / "VERSION").read_text(encoding="utf-8").strip()
+    import subprocess
+    r = subprocess.run(["dpkg-query", "-W", "-f", "${Version}", "doodleos-desktop"], capture_output=True, text=True) \
+        if shutil.which("dpkg-query") else None
+    return "doodle-sdk, part of DoodleOS" + (f" {r.stdout}" if r and r.returncode == 0 and r.stdout else "")
+
+def main():
+    for s in (sys.stdout, sys.stderr):   # Windows consoles default to an old character set
+        if hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8", errors="replace")
+    ap = argparse.ArgumentParser(prog="doodle-sdk", description=__doc__.split("\n")[0])
+    ap.add_argument("--version", action="store_true", help="show the SDK's version")
+    sub = ap.add_subparsers(dest="cmd")
+    n = sub.add_parser("new")
+    n.add_argument("folder")
+    n.add_argument("--template", default="basic")
+    n.add_argument("--id")
+    n.add_argument("--name")
+    n.add_argument("--developer")
+    sub.add_parser("check").add_argument("folder", nargs="?", default=".")
+    ru = sub.add_parser("run")
+    ru.add_argument("folder", nargs="?", default=".")
+    ru.add_argument("--browser", action="store_true", help="on DoodleOS: the browser preview instead of the real window")
+    ru.add_argument("--port", type=int, default=0, help="browser preview: the port to use")
+    ru.add_argument("--no-open", action="store_true", help="browser preview: only print the address")
+    ru.add_argument("--ai", metavar="URL", help="browser preview: a local AI with an OpenAI-style API, like http://localhost:11434/v1")
+    ru.add_argument("--ai-model", metavar="NAME", help="browser preview: the model to ask for")
+    k = sub.add_parser("keygen")
+    k.add_argument("--force", action="store_true")
+    p = sub.add_parser("pack")
+    p.add_argument("folder", nargs="?", default=".")
+    p.add_argument("-o", "--output")
+    no = sub.add_parser("notarize")
+    no.add_argument("file")
+    no.add_argument("--server")
+    for c in ("info", "install"):
+        sub.add_parser(c).add_argument("file")
+    sub.add_parser("list")
+    r = sub.add_parser("remove")
+    r.add_argument("id")
+    r.add_argument("--keep-data", action="store_true")
+    a = ap.parse_args()
+    if a.version:
+        out(version())
+        return 0
+    if not a.cmd:
+        out(__doc__.replace("{docs}", str(DOCS)).replace("{types}", str(TYPES)))
+        return 0
+    globals()["cmd_" + a.cmd](a)
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

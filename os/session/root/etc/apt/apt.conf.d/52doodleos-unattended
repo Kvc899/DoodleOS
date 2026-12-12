@@ -1,0 +1,3 @@
+// DoodleOS's own updates (packaging/publish-updates.sh) install by themselves too, like Debian's security fixes:
+// with a snapshot first, so "Undo last update" works. Settings › Privacy & Security switches automatic updates off.
+Unattended-Upgrade::Origins-Pattern { "origin=DoodleOS,label=DoodleOS"; };

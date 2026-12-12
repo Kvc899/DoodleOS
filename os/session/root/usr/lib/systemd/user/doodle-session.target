@@ -1,0 +1,7 @@
+[Unit]
+Description=DoodleOS desktop session
+Documentation=man:systemd.special(7)
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+Wants=doodled.service doodlerunner.service doodle-avd.service doodle-shell.service doodle-clipboard.service doodle-idle.service mako.service doodle-polkit.service doodle-nightlight.service

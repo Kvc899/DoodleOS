@@ -1,0 +1,201 @@
+#!/usr/bin/python3
+"""Opens one of the built-in web apps (settings, setup, installer, store) in a normal window.
+
+  doodle-app settings            Settings
+  doodle-app settings wifi       Settings, on the Wi-Fi page
+  doodle-app setup               first-login setup (fills the screen, no title bar)
+
+Each app is a single instance: running it again brings the window forward and passes the new page along."""
+import faulthandler
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+# Our own windows never need portals; skipping them means a stuck portal can't hold up the desktop.
+os.environ["GDK_DEBUG"] = ",".join(filter(None, [os.environ.get("GDK_DEBUG", ""), "no-portals"]))
+import signal as _sig
+faulthandler.register(_sig.SIGUSR2, all_threads=True)   # kill -USR2: print where it is (WebKit owns USR1)
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("WebKit", "6.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
+
+APPS = {  # name: (title, width, height, mode)
+    "settings": ("Settings", 1000, 700, "window"),
+    "store": ("App Store", 1080, 740, "window"),
+    "installer": ("Install", 900, 760, "maximized"),
+    "setup": ("Welcome", 900, 700, "fullscreen"),
+}
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "doodle"
+DEBUG = os.environ.get("DOODLE_SHELL_DEBUG") == "1"
+
+def _works(port, token):
+    """True once doodled answers with this token (an old session's leftover token won't work)."""
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/ping", headers={"Authorization": "Bearer " + token})
+        with urllib.request.urlopen(req, timeout=2) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+def server():
+    for _ in range(150):
+        try:
+            port, token = (RUN / "port").read_text().strip(), (RUN / "token").read_text().strip()
+            if _works(port, token):
+                return port, token
+        except OSError:
+            pass
+        time.sleep(0.1)
+    sys.exit("doodled isn't running")
+
+class App(Adw.Application):
+    def __init__(self, name):
+        super().__init__(application_id=f"org.doodleos.{name.capitalize()}", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.name, self.win, self.view = name, None, None
+        self.port, self.token = server()
+        self.base = f"http://127.0.0.1:{self.port}"
+
+    def do_command_line(self, cmd):
+        args = cmd.get_arguments()[1:]
+        os.environ.pop("GDK_DEBUG", None)
+        page = (args[1] if len(args) > 1 else "").lstrip("#")    # "appearance" and "#appearance" both work
+        if not self.win:
+            self.build(page)
+        elif page:
+            self.view.evaluate_javascript(f"location.hash = {json.dumps(page)}", -1, None, None, None, None, None)
+        self.win.present()
+        return 0
+
+    def build(self, page):
+        title, w, h, mode = APPS[self.name]
+        # Native dialogs and buttons in DoodleOS yellow, like the pages themselves
+        css = Gtk.CssProvider()
+        css.load_from_string(":root{--accent-bg-color:#F5E636;--accent-fg-color:#403A1B}")
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.win = Adw.ApplicationWindow(application=self, title=title, default_width=w, default_height=h)
+        ucm = WebKit.UserContentManager()
+        ucm.register_script_message_handler("doodle", None)
+        ucm.connect("script-message-received::doodle", self.on_message)
+        self.view = WebKit.WebView(user_content_manager=ucm, vexpand=True, hexpand=True)
+        s = self.view.get_settings()
+        s.set_enable_developer_extras(DEBUG)
+        s.set_enable_back_forward_navigation_gestures(False)
+        self.view.connect("decide-policy", self.on_policy)
+        self.view.connect("web-process-terminated", lambda v, _r: v.reload())
+        self.view.connect("script-dialog", self.on_script_dialog)
+        if not DEBUG:
+            self.view.connect("context-menu", lambda _v, menu, _hit: not self.editable_menu(menu))
+        nxt = f"/apps/{self.name}/index.html" + (f"#{page}" if page else "")
+        self.view.load_uri(f"{self.base}/auth?t={self.token}&next={urllib.request.quote(nxt, safe='/')}")
+        if mode == "fullscreen":
+            self.win.set_content(self.view)
+            self.win.fullscreen()
+        else:
+            tv = Adw.ToolbarView()
+            hb = Adw.HeaderBar()
+            hb.add_css_class("flat")
+            tv.add_top_bar(hb)
+            tv.set_content(self.view)
+            self.win.set_content(tv)
+            if mode == "maximized":
+                self.win.maximize()
+        # Closing setup early is fine: it asks again next login until it's finished.
+        self.win.connect("close-request", lambda *_: False)
+
+    @staticmethod
+    def editable_menu(menu):
+        """Keep cut/copy/paste in text fields and selections; drop reload/back/inspect."""
+        keep = {WebKit.ContextMenuAction.CUT, WebKit.ContextMenuAction.COPY, WebKit.ContextMenuAction.PASTE,
+                WebKit.ContextMenuAction.SELECT_ALL, WebKit.ContextMenuAction.DELETE, WebKit.ContextMenuAction.SPELLING_GUESS,
+                WebKit.ContextMenuAction.IGNORE_SPELLING, WebKit.ContextMenuAction.LEARN_SPELLING}
+        for item in list(menu.get_items()):
+            if item.get_stock_action() not in keep:
+                menu.remove(item)
+        return bool(menu.get_n_items())
+
+    def on_message(self, _ucm, value):
+        try:
+            msg = json.loads(value.to_string())
+        except (ValueError, AttributeError):
+            return
+        if msg.get("type") == "reauth":
+            self.port, self.token = server()
+            self.base = f"http://127.0.0.1:{self.port}"
+            nxt = str(msg.get("path") or f"/apps/{self.name}/index.html")
+            if not nxt.startswith(f"/apps/{self.name}/"):
+                nxt = f"/apps/{self.name}/index.html"
+            self.view.load_uri(f"{self.base}/auth?t={self.token}&next={urllib.request.quote(nxt, safe='/')}")
+        elif msg.get("type") == "ready" and msg.get("title"):
+            self.win.set_title(msg["title"])
+        elif msg.get("type") == "close":
+            self.win.close()
+
+    def on_script_dialog(self, _view, dialog):
+        """alert(), confirm() and prompt() as proper dialogs: the first sentence is the heading, the
+        button says what happens ("Delete", "Go back"), and the page's address never shows."""
+        T = WebKit.ScriptDialogType
+        kind = dialog.get_dialog_type()
+        if kind not in (T.ALERT, T.CONFIRM, T.PROMPT):
+            return False                                    # leaving-the-page questions: WebKit's own
+        try:
+            held = dialog.copy()                            # stays valid until the person answers
+        except Exception:
+            return False
+        text = (dialog.get_message() or "").strip()
+        m = re.match(r"(.{1,90}?[?.!])\s+(.+)", text, re.S)
+        head, body = (m.group(1), m.group(2)) if m else (text, "")
+        d = Adw.AlertDialog(heading=head, body=body)
+        entry = None
+        if kind == T.ALERT:
+            d.add_response("ok", "OK")
+            d.set_close_response("ok")
+        else:
+            d.add_response("cancel", "Cancel")
+            verb = "OK"
+            if kind == T.CONFIRM:
+                first = head.split()[0].strip("?.!,") if head.split() else ""
+                verb = "Go back" if head.startswith("Go back") else (first.capitalize() if first.isalpha() and len(first) <= 12 else "OK")
+            d.add_response("ok", verb)
+            risky = verb.lower() in ("delete", "remove", "erase", "forget", "reset")
+            d.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE if risky else Adw.ResponseAppearance.SUGGESTED)
+            d.set_close_response("cancel")
+            if kind == T.PROMPT:
+                entry = Gtk.Entry(text=dialog.prompt_get_default_text() or "", activates_default=True)
+                d.set_extra_child(entry)
+        d.set_default_response("ok")
+
+        def answered(_d, response):
+            if kind == T.CONFIRM:
+                held.confirm_set_confirmed(response == "ok")
+            elif kind == T.PROMPT and response == "ok":
+                held.prompt_set_text(entry.get_text())
+            held.close()
+        d.connect("response", answered)
+        d.present(self.win)
+        return True
+
+    def on_policy(self, _view, decision, kind):
+        if kind in (WebKit.PolicyDecisionType.NAVIGATION_ACTION, WebKit.PolicyDecisionType.NEW_WINDOW_ACTION):
+            uri = decision.get_navigation_action().get_request().get_uri()
+            if not uri.startswith(self.base + "/"):
+                decision.ignore()
+                if uri.startswith(("http://", "https://", "mailto:")):
+                    Gio.AppInfo.launch_default_for_uri(uri, None)
+                return True
+        return False
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] not in APPS:
+        sys.exit("usage: doodle-app {" + ",".join(APPS) + "} [page]")
+    GLib.set_prgname(f"doodle-{sys.argv[1]}")          # window app_id, so the dock can match it to doodle-<name>.desktop
+    sys.exit(App(sys.argv[1]).run(sys.argv))
+
+if __name__ == "__main__":
+    main()

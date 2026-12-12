@@ -1,0 +1,18 @@
+#!/bin/sh
+# Starts a desktop session. Run by the login screen (greetd).
+export XDG_CURRENT_DESKTOP=DoodleOS:wlroots XDG_SESSION_DESKTOP=doodleos XDG_SESSION_TYPE=wayland
+export MOZ_ENABLE_WAYLAND=1 QT_QPA_PLATFORM="wayland;xcb" GDK_BACKEND=wayland,x11 SDL_VIDEODRIVER=wayland,x11
+export ELECTRON_OZONE_PLATFORM_HINT=auto _JAVA_AWT_WM_NONREPARENTING=1 XCURSOR_THEME=Adwaita XCURSOR_SIZE=24
+# The system keyboard layout, until the person's own settings load.
+if [ -r /etc/default/keyboard ]; then . /etc/default/keyboard; export XKB_DEFAULT_LAYOUT="$XKBLAYOUT" XKB_DEFAULT_VARIANT="$XKBVARIANT"; fi
+# Anything left from an earlier session in this login (log out, log back in) is stopped first, and fully,
+# before the new screen exists; doing it later races the new session's services.
+systemctl --user stop doodle-session.target graphical-session.target xdg-desktop-portal.service >/dev/null 2>&1
+systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY LABWC_PID >/dev/null 2>&1
+systemctl --user reset-failed >/dev/null 2>&1
+# In virtual machines (QEMU, UTM) the virtio graphics card only shows the parts of a frame that changed,
+# which leaves old pieces on screen; there the whole frame is drawn every time.
+for d in /sys/class/drm/card*/device/driver; do
+  [ "$(basename "$(readlink -f "$d")")" = virtio_gpu ] && { export WLR_SCENE_DEBUG_DAMAGE=rerender; break; }
+done
+exec labwc

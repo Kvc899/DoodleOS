@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=DoodleOS
+Comment=The DoodleOS desktop
+Exec=doodle-session
+Type=Application
+DesktopNames=DoodleOS;wlroots

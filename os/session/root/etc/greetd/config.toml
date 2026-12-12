@@ -1,0 +1,9 @@
+# Login screen. The installer adds an [initial_session] here when "log in automatically" is chosen.
+[terminal]
+# VT 1, where the start-up animation runs: when the animation ends it returns to the VT it started on,
+# so on any other VT the text console would show up instead of the login screen.
+vt = 1
+
+[default_session]
+command = "/usr/bin/doodle-greeter-session"
+user = "_greetd"

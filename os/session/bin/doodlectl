@@ -1,0 +1,135 @@
+#!/usr/bin/python3
+"""Talk to the desktop from a keyboard shortcut or a terminal.
+
+  doodlectl spotlight | launchpad | clipboard | control-center | menu | show-desktop
+  doodlectl ask-screen                 select part of the screen and ask the AI about it
+  doodlectl screenshot area|screen     save a screenshot to Pictures/Screenshots
+  doodlectl open-default files|terminal|browser
+  doodlectl print                      print what's in the window in front (its own print dialog)
+  doodlectl app-shortcut APP ID        an app's own keyboard shortcut was pressed
+  doodlectl open FILE                  open a file (asks first for programs from other systems)
+  doodlectl ask "question"             ask the AI and print the answer
+  doodlectl volume up|down|mute | mic-mute | brightness up|down    change it and show the level
+  doodlectl status                     print the system status as JSON
+  doodlectl clip-changed               (used by the clipboard watcher)"""
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "doodle"
+
+def call(path, body=None, stream=False):
+    try:
+        port, token = (RUN / "port").read_text().strip(), (RUN / "token").read_text().strip()
+    except OSError:
+        sys.exit("doodlectl: the desktop service isn't running")
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/{path}", data=data,
+                                 headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    try:
+        r = urllib.request.urlopen(req, timeout=None if stream else 30)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"doodlectl: {json.loads(e.read() or b'{}').get('error', e.reason)}")
+    except OSError as e:
+        sys.exit(f"doodlectl: {e}")
+    return r if stream else json.load(r)
+
+SHELL = {"spotlight", "launchpad", "clipboard", "control-center", "menu", "show-desktop"}
+
+def _out(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+def level(what, how=None):
+    """Volume and brightness keys: change the level, then show it for a moment (a notification with a bar)."""
+    sink = "@DEFAULT_AUDIO_SOURCE@" if what == "mic" else "@DEFAULT_AUDIO_SINK@"
+    if what in ("volume", "mic"):
+        if how == "up":
+            _out("wpctl", "set-mute", sink, "0"); _out("wpctl", "set-volume", "-l", "1.0", sink, "5%+")
+        elif how == "down":
+            _out("wpctl", "set-volume", sink, "5%-")
+        elif how == "mute":
+            _out("wpctl", "set-mute", sink, "toggle")
+        m = re.search(r"Volume:\s*([\d.]+)(.*)", _out("wpctl", "get-volume", sink))
+        if not m:
+            return
+        pct, muted = round(float(m.group(1)) * 100), "MUTED" in m.group(2)
+        title = ("Microphone off" if muted else "Microphone") if what == "mic" else ("Muted" if muted or pct == 0 else "Volume")
+        icon = ("microphone-sensitivity-muted-symbolic" if muted else "audio-input-microphone-symbolic") if what == "mic" else \
+            ("audio-volume-muted-symbolic" if muted or pct == 0 else "audio-volume-low-symbolic" if pct < 34
+             else "audio-volume-medium-symbolic" if pct < 67 else "audio-volume-high-symbolic")
+        value = 0 if muted else pct
+    else:
+        if how in ("up", "down"):
+            _out("brightnessctl", "-c", "backlight", "-q", "-n", "1%", "set", "5%+" if how == "up" else "5%-")
+        parts = _out("brightnessctl", "-c", "backlight", "-m").strip().split(",")
+        if len(parts) < 4:
+            return
+        value, title, icon = int(parts[3].rstrip("%")), "Brightness", "display-brightness-symbolic"
+    idf = RUN / "osd-id"
+    try:
+        rid = idf.read_text().strip()
+    except OSError:
+        rid = ""
+    new = _out("notify-send", "-a", "doodle-osd", "-u", "low", "-t", "1300", "-i", icon, "-h", f"int:value:{value}",
+               *(["-r", rid] if rid.isdigit() else []), "-p", title, f"{value}%").strip()
+    if new.isdigit():
+        idf.write_text(new)
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return
+    cmd, rest = argv[0], argv[1:]
+    if cmd in SHELL:
+        call("shell", {"cmd": cmd, "arg": rest[0] if rest else None})
+    elif cmd == "ask-screen":
+        call("screenshot", {"mode": "area", "ask": True})
+    elif cmd == "screenshot":
+        r = call("screenshot", {"mode": rest[0] if rest else "area"})
+        if r.get("path"):
+            print(r["path"])
+    elif cmd == "open-default":
+        call("open-default", {"kind": rest[0] if rest else "files"})
+    elif cmd == "print":
+        call("print", {})
+    elif cmd == "app-shortcut" and len(rest) == 2:
+        call("app-shortcut", {"app": rest[0], "id": rest[1]})
+    elif cmd == "open":
+        for f in rest:
+            r = call("open", {"path": os.path.abspath(f)})
+            if r.get("needs_permission"):
+                call("shell", {"cmd": "permission", "arg": r})
+            elif r.get("blocked"):
+                call("shell", {"cmd": "app-blocked", "arg": r})
+    elif cmd == "clip-changed":
+        sys.stdin.read() if not sys.stdin.isatty() else None      # wl-paste --watch passes the data; doodled reads it itself
+        call("clipboard/changed", {})
+    elif cmd in ("volume", "brightness"):
+        level(cmd, argv[1] if len(argv) > 1 else None)
+    elif cmd == "mic-mute":
+        level("mic", "mute")
+    elif cmd == "status":
+        print(json.dumps(call("status"), indent=1))
+    elif cmd == "ask":
+        r = call("ai", {"prompt": " ".join(rest)}, stream=True)
+        for line in r:
+            if line.startswith(b"data:"):
+                ev = json.loads(line[5:])
+                if "t" in ev:
+                    print(ev["t"], end="", flush=True)
+                elif "error" in ev:
+                    sys.exit("\n" + ev["error"])
+        print()
+    else:
+        sys.exit(f"doodlectl: unknown command {cmd!r}. Try doodlectl --help")
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

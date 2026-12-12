@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu>
+  <menu id="root-menu" label="">
+    <item label="Change wallpaper…"><action name="Execute" command="doodle-app settings look"/></item>
+    <item label="Display settings…"><action name="Execute" command="doodle-app settings display"/></item>
+  </menu>
+  <menu id="client-menu" label="">
+    <item label="Minimize"><action name="Iconify"/></item>
+    <item label="Maximize"><action name="ToggleMaximize"/></item>
+    <item label="Fill left half"><action name="SnapToEdge" direction="left"/></item>
+    <item label="Fill right half"><action name="SnapToEdge" direction="right"/></item>
+    <item label="Keep on top"><action name="ToggleAlwaysOnTop"/></item>
+    <separator/>
+    <item label="Close"><action name="Close"/></item>
+  </menu>
+</openbox_menu>

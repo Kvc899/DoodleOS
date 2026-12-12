@@ -1,0 +1,241 @@
+#!/usr/bin/python3
+"""The desktop shell: wallpaper, top bar, dock and the overlay (Spotlight, Launchpad, clipboard, Control Center)
+as Wayland layer-shell surfaces showing pages from doodled.  Every surface shares one web process.
+
+gtk4-layer-shell must be loaded before libwayland-client, so this re-runs itself with LD_PRELOAD set.
+DOODLE_SHELL_DEBUG=1 enables the web inspector (right-click → Inspect)."""
+import faulthandler
+import json
+import os
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+LIB = next((p for p in ("/usr/lib/x86_64-linux-gnu/libgtk4-layer-shell.so.0", "/usr/lib/aarch64-linux-gnu/libgtk4-layer-shell.so.0",
+                        "/usr/lib/riscv64-linux-gnu/libgtk4-layer-shell.so.0", "/usr/lib/libgtk4-layer-shell.so.0") if os.path.exists(p)), None)
+if LIB and LIB not in os.environ.get("LD_PRELOAD", ""):
+    os.environ["LD_PRELOAD"] = (LIB + " " + os.environ.get("LD_PRELOAD", "")).strip()
+    os.execv(sys.executable, [sys.executable] + sys.argv)
+
+# Our own windows never need portals; skipping them means a stuck portal can't hold up the desktop.
+os.environ["GDK_DEBUG"] = ",".join(filter(None, [os.environ.get("GDK_DEBUG", ""), "no-portals"]))
+import signal as _sig
+faulthandler.register(_sig.SIGUSR2, all_threads=True)   # kill -USR2: print where it is (WebKit owns USR1)
+import gi  # noqa: E402
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("WebKit", "6.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+import cairo  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
+from gi.repository import Gtk4LayerShell as LS  # noqa: E402
+
+DEBUG = os.environ.get("DOODLE_SHELL_DEBUG") == "1"
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "doodle"
+BAR_H = 32
+
+def _works(port, token):
+    """True once doodled answers with this token (an old session's leftover token won't work)."""
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/ping", headers={"Authorization": "Bearer " + token})
+        with urllib.request.urlopen(req, timeout=2) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+def wait_for_doodled():
+    for _ in range(300):
+        try:
+            port, token = (RUN / "port").read_text().strip(), (RUN / "token").read_text().strip()
+            if _works(port, token):
+                return port, token
+        except OSError:
+            pass
+        time.sleep(0.1)
+    sys.exit("doodled isn't running")
+
+PORT, TOKEN = wait_for_doodled()
+BASE = f"http://127.0.0.1:{PORT}"
+
+def api(path):
+    req = urllib.request.Request(BASE + "/api/" + path, headers={"Authorization": "Bearer " + TOKEN})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return json.load(r)
+
+class Surface:
+    """One layer-shell window holding one page."""
+    first_view = None
+
+    def __init__(self, app, name, layer, anchors, monitor=None, height=None, exclusive=0, keyboard=LS.KeyboardMode.NONE, visible=True):
+        self.name, self.win = name, Gtk.Window(application=app)
+        self.win.set_decorated(False)
+        self.win.add_css_class("doodle-surface")
+        LS.init_for_window(self.win)
+        LS.set_namespace(self.win, "doodle-" + name)
+        LS.set_layer(self.win, layer)
+        for edge in anchors:
+            LS.set_anchor(self.win, edge, True)
+        if monitor is not None:
+            LS.set_monitor(self.win, monitor)
+        if exclusive:
+            LS.set_exclusive_zone(self.win, exclusive)          # -1: ignore other panels' reserved space
+        LS.set_keyboard_mode(self.win, keyboard)
+        if height:
+            self.win.set_default_size(1, height)
+        self.view = make_view()
+        self.view.get_user_content_manager().connect("script-message-received::doodle", self.on_message)
+        self.win.set_child(self.view)
+        self.view.load_uri(f"{BASE}/auth?t={TOKEN}&next=/surfaces/{name}.html")
+        self.win.set_visible(visible)
+
+    def on_message(self, _ucm, value):
+        try:
+            msg = json.loads(value.to_string())
+        except (ValueError, AttributeError):
+            return
+        t = msg.get("type")
+        if t == "reauth":
+            global PORT, TOKEN, BASE
+            PORT, TOKEN = wait_for_doodled()
+            BASE = f"http://127.0.0.1:{PORT}"
+            self.view.load_uri(f"{BASE}/auth?t={TOKEN}&next=/surfaces/{self.name}.html")
+        elif t == "input":
+            self.set_input(msg.get("rects") or [])
+        elif t == "overlay" and self.name == "overlay":
+            show = bool(msg.get("show"))
+            LS.set_keyboard_mode(self.win, LS.KeyboardMode.EXCLUSIVE if show else LS.KeyboardMode.NONE)
+            self.win.set_visible(show)
+            if show:
+                self.view.grab_focus()
+        elif t == "exclusive":
+            LS.set_exclusive_zone(self.win, int(msg.get("px", 0)))
+        elif t == "height":
+            self.win.set_default_size(1, int(msg["px"]))
+
+    def set_input(self, rects):
+        """Clicks outside these rectangles go through to the windows below (used by the dock)."""
+        surf = self.win.get_surface()
+        if not surf:
+            return
+        region = cairo.Region([cairo.RectangleInt(int(x), int(y), max(1, int(w)), max(1, int(h))) for x, y, w, h in rects]) if rects else cairo.Region()
+        surf.set_input_region(region)
+
+    def destroy(self):
+        self.win.destroy()
+
+def make_view():
+    ucm = WebKit.UserContentManager()
+    ucm.register_script_message_handler("doodle", None)
+    kw = {"user_content_manager": ucm}
+    if Surface.first_view:
+        kw["related_view"] = Surface.first_view          # one shared web process for the whole shell
+    view = WebKit.WebView(**kw)
+    Surface.first_view = Surface.first_view or view
+    s = view.get_settings()
+    s.set_enable_developer_extras(DEBUG)
+    s.set_enable_back_forward_navigation_gestures(False)
+    s.set_enable_page_cache(False)
+    clear = Gdk.RGBA()
+    clear.parse("rgba(0,0,0,0)")
+    view.set_background_color(clear)
+    view.connect("load-failed", lambda _v, _e, uri, err: print(f"doodle-shell: couldn't load {uri}: {err.message}", file=sys.stderr, flush=True))
+    if DEBUG:
+        view.connect("load-changed", lambda v, ev: print(f"doodle-shell: {ev.value_nick} {v.get_uri()}", file=sys.stderr, flush=True))
+    view.connect("decide-policy", on_policy)
+    view.connect("web-process-terminated", lambda v, _r: GLib.timeout_add(500, lambda: v.reload() and False))
+    if not DEBUG:
+        view.connect("context-menu", lambda *_: True)
+    return view
+
+def on_policy(_view, decision, kind):
+    """Pages stay on our own server; any other link opens in the default browser."""
+    if kind in (WebKit.PolicyDecisionType.NAVIGATION_ACTION, WebKit.PolicyDecisionType.NEW_WINDOW_ACTION):
+        uri = decision.get_navigation_action().get_request().get_uri()
+        if not uri.startswith(BASE + "/"):
+            decision.ignore()
+            if uri.startswith(("http://", "https://", "mailto:")):
+                Gio.AppInfo.launch_default_for_uri(uri, None)
+            return True
+    return False
+
+class Shell(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.doodleos.Shell", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self.per_monitor, self.dock, self.overlay = {}, None, None
+
+    def do_activate(self):
+        if self.overlay:
+            return
+        self.hold()
+        os.environ.pop("GDK_DEBUG", None)
+        css = Gtk.CssProvider()
+        css.load_from_string(".doodle-surface, .doodle-surface > * { background: transparent; }")
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        monitors = Gdk.Display.get_default().get_monitors()
+        monitors.connect("items-changed", lambda *_: GLib.timeout_add(300, self.sync_monitors))
+        E = LS.Edge
+        self.overlay = Surface(self, "overlay", LS.Layer.OVERLAY, [E.TOP, E.BOTTOM, E.LEFT, E.RIGHT], exclusive=-1, visible=False)
+        self.sync_monitors()
+        threading.Thread(target=self.watch_dock, daemon=True).start()
+
+    def sync_monitors(self):
+        """Wallpaper and bar on every screen; the dock on the first one. Re-run when screens come and go."""
+        E = LS.Edge
+        mons = list(Gdk.Display.get_default().get_monitors())
+        keys = {m.get_connector() or str(i): m for i, m in enumerate(mons)}
+        for k in list(self.per_monitor):
+            if k not in keys:
+                for s in self.per_monitor.pop(k):
+                    s.destroy()
+        for k, m in keys.items():
+            if k not in self.per_monitor:
+                self.per_monitor[k] = [
+                    Surface(self, "background", LS.Layer.BACKGROUND, [E.TOP, E.BOTTOM, E.LEFT, E.RIGHT], monitor=m, exclusive=-1),
+                    Surface(self, "bar", LS.Layer.TOP, [E.TOP, E.LEFT, E.RIGHT], monitor=m, height=BAR_H, exclusive=BAR_H)]
+        if mons and (not self.dock or self.dock_monitor not in mons):
+            if self.dock:
+                self.dock.destroy()
+            self.dock_monitor = mons[0]
+            self.dock = Surface(self, "dock", LS.Layer.TOP, [E.BOTTOM, E.LEFT, E.RIGHT], monitor=mons[0], height=self.dock_height())
+            self.apply_dock()
+        return False
+
+    def dock_settings(self):
+        try:
+            return api("dock")
+        except OSError:
+            return {"size": 52, "autohide": False}
+
+    def dock_height(self):
+        return int(self.dock_settings().get("size", 52)) + 44          # icon + padding + room for tooltips
+
+    def apply_dock(self):
+        d = self.dock_settings()
+        if self.dock:
+            self.dock.win.set_default_size(1, int(d.get("size", 52)) + 44)
+            LS.set_exclusive_zone(self.dock.win, 0 if d.get("autohide") else int(d.get("size", 52)) + 22)
+        return False
+
+    def watch_dock(self):
+        """Follow dock settings (size, auto-hide) from doodled's event stream."""
+        while True:
+            try:
+                req = urllib.request.Request(BASE + "/api/events", headers={"Authorization": "Bearer " + TOKEN})
+                with urllib.request.urlopen(req, timeout=None) as r:
+                    for line in r:
+                        if line.startswith(b"data:"):
+                            try:
+                                ev = json.loads(line[5:])
+                            except ValueError:
+                                continue
+                            if ev.get("type") == "dock" or (ev.get("type") == "settings" and ev.get("section") == "dock"):
+                                GLib.idle_add(self.apply_dock)
+            except OSError:
+                time.sleep(1)
+
+if __name__ == "__main__":
+    if not LS.is_supported():
+        sys.exit("This compositor doesn't support layer-shell")
+    sys.exit(Shell().run([]))

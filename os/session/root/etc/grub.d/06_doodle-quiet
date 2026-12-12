@@ -1,0 +1,22 @@
+#!/bin/sh
+# DoodleOS: nothing is written on screen while the computer starts. Debian's entries print
+# "Loading Linux …" and "Loading initial ramdisk …", and each entry calls load_video before that, so
+# load_video (first defined in 00_header) is defined again here, the same plus invisible text.
+# The menu (Esc while starting) is drawn before any entry runs, so it looks the same as before.
+set -e
+cat <<'EOF'
+function load_video {
+  if [ x$feature_all_video_module = xy ]; then
+    insmod all_video
+  else
+    insmod efi_gop
+    insmod efi_uga
+    insmod ieee1275_fb
+    insmod vbe
+    insmod vga
+    insmod video_bochs
+    insmod video_cirrus
+  fi
+  set color_normal=black/black
+}
+EOF

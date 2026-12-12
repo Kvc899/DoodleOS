@@ -1,0 +1,521 @@
+#!/usr/bin/python3
+"""Install the running live system onto a disk.  Runs as root (the live session calls it through sudo).
+
+  doodle-install disks            JSON: disks you could install to
+  doodle-install info             JSON: firmware, architecture, memory, live medium
+  doodle-install run < plan.json  installs; prints one JSON progress object per line
+
+plan = {"disk": "/dev/nvme0n1", "mode": "erase" | "free", "encrypt": bool, "passphrase": str,
+        "user": {"full": str, "name": str, "password": str, "autologin": bool},
+        "hostname": str, "timezone": "Europe/London", "locale": "en_GB.UTF-8", "layout": "gb", "variant": ""}
+
+Layout (GPT):   [bios_grub 1 MiB, x86 only] [ESP 512 MiB, reused when one exists] [/boot 1 GiB, only when encrypted] [root: btrfs, or LUKS2 → btrfs]
+btrfs subvolumes: @ → /, @home → /home, @snapshots → /.snapshots (updates snapshot @ first so they can be undone from the boot menu).
+Set DOODLE_INSTALL_DRYRUN=1 to print the commands instead of running them.
+"""
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+DRY = os.environ.get("DOODLE_INSTALL_DRYRUN") == "1"
+T = Path("/target")
+LIVE_MNTS = ("/run/live/medium", "/lib/live/mount/medium")
+
+def _mounts():
+    try:
+        return [line.split()[:3] for line in Path("/proc/mounts").read_text().splitlines()]
+    except OSError:
+        return []
+
+def _back_file(loopdev):
+    return subprocess.run(["losetup", "-nO", "BACK-FILE", loopdev], capture_output=True, text=True).stdout.strip()
+
+def find_squashfs():
+    """The system image to copy. On a USB stick it's on the stick; when the start-up system was copied into
+    memory (toram, used by the no-USB install), it's the file behind the running system's loop device."""
+    for p in (m + "/live/filesystem.squashfs" for m in LIVE_MNTS):
+        if os.path.exists(p):
+            return p
+    for dev, mnt, fs in _mounts():
+        if fs == "squashfs" and mnt.startswith(("/run/live/rootfs", "/lib/live/mount/rootfs")) and dev.startswith("/dev/loop"):
+            back = _back_file(dev)
+            if back and os.path.exists(back):
+                return back
+    return None
+
+def medium_in_ram():
+    """Started with toram: everything the live system needs is in memory, so the disk it came from may be erased."""
+    if any(m in LIVE_MNTS and fs == "tmpfs" for _d, m, fs in _mounts()):
+        return True
+    try:
+        return not any(m in LIVE_MNTS for _d, m, _f in _mounts()) and "toram" in Path("/proc/cmdline").read_text().split()
+    except OSError:
+        return False
+
+SQUASH = find_squashfs()
+ARCH = platform.machine()                       # x86_64 | aarch64
+UEFI = os.path.isdir("/sys/firmware/efi")
+MIN_BYTES = 24 * 1024**3
+ESP_TYPE = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+BIOS_TYPE = "21686148-6449-6E6F-744E-656564454649"
+ROOT_TYPE = {"x86_64": "4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709", "aarch64": "B921B045-1DF0-41C3-AF44-4C6F280D3FAE"}.get(ARCH, "0FC63DAF-8483-4772-8E79-3D69D8477DE4")
+LINUX_TYPE = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+BTRFS_OPTS = "compress=zstd:1,noatime"
+MiB = 1024 * 1024
+CREATED = []                                    # partition numbers this install added (install alongside)
+BOOT_BEFORE = None                              # firmware start-up entries there before the boot loader went in
+
+class Fail(Exception):
+    pass
+
+def say(**kw):
+    print(json.dumps(kw), flush=True)
+
+def run(*cmd, inp=None, check=True, capture=True):
+    if DRY:
+        say(dry=" ".join(map(str, cmd)))
+        return ""
+    r = subprocess.run([str(c) for c in cmd], input=inp, text=True, capture_output=capture)
+    if check and r.returncode:
+        raise Fail(f"{cmd[0]} failed: {(r.stderr or r.stdout or '').strip()[-400:]}")
+    return r.stdout or ""
+
+def chroot(*cmd, inp=None, check=True):
+    return run("chroot", T, *cmd, inp=inp, check=check)
+
+# ---------------------------------------------------------------- what's here
+def disk_of(dev):
+    out = subprocess.run(["lsblk", "-no", "PKNAME", dev], capture_output=True, text=True).stdout.strip()
+    return "/dev/" + (out.splitlines()[0] if out else os.path.basename(dev))
+
+def live_disk():
+    """The disk the live system is running from (never offered as a target). None when it runs from memory."""
+    for dev, mnt, _fs in _mounts():
+        if mnt in LIVE_MNTS and dev.startswith("/dev/"):
+            if dev.startswith("/dev/loop"):            # an ISO file on a disk (findiso without toram)
+                back = _back_file(dev)
+                src = subprocess.run(["findmnt", "-nvo", "SOURCE", "-T", back], capture_output=True, text=True).stdout.strip() if back else ""
+                return disk_of(src) if src.startswith("/dev/") else None
+            return disk_of(dev)
+    return None
+
+def release_live_mounts(disk):
+    """With the live system in memory, let go of the disk it was started from (the no-USB install) before erasing it."""
+    if not medium_in_ram():
+        return
+    for dev, mnt, _fs in reversed(_mounts()):
+        if mnt.startswith(("/run/live/", "/lib/live/mount/")) and dev.startswith("/dev/") and not dev.startswith("/dev/loop") \
+                and disk_of(dev) == disk:
+            run("umount", "-l", mnt, check=False)
+
+def free_regions(disk):
+    """Unallocated regions as (start_sector, sectors, bytes), biggest first."""
+    out = subprocess.run(["sfdisk", "-F", disk], capture_output=True, text=True).stdout
+    sector = int(subprocess.run(["blockdev", "--getss", disk], capture_output=True, text=True).stdout.strip() or 512)
+    regions = []
+    for line in out.splitlines():
+        p = line.split()
+        if len(p) >= 4 and p[0].isdigit() and p[1].isdigit():
+            regions.append((int(p[0]), int(p[2]), int(p[2]) * sector))
+    return sorted(regions, key=lambda r: -r[2]), sector
+
+def disks():
+    j = json.loads(subprocess.run(["lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,FSTYPE,LABEL,PARTTYPE,MOUNTPOINT,PTTYPE"],
+                                  capture_output=True, text=True).stdout)
+    skip, in_ram = live_disk(), medium_in_ram()
+    out = []
+    for d in j["blockdevices"]:
+        if d["type"] != "disk" or d.get("ro") or d["path"] == skip or d["name"].startswith(("zram", "loop", "sr", "ram")) or int(d["size"]) < MIN_BYTES:
+            continue
+        parts = [{"path": p["path"], "size": int(p["size"]), "fs": p.get("fstype"), "label": p.get("label"), "type": (p.get("parttype") or "").upper(),
+                  "mounted": bool(p.get("mountpoint")) and not (in_ram and p["mountpoint"].startswith(("/run/live/", "/lib/live/mount/")))}
+                 for p in d.get("children") or []]
+        regions, _ = free_regions(d["path"]) if d.get("pttype") == "gpt" else ([], 512)
+        systems = []
+        if any(p["fs"] == "ntfs" for p in parts) or any(p["type"] == "E3C9E316-0B5C-4DB8-817D-F92DF00215AE" for p in parts):
+            systems.append("Windows")
+        if any(p["fs"] in ("ext4", "btrfs", "xfs") for p in parts):
+            systems.append("Linux")
+        if any(p["fs"] == "apfs" for p in parts):
+            systems.append("macOS")
+        out.append({"path": d["path"], "name": (d.get("model") or "").strip() or d["name"], "size": int(d["size"]),
+                    "kind": {"nvme": "NVMe SSD", "usb": "USB drive", "sata": "SATA drive", "mmc": "Memory card"}.get(d.get("tran") or "", "Disk"),
+                    "removable": bool(d.get("rm")) or d.get("tran") == "usb", "table": d.get("pttype"), "parts": parts, "systems": systems,
+                    "free": regions[0][2] if regions else 0, "busy": any(p["mounted"] for p in parts)})
+    return out
+
+def info():
+    sb = False
+    for f in Path("/sys/firmware/efi/efivars").glob("SecureBoot-*") if UEFI else []:
+        try:
+            sb = f.read_bytes()[-1] == 1
+        except OSError:
+            pass
+    mem = int(re.search(r"MemTotal:\s+(\d+)", Path("/proc/meminfo").read_text()).group(1)) * 1024
+    return {"uefi": UEFI, "secure_boot": sb, "arch": ARCH, "memory": mem, "squashfs": SQUASH, "live": bool(SQUASH),
+            "min_bytes": MIN_BYTES}
+
+# ---------------------------------------------------------------- install
+def part_path(disk, n):
+    return f"{disk}p{n}" if disk[-1].isdigit() else f"{disk}{n}"
+
+def lsblk_parts(disk, cols="PATH,PARTN,PARTTYPE,FSTYPE,LABEL,SIZE,MOUNTPOINT"):
+    """The partitions on disk. lsblk prints a tree with NAME among the columns and a flat list without it:
+    take partitions from either shape."""
+    j = json.loads(run("lsblk", "-J", "-b", "-o", "NAME," + cols, disk, check=False) or '{"blockdevices":[]}')
+    out = []
+    def walk(devs):
+        for d in devs or []:
+            if d.get("partn"):
+                out.append(d)
+            walk(d.get("children"))
+    walk(j.get("blockdevices"))
+    return out
+
+def partitions_of(disk):
+    return [{"path": c["path"], "n": c.get("partn"), "type": (c.get("parttype") or "").upper(), "fs": c.get("fstype"), "size": int(c["size"])}
+            for c in lsblk_parts(disk)]
+
+def settle():
+    run("partprobe", check=False)
+    run("udevadm", "settle", check=False)
+    time.sleep(0 if DRY else 1)
+
+def uuid(dev):
+    return "DRYRUN" if DRY else run("blkid", "-s", "UUID", "-o", "value", dev).strip()
+
+def partition(plan):
+    """Returns (esp, boot or None, root, esp_is_new)."""
+    disk, enc = plan["disk"], plan.get("encrypt")
+    if plan["mode"] == "erase":
+        release_live_mounts(disk)
+        run("wipefs", "-a", disk)
+        lines = ["label: gpt"]
+        if ARCH == "x86_64":
+            lines.append(f"size=1MiB, type={BIOS_TYPE}, name=\"bios\"")      # lets the same disk boot on old BIOS-only PCs too
+        lines.append(f"size=512MiB, type={ESP_TYPE}, name=\"EFI\"")
+        if enc:
+            lines.append(f"size=1GiB, type={LINUX_TYPE}, name=\"boot\"")
+        lines.append(f"type={ROOT_TYPE}, name=\"DoodleOS\"")
+        run("sfdisk", "--wipe", "always", disk, inp="\n".join(lines) + "\n")
+        settle()
+        n = 2 if ARCH == "x86_64" else 1
+        esp, boot, root = part_path(disk, n), (part_path(disk, n + 1) if enc else None), part_path(disk, n + (2 if enc else 1))
+        return esp, boot, root, True
+
+    # "free": keep everything, use the biggest unallocated region; reuse an existing EFI partition.
+    regions, sector = free_regions(disk)
+    if not regions or regions[0][2] < MIN_BYTES:
+        raise Fail("There isn't enough free space on this disk. Shrink another partition first, or choose Erase.")
+    start, count, _ = regions[0]
+    before = {p["path"] for p in partitions_of(disk)}
+    existing_esp = next((p["path"] for p in partitions_of(disk) if p["type"] == ESP_TYPE), None)
+    lines, mib = [], MiB // sector
+    start = -(-start // mib) * mib                                  # align to 1 MiB
+    if UEFI and not existing_esp:
+        lines.append(f"start={start}, size={512 * mib}, type={ESP_TYPE}, name=\"EFI\""); start += 512 * mib
+    if enc:
+        lines.append(f"start={start}, size={1024 * mib}, type={LINUX_TYPE}, name=\"boot\""); start += 1024 * mib
+    lines.append(f"start={start}, type={ROOT_TYPE}, name=\"DoodleOS\"")
+    run("sfdisk", "--append", disk, inp="\n".join(lines) + "\n")
+    settle()
+    created = [p for p in partitions_of(disk) if p["path"] not in before]
+    CREATED[:] = [p["n"] for p in created]
+    new = [p["path"] for p in created]
+    if DRY:
+        new = ["<new1>", "<new2>", "<new3>"][:len(lines)]
+    it = iter(new)
+    esp = existing_esp if (existing_esp or not UEFI) else next(it)
+    boot = next(it) if enc else None
+    root = next(it)
+    return esp, boot, root, not existing_esp
+
+def install(plan):
+    t0 = time.time()
+    validate(plan)
+    step = lambda name, pct, msg: say(step=name, pct=pct, msg=msg)
+    step("disk", 2, "Preparing the disk")
+    for line in Path("/proc/mounts").read_text().splitlines():          # nothing on the target may be in use
+        if line.startswith(plan["disk"]):
+            run("umount", "-l", line.split()[1], check=False)
+    run("swapoff", "-a", check=False)
+    try:
+        esp, boot, root, new_esp = partition(plan)
+        finish_install(plan, step, esp, boot, root, new_esp)
+    except BaseException:
+        undo_partitions(plan)
+        raise
+    say(step="done", pct=100, msg="Done", done=True, seconds=round(time.time() - t0))
+
+def undo_partitions(plan):
+    """An install next to another system stopped part-way: take away the partitions it added, so the free space
+    is there again for another try (and the other system's disk looks as it did)."""
+    if plan["mode"] != "free" or not CREATED or DRY:
+        return
+    run("umount", "-R", "-l", T, check=False)
+    run("cryptsetup", "close", "doodle-root", check=False)
+    run("sfdisk", "--delete", plan["disk"], *map(str, CREATED), check=False)
+    settle()
+    CREATED.clear()
+    # A start-up entry this install made would now lead nowhere and, being first, stop the PC from starting
+    # the other system: take it away too.
+    if UEFI and BOOT_BEFORE is not None:
+        for n in boot_entries() - BOOT_BEFORE:
+            run("efibootmgr", "-q", "-b", n, "-B", check=False)
+
+def boot_entries():
+    return set(re.findall(r"^Boot([0-9A-F]{4})", run("efibootmgr", check=False), re.M))
+
+def finish_install(plan, step, esp, boot, root, new_esp):
+    step("format", 6, "Formatting")
+    if new_esp and esp:
+        run("mkfs.vfat", "-F", "32", "-n", "EFI", esp)
+    if boot:
+        run("mkfs.ext4", "-F", "-q", "-L", "boot", boot)
+    dev = root
+    if plan.get("encrypt"):
+        key = plan["passphrase"]
+        run("cryptsetup", "luksFormat", "--type", "luks2", "--batch-mode", "--label", "DoodleOS", "--key-file=-", root, inp=key)
+        run("cryptsetup", "open", "--key-file=-", root, "doodle-root", inp=key)
+        dev = "/dev/mapper/doodle-root"
+    run("mkfs.btrfs", "-f", "-q", "-L", "DoodleOS", dev)
+    run("mkdir", "-p", T)
+    run("mount", dev, T)
+    for sv in ("@", "@home", "@snapshots"):
+        run("btrfs", "subvolume", "create", T / sv)
+    run("umount", T)
+    run("mount", "-o", f"subvol=@,{BTRFS_OPTS}", dev, T)
+    for d, sv in (("home", "@home"), (".snapshots", "@snapshots")):
+        run("mkdir", "-p", T / d)
+        run("mount", "-o", f"subvol={sv},{BTRFS_OPTS}", dev, T / d)
+    if boot:
+        run("mkdir", "-p", T / "boot"); run("mount", boot, T / "boot")
+    if esp:
+        run("mkdir", "-p", T / "boot/efi"); run("mount", esp, T / "boot/efi")
+
+    step("copy", 10, "Copying files")
+    if not SQUASH and not DRY:
+        raise Fail("This isn't running from the install medium.")
+    copy_system()
+
+    step("configure", 82, "Setting up your account")
+    mounts = ["dev", "dev/pts", "proc", "sys", "run"] + (["sys/firmware/efi/efivars"] if UEFI else [])
+    for m in mounts:
+        run("mkdir", "-p", T / m)
+        run("mount", "--bind", "/" + m, T / m)
+    try:
+        configure(plan, esp, boot, root)
+        step("boot", 90, "Making it start up")
+        bootloader(plan, esp)
+    finally:
+        for m in reversed(mounts):
+            run("umount", "-l", T / m, check=False)
+    step("finish", 98, "Finishing")
+    remove_installer_leftovers(plan)
+    run("sync")
+    for m in ("boot/efi", "boot", "home", ".snapshots", ""):
+        run("umount", "-l", T / m, check=False)
+    if plan.get("encrypt"):
+        run("cryptsetup", "close", "doodle-root", check=False)
+
+def copy_system():
+    if DRY:
+        say(dry=f"unsquashfs -f -d {T} {SQUASH}")
+        return
+    p = subprocess.Popen(["unsquashfs", "-f", "-percentage", "-d", str(T), SQUASH], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    last = -1
+    for line in p.stdout:
+        m = re.match(r"\s*(\d+)\s*$", line)
+        if m and int(m.group(1)) != last:
+            last = int(m.group(1))
+            say(step="copy", pct=10 + round(last * 0.7), msg="Copying files")
+    if p.wait():
+        raise Fail("Copying the system failed. The install medium may be damaged.")
+
+def configure(plan, esp, boot, root):
+    u, host = plan["user"], plan["hostname"]
+    # live-only bits come out; the installed system logs in through the greeter
+    chroot("apt-get", "purge", "-y", "-q", "live-boot", "live-boot-initramfs-tools", "live-config", "live-config-systemd", "live-tools", "doodleos-live", check=False)
+    # What came in only for the installer must stay: a later "remove unused parts" (autoremove) would otherwise
+    # take sudo, and on encrypted disks the part that asks for the password at start-up.
+    chroot("apt-mark", "manual", "sudo", "cryptsetup", "cryptsetup-initramfs", "btrfs-progs", "dosfstools", "efibootmgr",
+           "os-prober", "fdisk", "gdisk", "parted", check=False)
+    write(T / "etc/hostname", host + "\n")
+    write(T / "etc/hosts", f"127.0.0.1\tlocalhost\n127.0.1.1\t{host}\n::1\t\tlocalhost ip6-localhost ip6-loopback\n")
+    # where things live
+    dev_uuid = uuid("/dev/mapper/doodle-root" if plan.get("encrypt") else root)
+    fstab = [f"UUID={dev_uuid}\t/\tbtrfs\tsubvol=@,{BTRFS_OPTS}\t0 0",
+             f"UUID={dev_uuid}\t/home\tbtrfs\tsubvol=@home,{BTRFS_OPTS}\t0 0",
+             f"UUID={dev_uuid}\t/.snapshots\tbtrfs\tsubvol=@snapshots,{BTRFS_OPTS}\t0 0"]
+    if boot:
+        fstab.append(f"UUID={uuid(boot)}\t/boot\text4\tdefaults\t0 2")
+    if esp:
+        fstab.append(f"UUID={uuid(esp)}\t/boot/efi\tvfat\tumask=0077\t0 1")
+    write(T / "etc/fstab", "# made by the installer\n" + "\n".join(fstab) + "\n")
+    if plan.get("encrypt"):
+        write(T / "etc/crypttab", f"doodle-root UUID={uuid(root)} none luks,discard\n")
+    # time, language, keyboard
+    tz = plan["timezone"]
+    run("ln", "-sf", f"/usr/share/zoneinfo/{tz}", T / "etc/localtime")
+    write(T / "etc/timezone", tz + "\n")
+    loc = plan["locale"]
+    gen = T / "etc/locale.gen"
+    if not DRY and gen.exists():
+        txt = gen.read_text()
+        want = f"{loc} {loc.split('.')[1] if '.' in loc else 'UTF-8'}"
+        txt = re.sub(rf"^#\s*({re.escape(loc)}\s)", r"\1", txt, flags=re.M)
+        if want not in txt:
+            txt += want + "\n"
+        gen.write_text(txt)
+    chroot("locale-gen", check=False)
+    write(T / "etc/default/locale", f"LANG={loc}\n")
+    write(T / "etc/default/keyboard", f'XKBMODEL="pc105"\nXKBLAYOUT="{plan["layout"]}"\nXKBVARIANT="{plan.get("variant", "")}"\nXKBOPTIONS=""\nBACKSPACE="guess"\n')
+    # the person
+    groups = [g for g in ("sudo", "netdev", "plugdev", "video", "audio", "render", "input", "bluetooth", "lpadmin", "scanner")
+              if DRY or re.search(rf"^{g}:", (T / "etc/group").read_text(), re.M)]
+    chroot("useradd", "-m", "-s", "/bin/bash", "-c", u["full"], "-G", ",".join(groups), u["name"])
+    chroot("chpasswd", inp=f"{u['name']}:{u['password']}\n")
+    chroot("passwd", "-l", "root", check=False)
+    if u.get("autologin"):
+        cfg = T / "etc/greetd/config.toml"
+        txt = "" if DRY or not cfg.exists() else cfg.read_text()
+        if "[initial_session]" not in txt:
+            write(cfg, txt + f'\n[initial_session]\ncommand = "doodle-session"\nuser = "{u["name"]}"\n')
+    # first boot: fresh machine id and ssh keys, and a snapshot to come back to
+    write(T / "etc/machine-id", "")
+    run("rm", "-f", T / "var/lib/dbus/machine-id", check=False)
+    run("btrfs", "subvolume", "snapshot", "-r", T, T / ".snapshots/installed", check=False)
+    # The initramfs only needs this computer's graphics driver (faster start; see /etc/initramfs-tools/hooks/doodle-slim)
+    write(T / "etc/doodleos/initramfs-this-machine", "")
+    chroot("update-initramfs", "-u", "-k", "all")
+
+def bootloader(plan, esp):
+    dual = plan["mode"] == "free"
+    grub = T / "etc/default/grub"
+    if not DRY and grub.exists():
+        txt = grub.read_text()
+        # Many ARM machines (and some PCs) list a serial port as a console in firmware (ACPI SPCR). Then the
+        # disk-password prompt goes there instead of the screen (console=tty0 fixes that), and the start-up
+        # screen falls back to plain text (plymouth.ignore-serial-consoles fixes that).
+        # vt.global_cursor_default=0: no blinking text cursor before the start-up animation appears.
+        sets = {"GRUB_DISTRIBUTOR": '"DoodleOS"', "GRUB_TIMEOUT": "5" if dual else "1", "GRUB_TIMEOUT_STYLE": "menu" if dual else "hidden",
+                "GRUB_CMDLINE_LINUX_DEFAULT": '"quiet splash loglevel=3 vt.global_cursor_default=0"', "GRUB_CMDLINE_LINUX": '"console=tty0 plymouth.ignore-serial-consoles"', "GRUB_DISABLE_OS_PROBER": "false" if dual else "true",
+                "GRUB_GFXMODE": "auto"}
+        for k, v in sets.items():
+            txt = re.sub(rf"^#?\s*{k}=.*$", f"{k}={v}", txt, flags=re.M) if re.search(rf"^#?\s*{k}=", txt, re.M) else txt + f"{k}={v}\n"
+        grub.write_text(txt)
+    disk = plan["disk"]
+    if UEFI:
+        global BOOT_BEFORE
+        BOOT_BEFORE = boot_entries()
+        target = {"x86_64": "x86_64-efi", "aarch64": "arm64-efi"}.get(ARCH, "x86_64-efi")
+        # bootloader-id must stay "debian": the signed GRUB looks for its config there (Secure Boot)
+        extra = [] if dual else ["--force-extra-removable"]
+        chroot("grub-install", f"--target={target}", "--efi-directory=/boot/efi", "--bootloader-id=debian", "--uefi-secure-boot", *extra)
+        # Esc pressed once too often in the start-up menu would lead to GRUB's command line (see the helper)
+        if (T / "usr/lib/doodle/grub-esc-menu").exists():
+            chroot("/usr/lib/doodle/grub-esc-menu", check=False)
+        relabel_boot_entry(disk, esp)
+    if ARCH == "x86_64" and (not UEFI or plan["mode"] == "erase"):
+        chroot("grub-install", "--target=i386-pc", disk, check=not UEFI)     # BIOS too, so the disk also boots on older PCs
+    # The menu's DoodleOS look (/etc/default/grub.d/50-doodleos-theme.cfg turns it on once it's in /boot)
+    if (T / "usr/share/grub/themes/doodleos").is_dir():
+        run("mkdir", "-p", T / "boot/grub/themes")
+        run("cp", "-rT", T / "usr/share/grub/themes/doodleos", T / "boot/grub/themes/doodleos", check=False)
+    chroot("update-grub")
+
+def relabel_boot_entry(disk, esp):
+    """grub-install names the firmware entry 'debian'; people should see DoodleOS in their boot menu."""
+    out = run("efibootmgr", check=False)
+    for m in re.finditer(r"^Boot([0-9A-F]{4})\*?\s+debian\b", out, re.M):
+        run("efibootmgr", "-q", "-b", m.group(1), "-B", check=False)
+    n = re.search(r"(\d+)$", esp or "")
+    shim = {"x86_64": "shimx64.efi", "aarch64": "shimaa64.efi"}.get(ARCH, "shimx64.efi")
+    if n:
+        run("efibootmgr", "-q", "-c", "-d", disk, "-p", n.group(1), "-L", "DoodleOS", "-l", f"\\EFI\\debian\\{shim}", check=False)
+
+def remove_installer_leftovers(plan):
+    """The install from Windows (from-windows.ps1) adds a start-up entry, "DoodleOS installer", and a 4.5 GB FAT32
+    partition labelled DOODLEOS holding the installer. Once DoodleOS is installed neither is needed: remove the entry,
+    and the partition too when it is on this disk and the installer runs from memory (so nothing uses it). The room
+    it leaves sits right after C:, where Windows can take it back (Disk Management › Extend Volume)."""
+    if DRY:
+        say(dry="remove the DoodleOS installer start-up entry and partition, if there")
+        return
+    if UEFI:
+        for m in re.finditer(r"^Boot([0-9A-F]{4})\*?\s+DoodleOS installer\b", run("efibootmgr", check=False), re.M):
+            run("efibootmgr", "-q", "-b", m.group(1), "-B", check=False)
+    if plan["mode"] != "free" or not medium_in_ram():
+        return                                       # erase: the disk was wiped, partition and all
+    for p in lsblk_parts(plan["disk"]):
+        if not (p.get("label") == "DOODLEOS" and p.get("fstype") == "vfat" and p.get("partn") and not p.get("mountpoint")
+                and (p.get("parttype") or "").upper() == "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7" and int(p["size"]) <= 8 * 1024**3):
+            continue
+        look = Path("/run/doodle-install-check")
+        look.mkdir(exist_ok=True)
+        if subprocess.run(["mount", "-o", "ro", p["path"], str(look)], capture_output=True).returncode:
+            continue
+        ours = (look / "live/filesystem.squashfs").exists() and (look / ".disk/info").exists()
+        run("umount", look, check=False)
+        if ours:
+            run("sfdisk", "--delete", plan["disk"], str(p["partn"]), check=False)
+            settle()
+
+def write(path, text):
+    if DRY:
+        say(dry=f"write {path}: {text.strip()[:80]}")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+def validate(p):
+    if p.get("mode") not in ("erase", "free"):
+        raise Fail("unknown install mode")
+    if not DRY and p["disk"] not in [d["path"] for d in disks()]:
+        raise Fail("That disk can't be used.")
+    u = p["user"]
+    if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", u["name"]) or u["name"] in ("root", "daemon", "bin", "sys", "nobody", "user"):
+        raise Fail("Usernames use lowercase letters and numbers, and start with a letter.")
+    if len(u["password"]) < 4:
+        raise Fail("Choose a password with at least 4 characters.")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", p["hostname"]):
+        raise Fail("Computer names use letters, numbers and dashes.")
+    if not re.fullmatch(r"[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}", p["timezone"]) or ".." in p["timezone"]:
+        raise Fail("Unknown time zone.")
+    if not re.fullmatch(r"[a-z]{2,3}(_[A-Z]{2})?(\.UTF-8)?", p["locale"]):
+        raise Fail("Unknown language.")
+    if not re.fullmatch(r"[a-z]{2,3}", p["layout"]) or not re.fullmatch(r"[\w-]*", p.get("variant", "")):
+        raise Fail("Unknown keyboard layout.")
+    if p.get("encrypt") and len(p.get("passphrase", "")) < 8:
+        raise Fail("Encryption needs a password with at least 8 characters.")
+    if any(c in u["full"] for c in ":,\n"):
+        raise Fail("Names can't contain : or ,")
+
+def main():
+    if os.geteuid() != 0 and not DRY:
+        sys.exit("doodle-install must run as root")
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "disks":
+        print(json.dumps(disks()))
+    elif cmd == "info":
+        print(json.dumps(info()))
+    elif cmd == "run":
+        try:
+            install(json.load(sys.stdin))
+        except (Fail, KeyError, ValueError) as e:
+            say(error=str(e) if not isinstance(e, KeyError) else f"missing {e}")
+            sys.exit(1)
+        except Exception as e:                  # a bug, not a disk problem: say what, briefly
+            say(error=f"The installer hit a problem it didn't expect ({type(e).__name__}{': ' + str(e)[:200] if str(e) else ''}).")
+            sys.exit(1)
+    else:
+        sys.exit(__doc__)
+
+if __name__ == "__main__":
+    main()

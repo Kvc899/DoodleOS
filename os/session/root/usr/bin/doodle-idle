@@ -1,0 +1,29 @@
+#!/usr/bin/python3
+"""Runs swayidle with the times from Settings → Battery & Power. doodled restarts this when they change."""
+import json, os, shutil
+from pathlib import Path
+conf = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "doodle/settings.json"
+try:
+    p = {**{"lock_after_min": 5, "screen_off_min": 10, "sleep_after_min": 30, "lock_on_sleep": True}, **json.loads(conf.read_text()).get("power", {})}
+except (OSError, ValueError):
+    p = {"lock_after_min": 5, "screen_off_min": 10, "sleep_after_min": 30, "lock_on_sleep": True}
+try:
+    live = "boot=live" in Path("/proc/cmdline").read_text().split() or Path("/run/live/medium").is_dir()
+except OSError:
+    live = False
+if live:
+    # Started from the USB stick: nobody chose a password here, and an install can run for a long time while
+    # people step away. So no lock and no sleep; the screen still turns off and comes back on a key press.
+    p.update(lock_after_min=0, sleep_after_min=0, lock_on_sleep=False)
+lock = "gtklock -d -s /usr/share/doodle/gtklock.css"
+args = ["swayidle", "-w"]
+if p["lock_after_min"]:
+    args += ["timeout", str(int(p["lock_after_min"]) * 60), "loginctl lock-session"]
+if p["screen_off_min"]:
+    args += ["timeout", str(int(p["screen_off_min"]) * 60), "wlopm --off '*'", "resume", "wlopm --on '*'"]
+if p["sleep_after_min"]:
+    args += ["timeout", str(int(p["sleep_after_min"]) * 60), "systemctl suspend"]
+if p["lock_on_sleep"]:
+    args += ["before-sleep", "loginctl lock-session"]
+args += ["lock", f"pidof gtklock || {lock}", "after-resume", "wlopm --on '*'"]
+os.execvp(shutil.which("swayidle") or "swayidle", args)

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=App Store
+Comment=Find and install apps
+Exec=doodle-app store %u
+Icon=doodle-store
+Categories=System;PackageManager;
+Keywords=install;software;flathub;apps;games;
+MimeType=x-scheme-handler/appstream;application/vnd.flatpak.ref;
+StartupWMClass=org.doodleos.Store
+StartupNotify=true

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Tools for "Undo last update" before the system starts (scripts/local-premount/doodle-rollback).
+# btrfs itself comes from the btrfs-progs hook.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+copy_exec /usr/bin/tar /bin
+copy_exec /usr/bin/rm /bin
+exit 0

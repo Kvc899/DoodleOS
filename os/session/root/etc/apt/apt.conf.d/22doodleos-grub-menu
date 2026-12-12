@@ -1,0 +1,3 @@
+// A GRUB update rewrites the start-up file on the EFI partition; this keeps Esc in the start-up menu from leading
+// to GRUB's command line (see /usr/lib/doodle/grub-esc-menu).
+DPkg::Post-Invoke { "/usr/lib/doodle/grub-esc-menu || true"; };

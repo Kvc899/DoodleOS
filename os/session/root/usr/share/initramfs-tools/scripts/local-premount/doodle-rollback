@@ -1,0 +1,59 @@
+#!/bin/sh
+# "Undo last update" from the start-up menu (doodle.rollback=SNAPSHOT on the kernel command line).
+# Runs before the system is mounted: puts a writable copy of /.snapshots/SNAPSHOT in place of the
+# system subvolume (@), keeps the replaced one as @.undone, puts back that snapshot's kernels when
+# /boot is separate, then restarts so the restored system starts with its own kernel.
+# The same steps run from Settings through doodle-admin rollback.
+PREREQ="btrfs"
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+
+name=
+for x in $(cat /proc/cmdline); do
+	case "$x" in doodle.rollback=*) name="${x#doodle.rollback=}" ;; esac
+done
+[ -n "$name" ] || exit 0
+case "$name" in *[!A-Za-z0-9_-]*) exit 0 ;; esac
+
+. /scripts/functions
+log_begin_msg "Undoing the last update"
+T=/run/doodle-top
+mkdir -p "$T"
+if ! mount -t btrfs -o subvolid=5 "$ROOT" "$T"; then
+	log_failure_msg "couldn't open $ROOT"
+	exit 0
+fi
+ok=
+if [ -d "$T/@snapshots/$name" ]; then
+	for old in "$T/@.new" "$T/@.undone"; do
+		[ -d "$old" ] && btrfs subvolume delete -R "$old" >/dev/null 2>&1
+	done
+	if btrfs subvolume snapshot "$T/@snapshots/$name" "$T/@.new" >/dev/null &&
+		mv "$T/@" "$T/@.undone" && mv "$T/@.new" "$T/@"; then
+		ok=1
+		tarball="$T/@snapshots/$name.boot.tar"
+		if [ -f "$tarball" ]; then
+			bootdev=
+			while read -r dev mp rest; do
+				[ "$mp" = /boot ] && bootdev="$dev"
+			done < "$T/@/etc/fstab"
+			case "$bootdev" in UUID=*) bootdev="/dev/disk/by-uuid/${bootdev#UUID=}" ;; esac
+			if [ -n "$bootdev" ] && mkdir -p /run/doodle-boot && mount "$bootdev" /run/doodle-boot; then
+				for f in /run/doodle-boot/* /run/doodle-boot/.[!.]*; do
+					case "$f" in */efi | */lost+found | *'*') ;; *) rm -rf "$f" ;; esac
+				done
+				tar -C /run/doodle-boot -xf "$tarball"
+				umount /run/doodle-boot
+			fi
+		fi
+	fi
+else
+	log_failure_msg "snapshot $name not found"
+fi
+umount "$T"
+if [ -n "$ok" ]; then
+	log_end_msg
+	sync
+	reboot -f || echo b > /proc/sysrq-trigger
+fi
+exit 0

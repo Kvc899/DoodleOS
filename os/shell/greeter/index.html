@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log in</title>
+<link rel="stylesheet" href="../ui/kit.css">
+<style>
+:root{color-scheme:dark}
+body{height:100vh;display:grid;grid-template-rows:auto 1fr auto;color:#F2F1E6;overflow:hidden;
+  background:radial-gradient(60% 60% at 85% 6%,rgba(245,230,54,.30),transparent 62%),radial-gradient(50% 50% at 8% 100%,rgba(255,248,168,.10),transparent 60%),#1C1A0C}
+header{text-align:center;padding-top:12vh}
+#time{font:600 92px/1 var(--f-head);letter-spacing:-.02em}
+#date{color:#bdb79a;font-size:17px;margin-top:8px}
+main{display:grid;place-items:center;align-content:center;gap:18px;padding-bottom:10vh}
+.av{width:96px;height:96px;border-radius:50%;background:#F5E636;color:#403A1B;display:grid;place-items:center;font:600 40px var(--f-head);overflow:hidden;box-shadow:0 10px 40px rgba(245,230,54,.25)}
+.av img{width:100%;height:100%;object-fit:cover}
+#who{font:600 22px var(--f-head);text-align:center}
+form{display:flex;gap:8px;align-items:center}
+#pw{width:260px;height:42px;border-radius:12px;border:1px solid #37321a;background:rgba(45,41,20,.85);color:#F2F1E6;padding:0 14px;font-size:15px;outline:none}
+#pw:focus{border-color:#F5E636}
+#go{width:42px;height:42px;border-radius:12px;background:#F5E636;color:#403A1B;display:grid;place-items:center}
+#go .ic{width:20px;height:20px}
+#msg{min-height:20px;color:#ff8a80;font-size:13px;text-align:center}
+.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+#people{display:flex;gap:14px;justify-content:center}
+#people button{display:grid;justify-items:center;gap:6px;padding:10px;border-radius:16px;color:#bdb79a;font-size:13px}
+#people button:hover,#people button[aria-pressed=true]{background:rgba(255,255,255,.06);color:#F2F1E6}
+#people .av{width:48px;height:48px;font-size:20px;box-shadow:none}
+footer{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;color:#bdb79a;font-size:13px}
+footer .row button{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#F2F1E6}
+footer .row button:hover{background:rgba(255,255,255,.08)}
+.caps{display:none;color:#F5E636;font-size:12px;text-align:center}.caps.on{display:block}
+</style>
+</head><body>
+<header><div id="time"></div><div id="date"></div></header>
+<main>
+  <div class="av" id="av"></div>
+  <div id="who"></div>
+  <form id="f" autocomplete="off"><input id="pw" type="password" placeholder="Password" aria-label="Password" autofocus><button id="go" type="submit" aria-label="Log in"></button></form>
+  <div class="caps" id="caps">Caps Lock is on</div>
+  <div id="msg" role="alert"></div>
+  <div id="people"></div>
+</main>
+<footer><span id="host"></span>
+  <span class="row"><button id="sleep" title="Sleep" aria-label="Sleep"></button><button id="restart" title="Restart" aria-label="Restart"></button><button id="off" title="Shut down" aria-label="Shut down"></button></span></footer>
+<script src="greeter.js"></script>
+</body></html>

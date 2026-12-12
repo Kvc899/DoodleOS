@@ -1,0 +1,14 @@
+{
+  "id": "com.example.Summarize",
+  "name": "Summarize",
+  "version": "1.0",
+  "developer": "Your Name",
+  "description": "Paste text, get a short summary. Runs on the AI built into DoodleOS: nothing leaves the computer.",
+  "entry": "index.html",
+  "icon": "icon.svg",
+  "permissions": {
+    "ai": "Summarize the text you paste, on this computer"
+  },
+  "privacy": { "collects": [], "tracking": false },
+  "window": { "width": 760, "height": 600, "min_width": 420, "min_height": 360 }
+}

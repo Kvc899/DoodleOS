@@ -1,0 +1,25 @@
+# DoodleOS's system programs written in Rust: the parts that guard a boundary.
+#   doodlerunner  the on-device AI service: the door apps use to reach the AI (and the model process, sandboxed)
+#   doodle-admin  the only DoodleOS program that runs as root (through pkexec), for Settings
+#   doodle-open   starts programs from other systems (Windows, Linux, Mac) in a bubblewrap sandbox
+#   doodle-avd    Doodle Antivirus: watches new files and runs the scanners (doodle-avscan, doodle-avheur)
+# Built offline from Debian's packaged crates (packaging/build-native.sh).
+[workspace]
+resolver = "2"
+members = ["common", "runner", "admin", "open", "avd"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+
+[workspace.dependencies]
+libc = "0.2"
+serde_json = "1"
+sha2 = "0.10"
+doodle-common = { path = "common" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

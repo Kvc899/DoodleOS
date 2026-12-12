@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoodleOS: a friendly, free operating system for your computer</title>
+<meta name="description" content="DoodleOS is a free desktop operating system built on Debian 13: Spotlight search, an App Store, Doodle Antivirus, App Check, updates you can undo and an optional AI that runs on your own computer. Install it from Windows or Linux without a USB stick.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DoodleOS: your computer, but brighter">
+<meta property="og:description" content="A free, friendly operating system with Spotlight search, an App Store, virus protection and an optional AI that stays on your computer.">
+<meta property="og:url" content="%%SITE%%/">
+<meta property="og:image" content="%%SITE%%/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/Outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="motion.css">
+<script>document.documentElement.classList.remove('no-js')</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sp" aria-hidden="true"></div>
+
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#main" aria-label="DoodleOS home"><img src="img/logo.svg" alt="" width="34" height="34">DoodleOS</a>
+    <nav aria-label="Sections">
+      <a href="#spotlight">Features</a>
+      <a href="#security">Security</a>
+      <a href="#appcheck">App Check</a>
+      <a href="#ai">AI</a>
+      <a href="#install">Install</a>
+      <a href="%%DEV%%/" class="ext">Developers</a>
+    </nav>
+    <a class="btn sun small" href="#download">Download</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="hero-h">
+  <div class="doodles" aria-hidden="true"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i><i class="d5"></i></div>
+  <div class="wrap">
+    <span class="eyebrow">DoodleOS %%RELEASE%% · Free</span>
+    <h1 id="hero-h"><span class="w">Your</span> <span class="w">computer,</span> <span class="w">but</span> <em class="w">brighter</em><span class="w">.</span></h1>
+    <p class="lead">DoodleOS is a free operating system for PCs and laptops. Find anything with one shortcut, get thousands of apps, stay protected from the first minute, and add an AI that runs on your own computer.</p>
+    <div class="cta">
+      <a class="btn sun" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download DoodleOS</a>
+      <a class="btn ghost" href="#install">How to install</a>
+    </div>
+    <div class="facts"><span>Built on Debian 13</span><span>Intel, AMD and ARM64</span><span>Secure Boot ready</span><span>No USB stick needed</span></div>
+
+    <div class="demo" id="demo">
+      <div class="dm-screen" role="application" aria-label="A live DoodleOS desktop. It plays by itself; click it to try Spotlight yourself.">
+        <div class="dm-wall"></div>
+        <div class="dm-bar"><span class="dm-logo"><img src="img/logo.svg" alt=""></span><b>Desktop</b><span class="dm-tray"></span></div>
+        <div class="dm-kbd" aria-hidden="true"></div>
+        <div class="dm-spot" hidden>
+          <div class="dm-qrow"><span class="dm-qi"></span><input id="dm-q" readonly autocomplete="off" spellcheck="false" placeholder="Search apps, files and settings, or ask anything" aria-label="Spotlight search"></div>
+          <div class="dm-res" role="listbox" aria-label="Results"></div>
+          <div class="dm-ans" hidden></div>
+          <div class="dm-hint"><span>↑↓ choose</span><span>Enter open</span><span>Tab ask AI</span><span class="r">Esc close</span></div>
+        </div>
+        <div class="dm-lp" hidden><input class="dm-lpq" readonly placeholder="Search" aria-label="Search apps"><div class="dm-grid"></div></div>
+        <div class="dm-cc" hidden></div>
+        <div class="dm-toast" role="status"></div>
+        <div class="dm-dock"></div>
+        <span class="dm-ptr" aria-hidden="true"></span>
+      </div>
+      <div class="dm-ctl">
+        <div class="dm-chs" aria-label="Chapters">
+          <button class="dm-ch">Spotlight<i></i></button><button class="dm-ch">Instant answers<i></i></button><button class="dm-ch">Launchpad<i></i></button><button class="dm-ch">Control Center<i></i></button>
+        </div>
+        <span class="dm-live">You’re driving: type to search, try “dark” or “12*8”</span>
+        <button class="btn ghost small dm-try">Try it yourself</button>
+        <button class="btn ghost small dm-replay">Replay</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="why-h" class="band">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Why DoodleOS</span>
+      <h2 id="why-h">Made to feel easy from day one.</h2>
+      <p class="lead">Everything is in plain words, the important things are switched on for you, and nothing you do is a dead end.</p>
+    </div>
+    <div class="reasons">
+      <div class="reason rv tilt"><div class="big">Free</div><p>Free to download and free to use. No ads, no subscription, no account needed.</p></div>
+      <div class="reason rv tilt"><div class="big">1 shortcut</div><p><kbd>Super</kbd> + <kbd>Space</kbd> finds apps, settings and files, does sums and asks the AI.</p></div>
+      <div class="reason rv tilt"><div class="big">Undo</div><p>Every update takes a snapshot first. If something breaks, undo the last update in two clicks.</p></div>
+      <div class="reason rv tilt"><div class="big">On-device AI</div><p>Optional Gemma models run on your computer, so your questions stay on it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="spotlight" aria-labelledby="spot-h">
+  <div class="wrap split">
+    <div class="txt rv">
+      <span class="eyebrow">Spotlight</span>
+      <h2 id="spot-h">Press one shortcut. Find anything.</h2>
+      <p class="lead mt"><kbd>Super</kbd> + <kbd>Space</kbd> opens Spotlight from anywhere. Start typing and it finds what you mean.</p>
+      <ul class="list">
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><div><b>Apps, settings and files</b><span>Type “wifi” and jump straight to the right page in Settings.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><div><b>Instant answers</b><span>Sums like 12 × 8 are answered on the spot, no AI needed.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg></span><div><b>Ask the AI</b><span>Press <kbd>Tab</kbd> to ask the built-in AI instead, once you’ve turned it on.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><b>Search the web</b><span>Or send the search to your browser.</span></div></li>
+      </ul>
+    </div>
+    <figure class="real rv"><div class="shot crop float"><img src="img/spotlight-dark.png" width="1440" height="900" loading="lazy" alt="Spotlight in dark mode on a real DoodleOS computer: typing “set” finds the Settings app, with Ask AI and web search below."></div><figcaption>A real screenshot, in dark mode.</figcaption></figure>
+  </div>
+</section>
+
+<section aria-labelledby="near-h" class="band">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Launchpad and Control Center</span>
+      <h2 id="near-h">Everything one click away.</h2>
+      <p class="lead">The things you reach for most are always close, with no digging through menus.</p>
+    </div>
+    <div class="pair">
+      <figure class="rv"><div class="shot float"><img src="img/launchpad.png" width="1440" height="900" loading="lazy" alt="Launchpad: a grid of all apps, including App Store, Calculator, Camera, Chromium, Files, Settings and Terminal, with a search field."></div>
+        <figcaption><b>Launchpad</b><span>Every app in one place, with search. Press <kbd>Super</kbd> + <kbd>A</kbd> or <kbd>F4</kbd>.</span></figcaption></figure>
+      <figure class="rv"><div class="shot float d2"><img src="img/control.png" width="1440" height="900" loading="lazy" alt="Control Center: tiles for Wi-Fi, Bluetooth, Do Not Disturb, Dark mode, AI and Screenshot, a sound slider, and Settings, lock and power buttons."></div>
+        <figcaption><b>Control Center</b><span>Wi-Fi, Bluetooth, Do Not Disturb, dark mode and sound in one panel. Press <kbd>Super</kbd> + <kbd>C</kbd>.</span></figcaption></figure>
+    </div>
+    <div class="reasons">
+      <div class="reason rv tilt"><b>Clipboard history</b><p><kbd>Super</kbd> + <kbd>V</kbd> brings back anything you copied earlier.</p></div>
+      <div class="reason rv tilt"><b>Screenshots</b><p><kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> for an area, <kbd>Print Screen</kbd> for the whole screen.</p></div>
+      <div class="reason rv tilt"><b>Printing</b><p>Most printers show up by themselves. <kbd>Super</kbd> + <kbd>P</kbd> prints the page, picture or document in front of you.</p></div>
+      <div class="reason rv tilt"><b>Settings that make sense</b><p>Every option says what it does. Search Settings to find one in a second.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="security" class="avsec" aria-labelledby="sec-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Doodle Antivirus</span>
+      <h2 id="sec-h">Viruses don’t stand a chance.</h2>
+      <p class="lead">Real-time protection checks everything the moment it arrives and seals threats in an encrypted quarantine. Tap the viruses to zap them yourself, or switch protection off to see what it’s stopping.</p>
+    </div>
+  </div>
+  <div class="av rv" id="av">
+    <canvas aria-label="An animation: viruses with file names like invoice.pdf.exe fly at a DoodleOS laptop and are zapped by the Doodle Antivirus shield, then sealed in a quarantine jar."></canvas>
+    <div class="av-hud">
+      <button class="av-switch" role="switch" aria-checked="true"><span class="knob"></span><span class="lbl">Real-time protection</span></button>
+      <div class="av-stats"><span><b class="av-blocked">0</b> blocked</span><span><b class="av-jar">0</b> in quarantine</span></div>
+    </div>
+    <p class="av-tip">Tap a virus to zap it</p>
+    <ul class="av-log" aria-live="polite"></ul>
+    <div class="av-warn" aria-hidden="true">Protection is off: threats are getting in. Switch it back on to clean up.</div>
+  </div>
+  <div class="wrap">
+    <div class="grid">
+      <div class="card rv tilt"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span><h3>Two engines</h3><p>ClamAV’s 3.6 million signatures plus DoodleOS’s own checks for disguised programs, macro and PDF exploits and droppers.</p></div>
+      <div class="card rv tilt"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><h3>Encrypted quarantine</h3><p>Threats are sealed with their own key, so they can’t run or be opened by mistake. <i>Erase for Good</i> destroys the key and overwrites every byte.</p></div>
+      <div class="card rv tilt"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span><h3>Sandboxes everywhere</h3><p>Apps and programs from other systems run walled off. Even the virus engines can’t run programs or go online.</p></div>
+      <div class="card rv tilt"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v4"/></svg></span><h3>Firewall</h3><p>On from the start. It blocks connections nobody asked for; your own connections aren’t affected.</p></div>
+      <div class="card rv tilt"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 3h4v4l3 3-3 3v4h-4l-3 3-3-3H5v-4l-3-3 3-3V5h4z"/></svg></span><h3>Secure Boot and encryption</h3><p>Starts with Secure Boot on. Encrypt the whole disk when you install, so a lost laptop keeps your files private.</p></div>
+      <div class="card rv tilt"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span><h3>Updates you can undo</h3><p>Security fixes install by themselves, with a snapshot first. Undo the last update from Settings, or from the start-up menu if needed.</p></div>
+    </div>
+    <div class="security-shots">
+      <div class="shot crop rv float"><img src="img/settings-virus.png" width="1440" height="900" loading="lazy" alt="Settings, Virus Protection on a real DoodleOS computer: “Your computer is protected”, real-time protection on, engines DoodleOS heuristics and ClamAV, Scan now, and an empty quarantine."></div>
+      <div class="shot crop rv float d2"><img src="img/settings-security.png" width="1440" height="900" loading="lazy" alt="Settings, Privacy and Security: firewall on, automatic security fixes on, virus protection on, disk encryption, Secure Boot, app sandbox and AppArmor."></div>
+    </div>
+  </div>
+</section>
+
+<section id="appcheck" aria-labelledby="ac-h" class="band">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">App Check</span>
+      <h2 id="ac-h">Nothing runs behind your back.</h2>
+      <p class="lead">Before anything opens for the first time, DoodleOS checks where it came from and what’s inside. Pick a file and watch.</p>
+    </div>
+    <div class="ac rv">
+      <div class="ac-files" role="group" aria-label="Pick a file to open">
+        <button class="ac-file" data-k="store"><span class="fi store"></span><b>Notes</b><small>from the App Store</small></button>
+        <button class="ac-file" data-k="signed"><span class="fi signed"></span><b>Sketchbook.doodle</b><small>with a Doodle Signature</small></button>
+        <button class="ac-file" data-k="web"><span class="fi web"></span><b>free-game.exe</b><small>downloaded from the web</small></button>
+        <button class="ac-file" data-k="bad"><span class="fi bad"></span><b>invoice.pdf.exe</b><small>an email attachment</small></button>
+      </div>
+      <div class="ac-machine">
+        <div class="ac-slot"><span class="fi"></span><b>Pick a file</b><small>to see what DoodleOS does</small><i class="beam"></i></div>
+        <ol class="ac-checks">
+          <li><span class="dot"></span><div><b>Signature and files</b><small></small></div></li>
+          <li><span class="dot"></span><div><b>Doodle Antivirus</b><small></small></div></li>
+          <li><span class="dot"></span><div><b>Who made it?</b><small></small></div></li>
+        </ol>
+      </div>
+      <div class="ac-verdict" aria-live="polite"></div>
+    </div>
+    <p class="center-link rv">Making apps? <a href="%%DEV%%/#appcheck">How App Check and the Doodle Signature work →</a></p>
+  </div>
+</section>
+
+<section id="ai" class="ai" aria-labelledby="ai-h">
+  <div class="wrap split flip">
+    <div class="txt rv">
+      <span class="eyebrow">Built-in AI</span>
+      <h2 id="ai-h">An AI that lives on your computer.</h2>
+      <p class="lead mt">DoodleOS runs Google’s open Gemma models right on your own hardware. It’s optional: nothing is downloaded until you pick a model, and you can delete it any time.</p>
+      <ul class="list">
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><div><b>Private by design</b><span>Answers are worked out on your computer. Your questions aren’t sent to a server, and it works offline.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><div><b>Picks what fits</b><span>DoodleOS looks at your memory and disk and recommends the model that will feel quick.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><div><b>Ask about your screen</b><span><kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd>: select part of the screen and ask about it.</span></div></li>
+      </ul>
+      <div class="models" aria-label="Models you can choose"><span>Gemma 4 E2B · 3.4 GB</span><span>E4B · 5.2 GB</span><span>12B · 7.2 GB</span><span>26B-A4B · 15 GB</span><span>31B · 18 GB</span></div>
+    </div>
+    <div class="aid rv" id="aid">
+      <div class="aid-win">
+        <div class="aid-top"><span class="aid-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg> AI · on this computer</span><span class="aid-off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M3 3l18 18"/></svg> Offline: still works</span></div>
+        <div class="aid-q"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span></span></div>
+        <div class="aid-a" aria-live="polite"></div>
+      </div>
+      <div class="aid-chips" role="group" aria-label="Example questions"><button>Summarize an email</button><button>Plan a quick dinner</button><button>What’s a firewall?</button></div>
+      <p class="aid-note">Example answers, written to show how it feels. On DoodleOS they come from the model on your computer.</p>
+    </div>
+  </div>
+</section>
+
+<section id="apps" aria-labelledby="apps-h">
+  <div class="wrap split">
+    <div class="txt rv">
+      <span class="eyebrow">Apps</span>
+      <h2 id="apps-h">Thousands of apps. Even your Windows programs.</h2>
+      <p class="lead mt">The App Store brings in thousands of free apps from Flathub, each in its own safe sandbox. The everyday essentials are already there.</p>
+    </div>
+    <div class="rv">
+      <div class="chips" aria-label="Apps included">
+        <span>App Store</span><span>Chromium</span><span>Files</span><span>Text Editor</span><span>Calculator</span><span>Camera</span><span>Image Viewer</span><span>Papers (PDF)</span><span>Showtime (video)</span><span>Disks</span><span>Terminal</span>
+      </div>
+      <div class="exe">
+        <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg></span>
+        <div><b>Windows programs, with your permission</b>
+          <p>Open a <b>.exe</b> and DoodleOS asks first. Say yes and it sets up Windows support (Wine) the first time, then runs the program in the sandbox. Many programs work well; some, like games with anti-cheat, don’t.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="look-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Light and dark</span>
+      <h2 id="look-h">Bright by day. Easy on the eyes at night.</h2>
+      <p class="lead">Choose Light, Dark or Auto, which switches at 7 pm and back at 7 am. Night Light warms the colours in the evening, too. Drag to compare.</p>
+    </div>
+    <div class="compare rv" id="compare">
+      <img src="img/settings-appearance.png" width="1440" height="900" loading="lazy" alt="Settings in light mode, on the Appearance page.">
+      <div class="dark"><img src="img/settings-dark.png" width="1440" height="900" loading="lazy" alt="The same Settings page in dark mode."></div>
+      <div class="bar"></div>
+      <span class="tag l">Light</span><span class="tag d">Dark</span>
+      <input type="range" min="0" max="100" value="50" aria-label="Compare light and dark mode">
+    </div>
+  </div>
+</section>
+
+<section class="story" id="story" aria-labelledby="story-h">
+  <div class="st-sticky">
+    <div class="wrap st-grid">
+      <div class="st-side">
+        <span class="eyebrow">Install</span>
+        <h2 id="story-h">From Windows to DoodleOS in one line.</h2>
+        <ol class="st-steps">
+          <li><b>Paste one line</b><span>In PowerShell, as administrator.</span></li>
+          <li><b>It downloads and checks DoodleOS</b><span>The right version for your PC, matched against its SHA-256.</span></li>
+          <li><b>Restart</b><span>The installer starts by itself, just this once.</span></li>
+          <li><b>Keep Windows, or replace it</b><span>Encrypt the disk if you like. About ten minutes.</span></li>
+          <li><b>Welcome to DoodleOS</b><span>A menu at start-up lets you pick DoodleOS or Windows.</span></li>
+        </ol>
+        <p class="st-hint" aria-hidden="true">Keep scrolling ↓</p>
+      </div>
+      <div class="st-screen" aria-hidden="true">
+        <div class="st-scene st-term on">
+          <div class="st-win"><div class="st-title"><i></i><i></i><i></i><span>Administrator: PowerShell</span></div>
+            <div class="st-body"><span class="pr">PS C:\&gt;</span> <span class="st-type"></span><span class="caret"></span>
+              <div class="st-dl"><span>Downloading DoodleOS 1.0 (x86_64)</span><div class="st-bar"><i></i></div><span class="st-pct">0%</span></div>
+              <div class="st-line ok">✓ Checked: the download matches its SHA-256</div>
+              <div class="st-line">Keep Windows next to DoodleOS? [y/N] <b>y</b></div>
+              <div class="st-line">Restart now? [y/N] <b>y</b></div>
+            </div>
+          </div>
+        </div>
+        <div class="st-scene st-boot"><span class="st-logo"><img src="img/logo.svg" alt=""></span><b>DoodleOS</b><span class="st-dots"><i></i><i></i><i></i></span></div>
+        <div class="st-scene st-inst">
+          <div class="st-card"><div class="st-pg"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+            <h3>Where should DoodleOS go?</h3>
+            <div class="st-opt keep"><span class="radio"></span><div><b>Install alongside Windows</b><small>Keeps Windows and your files. A menu at start-up lets you choose.</small></div></div>
+            <div class="st-opt"><span class="radio"></span><div><b>Erase this disk</b><small>Replaces everything on it.</small></div></div>
+            <div class="st-enc"><span>Encrypt DoodleOS</span><i></i></div>
+            <div class="st-ibar"><i></i></div><span class="st-ipct">Installing… 0%</span>
+          </div>
+        </div>
+        <div class="st-scene st-desk"><div class="st-wall"></div><div class="st-welcome"><img src="img/logo.svg" alt=""><b>Welcome to DoodleOS</b><span>Let’s set up Wi-Fi, the look and the AI.</span></div><div class="st-dock"><i></i><i></i><i></i><i></i><i></i></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install" aria-labelledby="inst-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Install</span>
+      <h2 id="inst-h">Install it your way. No USB stick needed.</h2>
+      <p class="lead">Try DoodleOS first if you like: nothing on your computer changes until you choose a disk and press Install. Keep Windows next to it, or replace it.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Ways to install">
+      <button role="tab" id="t-win" aria-controls="p-win" aria-selected="true">From Windows</button>
+      <button role="tab" id="t-linux" aria-controls="p-linux" aria-selected="false" tabindex="-1">From Linux</button>
+      <button role="tab" id="t-usb" aria-controls="p-usb" aria-selected="false" tabindex="-1">With a USB stick</button>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-win" aria-labelledby="t-win">
+      <ol class="steps">
+        <li><div><b>Open PowerShell as administrator</b><span>Start menu → type <i>PowerShell</i> → <i>Run as administrator</i>.</span></div></li>
+        <li><div><b>Paste this and press Enter</b>
+          <div class="code" id="c-win">irm %%SITE%%/install/from-windows.ps1 -OutFile $env:TEMP\doodleos.ps1
+powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1<button class="copy" data-copy="c-win" aria-label="Copy the command"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div></div></li>
+        <li><div><b>Answer one question</b><span>Keep Windows next to DoodleOS, or replace it. The right DoodleOS for your PC downloads and is checked.</span></div></li>
+        <li><div><b>Restart</b><span>The installer starts by itself.</span></div></li>
+      </ol>
+      <div class="side">
+        <p class="note"><b>What it changes on Windows:</b> it takes 4.5 GB from C: for a small start-up partition and adds a one-time start-up entry. If BitLocker is on, it’s paused for two restarts. Once DoodleOS is installed next to Windows, both are removed again.</p>
+        <p class="note"><b>Needs</b> a UEFI PC with 6 GB of memory and about 9 GB free on C: (the download and a 4.5 GB start-up partition), plus room for DoodleOS if you keep Windows. Secure Boot can stay on.</p>
+        <p class="note"><b>Windows starts instead of the installer?</b> Your PC blocks other systems. In the firmware settings (often F2 or Del at power-on), allow the <i>Microsoft third-party UEFI CA</i>, or turn Secure Boot off for the install.</p>
+      </div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-linux" aria-labelledby="t-linux" hidden>
+      <ol class="steps">
+        <li><div><b>Open a terminal</b><span>On most systems: <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>T</kbd>.</span></div></li>
+        <li><div><b>Paste this and press Enter</b>
+          <div class="code" id="c-linux">curl -fsSL %%SITE%%/install/from-linux.sh | sudo sh<button class="copy" data-copy="c-linux" aria-label="Copy the command"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+          <span class="mt8">It downloads the right DoodleOS, checks it and adds <i>Install DoodleOS</i> to the start-up menu.</span></div></li>
+        <li><div><b>Restart</b><span>The installer starts by itself, just this once. Next time, your current system starts as usual.</span></div></li>
+      </ol>
+      <div class="side">
+        <p class="note"><b>Works from</b> any Linux that starts with GRUB: Ubuntu, Debian, Fedora, Mint, Pop!_OS and most others. Needs 6 GB of memory and 4 GB of free space.</p>
+        <p class="note"><b>Secure Boot:</b> with it on, this works from Debian. From Ubuntu, Fedora and others, turn Secure Boot off for the install (you can turn it back on afterwards), or use a USB stick.</p>
+      </div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-usb" aria-labelledby="t-usb" hidden>
+      <ol class="steps">
+        <li><div><b>Download DoodleOS</b><span>Pick the version for your computer <a href="#download">below</a>.</span></div></li>
+        <li><div><b>Write it to a USB stick</b><span>8 GB or more, with <a href="https://etcher.balena.io" rel="noopener">balenaEtcher</a>, or Rufus in <i>DD mode</i>.</span></div></li>
+        <li><div><b>Start from the stick</b><span>Most PCs show a start-up menu with F12, F11, F9 or Esc at power-on. Choose <i>Try or install DoodleOS</i>.</span></div></li>
+        <li><div><b>Try it, then install</b><span>Everything works while you try it. <i>Install DoodleOS</i> is in the Dock.</span></div></li>
+      </ol>
+      <div class="side">
+        <p class="note"><b>Apple-silicon Macs:</b> run DoodleOS in a virtual machine such as UTM (free), with the ARM64 version. <b>Intel Macs:</b> use a USB stick and hold Option at start-up.</p>
+        <p class="note"><b>Raspberry Pi 4 and 5:</b> put UEFI firmware on the SD card first, then start the ARM64 version from USB.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download" class="band" aria-labelledby="dl-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Download</span>
+      <h2 id="dl-h">Get DoodleOS %%RELEASE%%</h2>
+      <p class="lead">Free. Pick the version for your computer’s processor: most PCs and laptops need x86_64. Once installed, it updates itself to %%VERSION%%, the newest version.</p>
+    </div>
+    <div class="dl">
+      <div class="pick rv tilt" id="pick-amd64">
+        <span class="rectag">For this computer</span>
+        <h3>x86_64</h3>
+        <p class="for">For PCs and laptops with Intel or AMD processors. Works with Secure Boot on.</p>
+        <div class="meta"><span>ISO image</span><span>%%AMD64_SIZE%%</span></div>
+        <div class="sha"><div><small>SHA-256</small><span id="sha-amd64">%%AMD64_SHA%%</span></div><button class="copy" data-copy="sha-amd64" aria-label="Copy the x86_64 checksum"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+        <a class="btn sun" href="%%BASE%%/doodleos-%%RELEASE%%-amd64.iso" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download for x86_64</a>
+      </div>
+      <div class="pick rv tilt" id="pick-arm64">
+        <span class="rectag">For this computer</span>
+        <h3>ARM64</h3>
+        <p class="for">For ARM64 computers that start with UEFI, like Snapdragon laptops, and for virtual machines on Apple-silicon Macs.</p>
+        <div class="meta"><span>ISO image</span><span>%%ARM64_SIZE%%</span></div>
+        <div class="sha"><div><small>SHA-256</small><span id="sha-arm64">%%ARM64_SHA%%</span></div><button class="copy" data-copy="sha-arm64" aria-label="Copy the ARM64 checksum"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+        <a class="btn sun" href="%%BASE%%/doodleos-%%RELEASE%%-arm64.iso" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download for ARM64</a>
+      </div>
+    </div>
+    <div class="reqs rv">
+      <div><b>x86_64 or ARM64</b><span>A 64-bit computer that starts with UEFI</span></div>
+      <div><b>4 GB memory</b><span>8 GB or more for the AI to feel quick</span></div>
+      <div><b>32 GB disk</b><span>More if you want room for your files</span></div>
+      <div><b>Secure Boot</b><span>Can stay on for x86_64 PCs</span></div>
+    </div>
+    <div class="check rv">
+      <p><b>Check a download.</b> The result should match the SHA-256 above. Files are hosted on <a href="%%FILES%%" rel="noopener">%%FILES_AT%%</a>.</p>
+      <ul>
+        <li><span>Windows (PowerShell)</span><code>Get-FileHash .\doodleos-%%RELEASE%%-amd64.iso</code></li>
+        <li><span>macOS</span><code>shasum -a 256 doodleos-%%RELEASE%%-arm64.iso</code></li>
+        <li><span>Linux</span><code>sha256sum doodleos-%%RELEASE%%-amd64.iso</code></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="faq" aria-labelledby="faq-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Questions</span>
+      <h2 id="faq-h">Good to know</h2>
+    </div>
+    <div class="faq">
+      <details><summary>Is DoodleOS really free?</summary><p>Yes, for personal use. DoodleOS is built on Debian and other free software. There are no ads and no subscription, and you don’t need an online account to use it.</p></details>
+      <details><summary>Can I check what it does?</summary><p>Yes. DoodleOS’s <a href="%%SOURCE%%" rel="noopener">source code</a> is online for anybody to read: the desktop, the installer, the antivirus, the sandbox and the scripts that build it. The one part that isn’t there is the server that gives apps a Doodle Signature. DoodleOS works without it and doesn’t contact it when you open an app.</p></details>
+      <details><summary>Can I change it and share my version?</summary><p>Yes, for free and for personal use. Give your version its own name and look, because DoodleOS’s name, logo and artwork aren’t included, and don’t use it commercially. The <a href="%%SOURCE%%/blob/main/LICENSE" rel="noopener">license</a> is short and in plain words. Apps you make with the SDK are yours, and you may sell them.</p></details>
+      <details><summary>Can I keep Windows?</summary><p>Yes. Choose <i>Install alongside</i> in the installer, or answer yes when the Windows helper asks. A menu at each start then lets you pick DoodleOS or Windows. Installing alongside needs about 26 GB of free space; the Windows helper makes the room for you.</p></details>
+      <details><summary>Will my Windows programs run?</summary><p>Many will. DoodleOS asks before it runs a .exe, then runs it with Wine in the sandbox. Some programs won’t work, especially games with anti-cheat and programs that need their own drivers. For most things, the App Store has an app made for Linux.</p></details>
+      <details><summary>What is App Check?</summary><p>Before an app or program opens for the first time, DoodleOS checks its signature and files and scans it. Apps from the App Store, apps with a Doodle Signature and apps from verified developers open straight away. Anything else waits until you choose <i>Open Anyway</i> in Settings › Privacy &amp; Security, and asks again if the file changes. App Check works offline: DoodleOS never reports what you open.</p></details>
+      <details><summary>Do I have to use the AI?</summary><p>No. DoodleOS works fully without it. The AI stays off until you download a model in Settings › AI, and you can delete the model any time.</p></details>
+      <details><summary>How do updates work?</summary><p>DoodleOS gets updates for itself and for Debian automatically. Security fixes install by themselves, with a snapshot first. If an update causes trouble, choose <i>Undo last update</i> in Settings › Software Update, or press Esc while the computer starts and choose it in the menu. Your own files are never touched.</p></details>
+      <details><summary>Does it run on a Mac?</summary><p>On Apple-silicon Macs (M1 and later), DoodleOS runs in a virtual machine: UTM is free, and you use the ARM64 version. Running it directly on Mac hardware isn’t ready yet. Intel Macs can start the x86_64 version from a USB stick.</p></details>
+      <details><summary>What if I change my mind during install?</summary><p>Nothing on your disks is erased until you choose a disk and press Install. Before that, just restart and your computer starts as it did. If you used the Windows helper, you can give its 4.5 GB back in Disk Management.</p></details>
+    </div>
+  </div>
+</section>
+
+<div class="final rv">
+  <div class="final-rays" aria-hidden="true"></div>
+  <img src="img/logo.svg" alt="" width="76" height="76">
+  <h2>Ready for a brighter computer?</h2>
+  <p class="lead">Try it from a USB stick, or install it straight from Windows or Linux in about ten minutes.</p>
+  <div class="cta">
+    <a class="btn sun" href="#download">Download DoodleOS</a>
+    <a class="btn ghost" href="%%DEV%%/">Build apps for it</a>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <a class="brand" href="#main"><img src="img/logo.svg" alt="" width="30" height="30">DoodleOS</a>
+      <p class="about">A friendly, free operating system built on Debian 13.</p>
+    </div>
+    <div><h4>Get it</h4><ul><li><a href="#download">Download</a></li><li><a href="#install">Install guide</a></li><li><a href="%%FILES%%" rel="noopener">All files</a></li></ul></div>
+    <div><h4>Learn</h4><ul><li><a href="#security">Security</a></li><li><a href="#appcheck">App Check</a></li><li><a href="%%DEV%%/">Developers</a></li><li><a href="%%SOURCE%%" rel="noopener">Source code</a></li><li><a href="%%SOURCE%%/blob/main/LICENSE" rel="noopener">License</a></li><li><a href="#faq">Questions</a></li></ul></div>
+    <p class="legal">© 2026 DoodleOS. DoodleOS is built on Debian but isn’t affiliated with or endorsed by the Debian project; Debian is a registered trademark of Software in the Public Interest, Inc. Gemma is a trademark of Google LLC. Windows is a trademark of Microsoft Corporation. Fonts: Inter and Outfit, under the SIL Open Font License (<a href="fonts/OFL-Inter.txt">Inter</a>, <a href="fonts/OFL-Outfit.txt">Outfit</a>).</p>
+  </div>
+</footer>
+
+<script src="main.js" defer></script>
+<script src="js/demo.js" defer></script>
+<script src="js/viruses.js" defer></script>
+<script src="js/appcheck.js" defer></script>
+<script src="js/ai.js" defer></script>
+<script src="js/story.js" defer></script>
+</body>
+</html>

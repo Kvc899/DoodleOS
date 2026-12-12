@@ -1,0 +1,10 @@
+[Unit]
+StartLimitIntervalSec=30
+StartLimitBurst=5
+Description=Password prompts for system changes
+PartOf=graphical-session.target doodle-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/libexec/polkit-mate-authentication-agent-1
+Restart=on-failure

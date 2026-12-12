@@ -1,0 +1,13 @@
+[package]
+name = "doodle-open"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "doodle-open"
+path = "src/main.rs"
+
+[dependencies]
+libc.workspace = true
+serde_json.workspace = true
+doodle-common.workspace = true

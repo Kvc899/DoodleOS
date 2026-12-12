@@ -1,0 +1,54 @@
+#!/bin/sh
+# chroot for building another architecture through Rosetta (Apple-silicon build VMs).
+# Rosetta can only start a program inside a chroot that has /proc mounted, but debootstrap and live-build
+# run programs in chroots that don't have it at that moment (debootstrap's first checks, live-build's
+# "ls -lR" after it has unmounted /proc, …). So when a foreign-architecture chroot has no /proc, this mounts
+# it for that one command and unmounts it afterwards. Nothing stays mounted in between, so no cache copies
+# /proc either. Chroots of the build machine's own architecture are passed straight through.
+# debootstrap runs chroot with a fixed PATH (/sbin:/usr/sbin:/bin:/usr/bin), so build-all.sh puts this in chroot's
+# own place, /usr/sbin/chroot, and keeps the real one beside it as /usr/sbin/chroot.real (a local dpkg diversion).
+REAL=/usr/sbin/chroot.real
+if [ ! -x "$REAL" ]; then
+	REAL=/usr/sbin/chroot
+	if [ "$(readlink -f "$0")" = "$(readlink -f "$REAL")" ]; then echo "chroot: the real chroot is missing" >&2; exit 127; fi
+fi
+dir= prog= next=
+for a in "$@"; do
+	if [ -n "$next" ]; then prog=$a; break; fi
+	case $a in
+		--*) ;;
+		*) dir=$a; next=1 ;;
+	esac
+done
+if [ -z "$dir" ] || [ ! -d "$dir" ] || [ ! -e /proc/sys/fs/binfmt_misc/rosetta ] || mountpoint -q "$dir/proc" 2>/dev/null; then
+	exec "$REAL" "$@"
+fi
+
+# ELF e_machine (2 bytes at offset 18), empty for anything that isn't an ELF program. Only a chroot whose
+# programs differ from ours needs Rosetta. Look at the program being started first: debootstrap's first
+# check (arch-test) runs a helper it copied into an otherwise empty folder.
+machine() {
+	[ "$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n')" = 7f454c46 ] && od -An -tu2 -j18 -N2 "$1" | tr -d ' '
+}
+want=
+case $prog in /*) cand=$dir$prog ;; *) cand= ;; esac
+for b in $cand "$dir/usr/bin/ls" "$dir/bin/ls" "$dir/usr/bin/dash"; do
+	[ -f "$b" ] || continue
+	want=$(machine "$b")
+	[ -n "$want" ] && break
+done
+[ -z "$want" ] && exec "$REAL" "$@"                          # nothing to go by: leave it alone
+[ "$want" = "$(machine /usr/bin/ls)" ] && exec "$REAL" "$@"
+
+# live-build lists every file of the finished chroot ("ls -lR"); keep the /proc mounted here out of that
+# listing, or it walks into the live kernel tables and fails.
+extra=
+case " $* " in
+	*" ls -lR ") extra=--ignore=proc ;;
+esac
+mkdir -p "$dir/proc" 2>/dev/null
+mount -t proc proc "$dir/proc" || exec "$REAL" "$@"
+"$REAL" "$@" $extra
+rc=$?
+mountpoint -q "$dir/proc" && { umount "$dir/proc" 2>/dev/null || umount -l "$dir/proc" 2>/dev/null; }
+exit $rc

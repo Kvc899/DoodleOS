@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoodleOS Developers: build apps, App Check and the Doodle Signature</title>
+<meta name="description" content="Make apps for DoodleOS: web apps with a sandbox and the on-device AI in one signed .doodle file, or native Linux apps. How App Check, the Doodle Signature and the AI API work.">
+<meta name="theme-color" content="#1C1A0C">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%DEV%%/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Build for DoodleOS">
+<meta property="og:description" content="Web apps with a sandbox and an AI on the person's own computer, in one signed file. App Check, the Doodle Signature and the AI API, explained.">
+<meta property="og:url" content="%%DEV%%/">
+<meta property="og:image" content="%%SITE%%/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/Outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="motion.css">
+<link rel="stylesheet" href="dev.css">
+<script>document.documentElement.classList.remove('no-js')</script>
+</head>
+<body class="dev">
+<a class="skip" href="#main">Skip to content</a>
+<div class="sp" aria-hidden="true"></div>
+
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#main" aria-label="DoodleOS Developers home"><img src="img/logo.svg" alt="" width="34" height="34">DoodleOS <span class="devtag">Developers</span></a>
+    <nav aria-label="Sections">
+      <a href="#start">Quick start</a>
+      <a href="#appcheck">App Check</a>
+      <a href="#sign">Signing</a>
+      <a href="#signature">Doodle Signature</a>
+      <a href="#api">API</a>
+      <a href="#native">Native apps</a>
+      <a href="%%SITE%%/" class="ext">DoodleOS</a>
+    </nav>
+    <a class="btn sun small" href="%%SITE%%/#download">Get DoodleOS</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="dhero" aria-labelledby="hero-h">
+  <div class="dgrid" aria-hidden="true"></div>
+  <div class="wrap dhero-in">
+    <div class="dhero-txt">
+      <span class="eyebrow">DoodleOS developers</span>
+      <h1 id="hero-h">Build for <em>DoodleOS</em>.</h1>
+      <p class="lead">Write a web app, and DoodleOS gives it a real window, a sandbox, files, notifications and an AI that runs on the person’s own computer. Ship it as one signed file.</p>
+      <div class="cta">
+        <a class="btn sun" href="#start">Start in a minute</a>
+        <a class="btn ghost" href="#appcheck">How App Check works</a>
+      </div>
+      <div class="facts"><span>Mac, Windows and Linux</span><span>HTML, CSS, JavaScript</span><span>On-device AI, no API key</span><span>Offline unless you ask</span></div>
+    </div>
+
+    <div class="film" id="film" aria-label="A short demo: making an app with doodle-sdk, running it, asking the AI, and packing it into a signed file.">
+      <div class="fl-term">
+        <div class="fl-bar"><i></i><i></i><i></i><span>Terminal</span></div>
+        <pre class="fl-out" aria-hidden="true"></pre>
+      </div>
+      <div class="fl-app" aria-hidden="true">
+        <div class="fl-abar"><span class="fl-aic"></span><b>Summarize</b></div>
+        <div class="fl-abody">
+          <div class="fl-text">The school trip moves from Friday to Monday. Buses leave at 8:15, so children should arrive by 8. Bring a packed lunch and a rain jacket. Permission slips are due Thursday.</div>
+          <span class="fl-go">Summarize</span>
+          <ul class="fl-res"></ul>
+        </div>
+        <div class="fl-ask">
+          <span class="fl-aic"></span>
+          <b>Let “Summarize” use the AI?</b>
+          <small>Summarize the text you paste, on this computer</small>
+          <div><span>Don’t Allow</span><span class="y">Allow</span></div>
+        </div>
+      </div>
+      <div class="fl-file" aria-hidden="true"><span class="fi signed"></span><b>com.example.Summarize-1.0.doodle</b><small>Signed by 2752 1AF8 25F8 3DCF</small></div>
+      <div class="fl-chs" aria-hidden="true"><span>new</span><span>run</span><span>ask the AI</span><span>pack</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="ways-h" class="band">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Two ways to build</span>
+      <h2 id="ways-h">Pick the one that fits your app.</h2>
+    </div>
+    <div class="ways">
+      <a class="way rv tilt" href="#start">
+        <span class="tag">Recommended for new apps</span>
+        <h3>DoodleOS apps</h3>
+        <p>HTML, CSS and JavaScript in a sandboxed window, with a small safe API for the AI, files, notifications and storage. One <code>.doodle</code> file, signed with your key.</p>
+        <ul><li>Looks like DoodleOS, light and dark</li><li>Offline unless you list the hosts it may reach</li><li>Doodle Signature: opens without the extra step</li></ul>
+        <span class="go">doodle-sdk →</span>
+      </a>
+      <a class="way rv tilt" href="#native">
+        <span class="tag">Already have a Linux app?</span>
+        <h3>Native apps</h3>
+        <p>Anything that runs on a modern Linux desktop runs here: GTK, Qt, Electron, Tauri, games. Wayland, on x86_64 and ARM64.</p>
+        <ul><li>Flatpak (best), a <code>.deb</code> for Debian 13, or an AppImage</li><li>The same on-device AI, over a local socket</li><li>App Store apps from Flathub open straight away</li></ul>
+        <span class="go">Native guide →</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section id="start" aria-labelledby="start-h">
+  <div class="wrap split">
+    <div class="txt rv">
+      <span class="eyebrow">Quick start</span>
+      <h2 id="start-h">Make it on a Mac, on Windows or on Linux.</h2>
+      <p class="lead mt">Get the SDK with one line, then go from nothing to a signed app in five commands. Free, with no account.</p>
+      <ul class="list">
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><div><b>new</b><span>Makes the folder from a template: <code>basic</code>, or <code>ai</code> for an app that uses the AI.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span><div><b>run</b><span>Opens it, and reloads when you save. On DoodleOS that’s the real window; elsewhere, a preview in your browser.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span><div><b>check</b><span>Tells you about anything that wouldn’t work, before you pack.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><div><b>keygen, pack</b><span>Your developer key (once), then one signed <code>.doodle</code> file. <a href="#sign">How signing works</a></span></div></li>
+      </ul>
+    </div>
+    <div class="rv">
+      <div class="getsdk">
+        <div class="tabs" role="tablist" aria-label="Your computer" id="sdk-os">
+          <button role="tab" id="t-sdk-nix" aria-controls="p-sdk-nix" aria-selected="true">Mac and Linux</button>
+          <button role="tab" id="t-sdk-win" aria-controls="p-sdk-win" aria-selected="false" tabindex="-1">Windows</button>
+          <button role="tab" id="t-sdk-doodle" aria-controls="p-sdk-doodle" aria-selected="false" tabindex="-1">DoodleOS</button>
+        </div>
+        <div role="tabpanel" id="p-sdk-nix" aria-labelledby="t-sdk-nix">
+          <p>Paste this into Terminal:</p>
+          <div class="code one" id="c-sdk-nix">curl -fsSL %%DEV%%/sdk/install.sh | sh<button class="copy" data-copy="c-sdk-nix" aria-label="Copy the command"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+          <small>Version %%SDK_VERSION%%. Needs Python 3.9 or newer. <a href="sdk/install.sh">Read the script</a></small>
+        </div>
+        <div role="tabpanel" id="p-sdk-win" aria-labelledby="t-sdk-win" hidden>
+          <p>Paste this into PowerShell:</p>
+          <div class="code one" id="c-sdk-win">irm %%DEV%%/sdk/install.ps1 | iex<button class="copy" data-copy="c-sdk-win" aria-label="Copy the command"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+          <small>Version %%SDK_VERSION%%. Needs Python 3.9 or newer, and offers to install it. <a href="sdk/install.ps1">Read the script</a></small>
+        </div>
+        <div role="tabpanel" id="p-sdk-doodle" aria-labelledby="t-sdk-doodle" hidden>
+          <p>It’s already there. Open Terminal and type:</p>
+          <div class="code one" id="c-sdk-doodle">doodle-sdk new hello<button class="copy" data-copy="c-sdk-doodle" aria-label="Copy the command"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+          <small>It updates with the system.</small>
+        </div>
+      </div>
+      <div class="code big" id="c-start">doodle-sdk new hello     <span class="cm"># or: --template ai</span>
+doodle-sdk run hello     <span class="cm"># edit, save: it reloads</span>
+doodle-sdk check hello   <span class="cm"># anything that won’t work?</span>
+doodle-sdk keygen        <span class="cm"># once: your developer key</span>
+doodle-sdk pack hello    <span class="cm"># → one signed .doodle file</span><button class="copy" data-copy="c-start" aria-label="Copy the commands"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+      <div class="tree">
+        <b>hello/</b>
+        <span><code>doodle.json</code> what the app is and what it may use</span>
+        <span><code>index.html</code> the entry page</span>
+        <span><code>app.js</code> your code, an ES module</span>
+        <span><code>style.css</code></span>
+        <span><code>icon.svg</code> or a 256 × 256 PNG</span>
+      </div>
+      <p class="note mt16"><b>Back up your key.</b> It lives in <code>.config/doodle/developer</code> in your home folder. Updates must be signed with the same key: nobody else can ship an “update” to your app, and neither can you if you lose it.</p>
+    </div>
+  </div>
+</section>
+
+<section id="appcheck" class="band" aria-labelledby="ac-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">App Check</span>
+      <h2 id="ac-h">What happens when someone opens your app.</h2>
+      <p class="lead">App Check runs on the person’s computer, before anything opens for the first time. It works offline and reports nothing to anyone. Try it with four kinds of file.</p>
+    </div>
+    <div class="ac rv">
+      <div class="ac-files" role="group" aria-label="Pick a file to open">
+        <button class="ac-file" data-k="store"><span class="fi store"></span><b>Notes</b><small>from the App Store</small></button>
+        <button class="ac-file" data-k="signed"><span class="fi signed"></span><b>Sketchbook.doodle</b><small>with a Doodle Signature</small></button>
+        <button class="ac-file" data-k="web"><span class="fi web"></span><b>free-game.exe</b><small>downloaded from the web</small></button>
+        <button class="ac-file" data-k="bad"><span class="fi bad"></span><b>invoice.pdf.exe</b><small>an email attachment</small></button>
+      </div>
+      <div class="ac-machine">
+        <div class="ac-slot"><span class="fi"></span><b>Pick a file</b><small>to see what DoodleOS does</small><i class="beam"></i></div>
+        <ol class="ac-checks">
+          <li><span class="dot"></span><div><b>Signature and files</b><small></small></div></li>
+          <li><span class="dot"></span><div><b>Doodle Antivirus</b><small></small></div></li>
+          <li><span class="dot"></span><div><b>Who made it?</b><small></small></div></li>
+        </ol>
+      </div>
+      <div class="ac-verdict" aria-live="polite"></div>
+    </div>
+
+    <div class="flow rv" aria-label="The order of the checks">
+      <div class="fs"><b>1 · Integrity</b><span>The developer’s Ed25519 signature over <code>CONTENTS</code>, then every file’s SHA-256 and size. An extra, missing or changed file stops the install.</span></div>
+      <div class="fs"><b>2 · Doodle Antivirus</b><span>ClamAV’s signatures and DoodleOS’s own heuristics scan every file, on the computer.</span></div>
+      <div class="fs"><b>3 · Trust</b><span>A Doodle Signature, a verified developer key, or the App Store? It opens. Otherwise it waits for the person.</span></div>
+      <div class="fs"><b>4 · Sandbox</b><span>It runs with only the permissions in <code>doodle.json</code>. No <code>network</code>: no network at all, enforced by the kernel.</span></div>
+    </div>
+
+    <div class="trust rv">
+      <table>
+        <caption>How your app opens, by what DoodleOS can check</caption>
+        <thead><tr><th scope="col">Your app has</th><th scope="col">Installing</th><th scope="col">First open</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span class="pill g">Doodle Signature</span></th><td>“Install”</td><td><span class="ok">Opens</span></td></tr>
+          <tr><th scope="row"><span class="pill g">Verified developer key</span></th><td>“Install”</td><td><span class="ok">Opens</span></td></tr>
+          <tr><th scope="row"><span class="pill y">Only your own key</span></th><td>“Install Anyway”</td><td>The person allows it once: <b>Settings › Privacy &amp; Security › Open Anyway</b></td></tr>
+          <tr><th scope="row"><span class="pill y">A program from another system</span><small>.exe, AppImage, a downloaded Linux program</small></th><td>n/a</td><td>Scanned, then waits for <b>Open Anyway</b>. Runs in a sandbox.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid three-up">
+      <div class="card rv"><h3>Tied to the exact file</h3><p>“Open Anyway” is remembered for that app (its id and developer key) or that file (path, inode, size and change time). Change the file and DoodleOS asks again.</p></div>
+      <div class="card rv"><h3>Never phones home</h3><p>Signatures, tickets and the revocation list are all checked on the computer. DoodleOS doesn’t tell anyone what people install or open.</p></div>
+      <div class="card rv"><h3>Revocation</h3><p>If an app turns out to be harmful, it can be revoked by app, build or developer key. The signed list arrives with system updates, and revoked apps don’t open.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="package" aria-labelledby="pkg-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Inside a .doodle file</span>
+      <h2 id="pkg-h">Change one byte, and it won’t install.</h2>
+      <p class="lead">A <code>.doodle</code> file is a zip of your app folder plus a list of every file’s hash, signed with your key. Click around this real package, then tamper with it.</p>
+    </div>
+    <div class="pkg rv" id="pkg">
+      <div class="pkg-files" role="group" aria-label="Files in com.example.Summarize-1.0.doodle">
+        <div class="pkg-name"><span class="fi signed"></span>com.example.Summarize-1.0.doodle</div>
+        <button aria-pressed="false" data-f="CONTENTS" class="meta">META-INF/CONTENTS</button>
+        <button aria-pressed="false" data-f="SIGNATURE" class="meta">META-INF/SIGNATURE</button>
+        <button aria-pressed="false" data-f="NOTARY" class="meta later">META-INF/NOTARY<small>added by notarize</small></button>
+        <button aria-pressed="false" data-f="doodle.json">doodle.json</button>
+        <button aria-pressed="false" data-f="app.js">app.js</button>
+        <button aria-pressed="false" data-f="index.html">index.html</button>
+        <button aria-pressed="false" data-f="style.css">style.css</button>
+        <button aria-pressed="false" data-f="icon.svg">icon.svg</button>
+      </div>
+      <div class="pkg-view">
+        <div class="pkg-head"><b class="pkg-title">META-INF/CONTENTS</b><button class="btn ghost small pkg-tamper">Change one byte in app.js</button></div>
+        <pre class="pkg-code" tabindex="0"></pre>
+        <div class="pkg-verdict" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sign" class="band" aria-labelledby="sign-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Signing</span>
+      <h2 id="sign-h">How to sign your app.</h2>
+      <p class="lead"><code>pack</code> signs it. There’s no separate step, no account and no fee. Your key proves every version came from you, and that nobody changed a byte on the way.</p>
+    </div>
+    <ol class="sg">
+      <li class="rv">
+        <div class="sg-t"><b>Make your developer key, once</b><span>An Ed25519 key that never leaves your computer. People see its fingerprint when they install your apps. Copy <code>~/.config/doodle/developer/</code> to a USB stick: you can’t ship updates without it.</span></div>
+        <pre class="term"><span class="p">$</span> doodle-sdk keygen
+Your developer key: /home/ada/.config/doodle/developer/signing-key.pem
+Fingerprint: 77A2 8EBE 89BC 62AA   (people see this when they install your apps)
+Back it up somewhere safe. Updates to your apps must be signed with this same key.</pre>
+      </li>
+      <li class="rv">
+        <div class="sg-t"><b>Put your name on it</b><span>The name people see next to your fingerprint is <code>"developer"</code> in <code>doodle.json</code>. Set it when you start, or edit the file.</span></div>
+        <pre class="term"><span class="p">$</span> doodle-sdk new hello --developer "Ada Lovelace"
+Made Hello in hello/
+  Try it:      doodle-sdk run hello
+  Package it:  doodle-sdk keygen   (once), then  doodle-sdk pack hello</pre>
+      </li>
+      <li class="rv">
+        <div class="sg-t"><b>Pack it: that’s the signature</b><span><code>pack</code> lists every file with its SHA-256 and size in <code>META-INF/CONTENTS</code>, and signs the list with your key. Change one byte afterwards and DoodleOS won’t install it.</span></div>
+        <pre class="term"><span class="p">$</span> doodle-sdk pack hello
+/home/ada/com.example.Hello-1.0.doodle  (Hello 1.0, signed by 77A2 8EBE 89BC 62AA)
+Optional: doodle-sdk notarize /home/ada/com.example.Hello-1.0.doodle   adds a Doodle Signature, so it opens without the extra step.</pre>
+      </li>
+      <li class="rv">
+        <div class="sg-t"><b>Check what people will see</b><span><code>info</code> checks the signature and every file, the way DoodleOS does before it installs anything.</span></div>
+        <pre class="term"><span class="p">$</span> doodle-sdk info com.example.Hello-1.0.doodle
+Hello 1.0  (com.example.Hello)
+  Developer:        Ada Lovelace  (unverified)
+  Developer key:    77A2 8EBE 89BC 62AA   signature OK, all 5 files accounted for
+  Doodle Signature: no (people allow it once in Settings before it opens)
+  Can use:          No internet access
+  Privacy:          Doesn't collect data</pre>
+      </li>
+      <li class="rv">
+        <div class="sg-t"><b>Sign every update with the same key</b><span>Raise <code>"version"</code> in <code>doodle.json</code> and pack again. An update signed with any other key is refused, so nobody else can ship an “update” to your app.</span></div>
+        <pre class="term"><span class="cm"># Hello 1.1, packed with a different key:</span>
+<span class="p">$</span> doodle-sdk install com.example.Hello-1.1.doodle
+<span class="err">doodle-sdk: This update of “Hello” is signed by a different developer than the copy you have. It may not be genuine, so it wasn't installed.</span></pre>
+      </li>
+    </ol>
+
+    <div class="sg-open rv">
+      <h3>Then, how it opens for people</h3>
+      <div class="sg-ways">
+        <div class="sgw"><span class="pill y">Signed with your key</span><b>Works today, everywhere</b><p>People install it, then allow it once in <b>Settings › Privacy &amp; Security › Open Anyway</b>. After that it just opens.</p></div>
+        <div class="sgw"><span class="pill g">Doodle Signature</span><b>Opens straight away everywhere</b><p><code>doodle-sdk notarize</code> sends the file to the free notary, which scans it and adds a ticket.
+<!--notary:closed-->
+<a href="#signature">The notary isn’t open yet</a>; when it is, notarize the same file and nothing else changes.
+<!--/notary-->
+<!--notary:open-->
+<a href="#signature">How it works</a>.
+<!--/notary-->
+</p></div>
+        <div class="sgw wide"><div class="sgw-t"><span class="pill g">Trusted by an organization</span><b>Opens straight away on their computers</b><p>Works today, too. Send a school or company your public key: it’s safe to share. They add one line on their computers, and DoodleOS shows you as verified. Each line is one developer: the key, a space, then the name to show.</p></div>
+          <pre class="term"><span class="cm"># you send:</span>
+<span class="p">$</span> cat ~/.config/doodle/developer/signing-key.pub
+zV/0+u2VubHO7Iad/UjfEAbZS8V9nLj9e1+xvq0DQ88=
+<span class="cm"># they add, as an administrator:</span>
+<span class="p">$</span> echo "zV/0+u2VubHO7Iad/UjfEAbZS8V9nLj9e1+xvq0DQ88= Ada Lovelace" | sudo tee /etc/doodleos/trusted-developers.d/ada-lovelace
+<span class="cm"># and info now says:</span>
+  Developer:        Ada Lovelace  (verified)</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="signature" class="sig" aria-labelledby="sig-h">
+  <div class="wrap split">
+    <div class="txt rv">
+      <span class="eyebrow">Doodle Signature</span>
+      <h2 id="sig-h">Scanned once. Checked offline, everywhere.</h2>
+      <p class="lead mt">The Doodle Signature is free and optional. The notary scans your package, and if it’s clean, signs a ticket for exactly that package. Each computer still runs its own scan when the app is installed.</p>
+      <ol class="steps sig-steps">
+        <li><div><b>You send the signed package</b><span><code>doodle-sdk notarize com.example.Hello-1.0.doodle</code></span></div></li>
+        <li><div><b>The notary checks it</b><span>Your signature and every file, the SDK’s rules, DoodleOS’s heuristics and about 3,000 YARA rules. It keeps nothing: the package is deleted as soon as it’s checked.</span></div></li>
+        <li><div><b>It signs a ticket</b><span>App id, version, your key, the hash of <code>CONTENTS</code> and what was checked, signed with the notary’s Ed25519 key. Something found? You get the list, and nothing is signed.</span></div></li>
+        <li><div><b>The ticket travels inside the file</b><span>DoodleOS checks it offline against the notary keys it ships with. People just see “Install”.</span></div></li>
+      </ol>
+    </div>
+    <div class="rv">
+      <div class="status">
+        <span class="st-badge">Status</span>
+<!--notary:closed-->
+        <b>The public notary isn’t open yet.</b>
+        <p>Until it is, <code>doodle-sdk notarize</code> stops with this, and nothing is sent anywhere:</p>
+        <pre class="term">$ doodle-sdk notarize com.example.Summarize-1.0.doodle
+<span class="err">doodle-sdk: No notary server is set up on this computer yet (url= in /etc/doodleos/notary.conf, or --server URL).</span></pre>
+        <p>Your app still works today: <a href="#sign">sign it with your key</a>, and people open it once with <b>Open Anyway</b>. When the notary opens, notarize the same file; nothing else changes.</p>
+<!--/notary-->
+<!--notary:open-->
+        <b>The public notary is open.</b>
+        <p>Free, with no account. It takes apps up to 64 MB:</p>
+        <pre class="term">$ doodle-sdk notarize com.example.Summarize-1.0.doodle
+Sending Summarize 1.0 to %%NOTARY%% to be checked…
+Doodle Signature added to com.example.Summarize-1.0.doodle. It installs and opens straight away on DoodleOS.</pre>
+        <p>It sleeps when nobody has used it for a while, so the first app can take a minute longer. Already shared your app? Notarize the same file and share it again; nothing else changes.</p>
+<!--/notary-->
+      </div>
+      <div class="code ticket" id="c-ticket"><span class="cm"># What a ticket looks like: META-INF/NOTARY (+ NOTARY.sig)</span>
+{
+  <span class="k">"format"</span>: 1,
+  <span class="k">"app"</span>: <span class="s">"com.example.Summarize"</span>,
+  <span class="k">"version"</span>: <span class="s">"1.0"</span>,
+  <span class="k">"developer"</span>: <span class="s">"2TZiPI/E+CUoUXBOKYxrT/X75T5OIKt1sw6EbtEQWNE="</span>,
+  <span class="k">"contents"</span>: <span class="s">"6fb2c150269bffffb591a129870e69a53ba2a8241dd996e777345cee84ed99bf"</span>,
+  <span class="k">"issued"</span>: 1796947200,
+  <span class="k">"key"</span>: <span class="s">"doodle-1"</span>,
+  <span class="k">"checks"</span>: { <span class="k">"sdk"</span>: 1, <span class="k">"heuristics"</span>: <span class="s">"Doodle heuristics 1.0"</span>, <span class="k">"yara"</span>: <span class="s">"…"</span> }
+}</div>
+      <p class="note mt16"><b>For a school or company:</b> you don’t need the notary. List your developers’ keys in <code>/etc/doodleos/trusted-developers.d</code>, one “key name” per line, and their apps open as verified.</p>
+    </div>
+  </div>
+</section>
+
+<section id="manifest" class="band" aria-labelledby="man-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">doodle.json</span>
+      <h2 id="man-h">Ask for what you need. Say why.</h2>
+      <p class="lead">Every permission needs a purpose: a sentence people read before they install. Flip permissions on and off and watch both sides change.</p>
+    </div>
+    <div class="man rv" id="man">
+      <div class="man-opts">
+        <b class="man-h">Permissions</b>
+        <label><input type="checkbox" data-p="network"><span>network<small>only the hosts you list</small></span></label>
+        <label><input type="checkbox" data-p="ai" checked><span>ai<small>asks first</small></span></label>
+        <label><input type="checkbox" data-p="files"><span>files<small>files the person picks</small></span></label>
+        <label><input type="checkbox" data-p="notifications"><span>notifications<small>asks first</small></span></label>
+        <label><input type="checkbox" data-p="camera"><span>camera<small>asks first</small></span></label>
+        <label><input type="checkbox" data-p="microphone"><span>microphone<small>asks first</small></span></label>
+        <label><input type="checkbox" data-p="clipboard"><span>clipboard<small>reading; asks first</small></span></label>
+        <b class="man-h">Privacy</b>
+        <label><input type="checkbox" data-v="usage"><span>collects usage data</span></label>
+        <label><input type="checkbox" data-v="tracking"><span>tracks people across apps</span></label>
+        <b class="man-h">Signature</b>
+        <div class="seg" role="radiogroup" aria-label="Signature">
+          <button role="radio" aria-checked="true" data-s="notary">Doodle Signature</button>
+          <button role="radio" aria-checked="false" data-s="key">Only my key</button>
+        </div>
+      </div>
+      <pre class="man-json code" aria-label="The doodle.json for these choices"></pre>
+      <div class="man-sheet" aria-label="What people see before they install">
+        <div class="sh-top"><span class="sh-ic"></span><div><b>Summarize</b><small>Your Name · 2752 1AF8 25F8 3DCF</small></div></div>
+        <p class="sh-desc">Paste text, get a short summary. Runs on the AI built into DoodleOS: nothing leaves the computer.</p>
+        <span class="sh-sig"></span>
+        <b class="sh-h">This app can</b>
+        <ul class="sh-perms"></ul>
+        <p class="sh-priv"></p>
+        <div class="sh-btns"><span>Cancel</span><span class="sh-inst y">Install</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="api" aria-labelledby="api-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">window.doodle</span>
+      <h2 id="api-h">The things web pages can’t do.</h2>
+      <p class="lead">A small API, available in every DoodleOS app. <code>doodle-sdk</code> on its own says where the types for your editor are.</p>
+    </div>
+    <div class="apis">
+      <div class="api rv tilt"><b>AI</b><span class="perm">ai</span><pre>const reply = await doodle.ai.ask(text, {
+  system: 'Summarize in three bullets.',
+  onToken: t =&gt; out.textContent += t,
+});
+await doodle.ai.chat(messages, { temperature: 0.4 });
+await doodle.ai.embed(['first', 'second']);</pre><p>Runs on the person’s computer. Nothing you send leaves the device.</p></div>
+      <div class="api rv tilt"><b>Storage</b><span class="perm none">no permission</span><pre>await doodle.storage.set('notes', notes);
+const notes = await doodle.storage.get('notes', []);</pre><p>Private JSON, up to 25 MB, kept until the app is removed.</p></div>
+      <div class="api rv tilt"><b>Files</b><span class="perm">files</span><pre>const [f] = await doodle.files.open({
+  types: [{ name: 'Markdown', extensions: ['md'] }] });
+await doodle.files.write(f, f.text + '\n- more');
+await doodle.files.save('# Note', { name: 'Note.md' });
+doodle.on('open', files =&gt; { /* from Files */ });</pre><p>Only the files the person picks, or opens with your app.</p></div>
+      <div class="api rv tilt"><b>Notifications</b><span class="perm">notifications</span><pre>await doodle.notify('Done', 'Your export is ready');</pre><p>Asks the first time.</p></div>
+      <div class="api rv tilt"><b>Clipboard</b><span class="perm none">writing: none</span><pre>await doodle.clipboard.writeText('Copied!');</pre><p>Writing (up to 500 characters) needs nothing. Reading needs <code>clipboard</code>.</p></div>
+      <div class="api rv tilt"><b>Window and look</b><span class="perm none">no permission</span><pre>doodle.window.setTitle('Note — Hello');
+doodle.openURL('https://example.com');
+doodle.on('look', look =&gt; { /* dark, text size */ });</pre><p>DoodleOS also sets light, dark and text size on <code>&lt;html&gt;</code>.</p></div>
+      <div class="api wide rv tilt"><b>Printing</b><span class="perm none">no permission</span><pre>const printed = await doodle.print();   // false if the person cancelled
+
+/* style.css: what goes on paper */
+@media print { button, nav { display: none } }</pre><p>Opens DoodleOS’s print window. Super + P does the same in every app, even one without internet access, and a dark app prints on white. Needs DoodleOS 1.02.</p></div>
+      <div class="api wide rv tilt"><b>Keyboard shortcuts</b><span class="perm none">works while the app is closed</span><pre>// doodle.json
+"shortcuts": [{ "id": "new-note", "keys": "Super+Shift+N", "title": "New note" }]
+
+// app.js
+doodle.on('shortcut', s =&gt; { if (s.id === 'new-note') newNote(); });</pre><p>A free shortcut just works. If another app has it, DoodleOS asks the person. DoodleOS’s own, like Super + P, are refused when you pack and when the notary checks your app.</p></div>
+    </div>
+    <div class="rules rv">
+      <b>The code rules (a strict Content Security Policy)</b>
+      <ul>
+        <li>Scripts come from your own files: <code>&lt;script type="module" src="app.js"&gt;</code></li>
+        <li>No inline scripts, no <code>onclick="…"</code>, no <code>eval</code> or <code>new Function</code></li>
+        <li>Network requests go only to the hosts you listed</li>
+        <li><code>doodle-sdk check</code> finds anything that wouldn’t work</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ai" class="ai" aria-labelledby="ai-h">
+  <div class="wrap split flip">
+    <div class="txt rv">
+      <span class="eyebrow">The AI, for native apps</span>
+      <h2 id="ai-h">An OpenAI-style API on a local socket.</h2>
+      <p class="lead mt">Every DoodleOS computer with a model installed runs Gemma 4 on the device. There’s no API key and no cloud bill: DoodleOS knows your app from the other end of the socket.</p>
+      <ul class="list">
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span><div><b>200</b><span>The answer. <code>"stream": true</code> streams tokens as server-sent events.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div><b>403</b><span>The person said no, or turned off “Let apps use the AI”. Show the feature as unavailable; don’t ask again.</span></div></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg></span><div><b>503</b><span>No model yet, or AI is off. <code>error.message</code> says which, in words you can show.</span></div></li>
+      </ul>
+      <div class="eps"><code>POST /v1/chat/completions</code><code>POST /v1/completions</code><code>POST /v1/embeddings</code><code>GET /v1/models</code></div>
+    </div>
+    <div class="rv">
+      <div class="tabs dark-tabs" role="tablist" aria-label="Languages">
+        <button role="tab" id="t-curl" aria-controls="p-curl" aria-selected="true">curl</button>
+        <button role="tab" id="t-py" aria-controls="p-py" aria-selected="false" tabindex="-1">Python</button>
+        <button role="tab" id="t-node" aria-controls="p-node" aria-selected="false" tabindex="-1">Node / Electron</button>
+      </div>
+      <div class="code tabcode" role="tabpanel" id="p-curl" aria-labelledby="t-curl">curl --unix-socket "$XDG_RUNTIME_DIR/doodle-ai/socket" \
+  http://ai/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Summarize: ..."}]}'</div>
+      <div class="code tabcode" role="tabpanel" id="p-py" aria-labelledby="t-py" hidden>import http.client, json, os, socket
+
+class AI(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.connect(os.path.join(
+            os.environ["XDG_RUNTIME_DIR"], "doodle-ai/socket"))
+
+c = AI("ai", timeout=300)
+c.request("POST", "/v1/chat/completions", json.dumps(
+    {"messages": [{"role": "user", "content": "Hello"}]}),
+    {"Content-Type": "application/json"})
+print(json.load(c.getresponse())["choices"][0]["message"]["content"])</div>
+      <div class="code tabcode" role="tabpanel" id="p-node" aria-labelledby="t-node" hidden>const http = require('http'), path = require('path');
+const req = http.request({
+  socketPath: path.join(process.env.XDG_RUNTIME_DIR, 'doodle-ai/socket'),
+  path: '/v1/chat/completions', method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+}, res =&gt; { let b = ''; res.on('data', d =&gt; b += d);
+            res.on('end', () =&gt; console.log(JSON.parse(b))); });
+req.end(JSON.stringify({ messages: [{ role: 'user', content: 'Hello' }] }));</div>
+      <p class="aid-note">Flatpak apps add <code>--filesystem=xdg-run/doodle-ai</code>. In a browser, call the socket from your app’s own code, never from web pages.</p>
+    </div>
+  </div>
+</section>
+
+<section id="native" aria-labelledby="nat-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Native apps</span>
+      <h2 id="nat-h">If it runs on Linux, it runs here.</h2>
+      <p class="lead">DoodleOS is Debian 13 underneath, with a Wayland desktop. There’s no special format to learn.</p>
+    </div>
+    <div class="nat rv">
+      <div><b>Display</b><span>Wayland. GTK 4, Qt 6, Chromium/CEF/Electron (<code>--ozone-platform=wayland</code>) and Firefox all speak it.</span></div>
+      <div><b>Processors</b><span>Build for x86_64 and aarch64. Both are first-class.</span></div>
+      <div><b>Package</b><span>Flatpak (best: App Store, updates, sandbox), a <code>.deb</code> for Debian 13, or an AppImage.</span></div>
+      <div><b>In the dock</b><span>Make the Wayland app id, the <code>.desktop</code> file name and <code>StartupWMClass</code> the same.</span></div>
+      <div><b>Look at home</b><span>Follow light and dark from the Settings portal. Accent <code>#F5E636</code>, font Inter, corners about 12 px.</span></div>
+      <div><b>Default browser</b><span>Add the web <code>MimeType=</code> types, and you appear in Settings › Default Apps.</span></div>
+    </div>
+    <div class="swatches rv" aria-label="The DoodleOS palette">
+      <button data-c="#F5E636"><i class="c1"></i><b>#F5E636</b><span>yellow</span></button>
+      <button data-c="#FFF8A8"><i class="c2"></i><b>#FFF8A8</b><span>soft yellow</span></button>
+      <button data-c="#F2F1E6"><i class="c3"></i><b>#F2F1E6</b><span>paper</span></button>
+      <button data-c="#403A1B"><i class="c4"></i><b>#403A1B</b><span>ink</span></button>
+    </div>
+  </div>
+</section>
+
+<section id="ship" class="band" aria-labelledby="ship-h">
+  <div class="wrap narrow">
+    <div class="head c rv">
+      <span class="eyebrow">Before you publish</span>
+      <h2 id="ship-h">The checklist.</h2>
+    </div>
+    <div class="ship rv" id="ship-list">
+      <div class="ship-bar"><i></i></div>
+      <label><input type="checkbox"><span><b><code>doodle-sdk check</code> is clean</b>, with no warnings you didn’t mean.</span></label>
+      <label><input type="checkbox"><span><b>Every purpose says why</b>, in words a person understands.</span></label>
+      <label><input type="checkbox"><span><b><code>privacy</code> is honest.</b> People can see when an app without <code>network</code> couldn’t possibly send anything.</span></label>
+      <label><input type="checkbox"><span><b>Your key is backed up</b>, somewhere that isn’t this computer.</span></label>
+      <label><input type="checkbox"><span><b>Notarize it</b>
+<!--notary:closed-->
+when the notary opens,
+<!--/notary-->
+<!--notary:open-->
+with <code>doodle-sdk notarize</code>,
+<!--/notary-->
+so people can open it without the extra step.</span></label>
+      <p class="ship-done" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<div class="final rv">
+  <div class="final-rays" aria-hidden="true"></div>
+  <img src="img/logo.svg" alt="" width="76" height="76">
+  <h2>Make something bright.</h2>
+  <p class="lead">Use the computer you have. Your app runs on DoodleOS.</p>
+  <div class="cta">
+    <a class="btn sun" href="#start">Get the SDK</a>
+    <a class="btn ghost" href="%%SITE%%/">See DoodleOS</a>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <a class="brand" href="#main"><img src="img/logo.svg" alt="" width="30" height="30">DoodleOS Developers</a>
+      <p class="about">Build apps for a friendly, free operating system built on Debian 13.</p>
+    </div>
+    <div><h4>Build</h4><ul><li><a href="#start">Get the SDK</a></li><li><a href="#api">API</a></li><li><a href="#ai">AI for native apps</a></li><li><a href="#native">Native apps</a></li></ul></div>
+    <div><h4>Trust</h4><ul><li><a href="#appcheck">App Check</a></li><li><a href="#sign">How to sign</a></li><li><a href="#signature">Doodle Signature</a></li><li><a href="%%SOURCE%%" rel="noopener">Source code</a></li><li><a href="%%SOURCE%%/blob/main/LICENSE" rel="noopener">License</a></li><li><a href="%%SITE%%/">DoodleOS home</a></li><li><a href="%%SITE%%/#download">Download</a></li></ul></div>
+    <p class="legal">© 2026 DoodleOS. DoodleOS is built on Debian but isn’t affiliated with or endorsed by the Debian project; Debian is a registered trademark of Software in the Public Interest, Inc. Gemma is a trademark of Google LLC. OpenAI is a trademark of OpenAI. Fonts: Inter and Outfit, under the SIL Open Font License (<a href="fonts/OFL-Inter.txt">Inter</a>, <a href="fonts/OFL-Outfit.txt">Outfit</a>).</p>
+  </div>
+</footer>
+
+<script src="js/appcheck.js" defer></script>
+<script src="pkg.js" defer></script>
+<script src="dev.js" defer></script>
+</body>
+</html>

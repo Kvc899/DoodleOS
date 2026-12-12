@@ -1,0 +1,104 @@
+DoodleOS Personal License, version 1.0
+Copyright (c) 2026 KVC899, the maker of DoodleOS ("we", "us")
+
+In short: use it, change it and share it for free, for yourself. Don't make money with it, and don't use our name or
+our artwork for your version. The numbered sections below are the actual terms.
+
+
+1. What this covers
+
+   "The Code" is DoodleOS's source code, and the DoodleOS programs built from it. Section 7 lists the parts that
+   belong to other people or have another license; this license doesn't change the terms of those.
+
+   Using, changing or sharing the Code means you accept this license.
+
+
+2. What you may do
+
+   For personal use, at no cost, you may:
+
+   a. read, run, build and study the Code;
+   b. change it however you like;
+   c. share it, changed or unchanged, if you follow sections 4 and 5.
+
+   "Personal use" means for yourself, your family or friends, a hobby, or learning and teaching, with no commercial use.
+
+
+3. No commercial use
+
+   You may not use the Code, or anything made from it, commercially. That includes:
+
+   a. selling it, or charging for it, for access to it, or for support or setup of it;
+   b. putting it in a product, device or service that is sold, rented, or paid for with ads or subscriptions;
+   c. selling or renting computers with it installed;
+   d. using it in the work of a business or in paid work for somebody else.
+
+   Asking people to pay for a copy, even just "to cover costs", is commercial. If you want to do any of this, ask us
+   first. It is only allowed if we agree in writing.
+
+
+4. If you share it
+
+   When you give the Code or your changed version to anybody else, or put it online:
+
+   a. share it for free, under this same license, and include this file;
+   b. keep the copyright notices that are in the Code;
+   c. say clearly that you changed it, if you did;
+   d. follow section 5.
+
+
+5. Our name and artwork are not included
+
+   This license gives you no rights to:
+
+   a. the names "DoodleOS" and "Doodle Signature", or any name people could confuse with them;
+   b. our logo, icons, wallpapers, start-up and start-menu pictures, screenshots and other artwork;
+   c. the design, text and pictures of our websites.
+
+   On your own computer you may leave them in. Before you share your version, take them out and give it a name and look
+   of its own. Don't suggest that we made, checked or approved it.
+
+   You may still:
+
+   a. say that it is based on DoodleOS's source code, if that's true and you also say it isn't an official version;
+   b. keep technical names that programs need in order to work, such as command, file, folder and package names, the
+      ".doodle" file type and "window.doodle".
+
+
+6. Apps you make are yours
+
+   An app that you make with the DoodleOS SDK belongs to you. You choose its license, and you may sell it. It may keep the
+   code that "doodle-sdk new" put in it, under any terms you like. Replace the icon with your own, and you may say that
+   the app works on DoodleOS. This section is only about your apps, not about selling the SDK or DoodleOS itself.
+
+
+7. Parts with other licenses
+
+   a. The antivirus folder is under the GNU General Public License, version 2 or later, because it works with ClamAV. See
+      COPYING in that folder. Sections 2 to 6 don't apply to it.
+   b. The fonts Inter and Outfit are under the SIL Open Font License 1.1, next to the font files.
+   c. The files in the session/protocols folder have their license inside them.
+   d. Debian, the Linux kernel, the AI models, apps and everything else that DoodleOS installs or downloads keep their own
+      licenses. On an installed system, see /usr/share/doc/PACKAGE/copyright.
+
+
+8. If you break this license
+
+   Your rights under it end. If it was the first time and you put everything right within 30 days of noticing or of
+   hearing from us, you get them back. People who got the Code from you keep their rights as long as they follow
+   this license.
+
+
+9. No warranty
+
+   The Code comes as it is, without any warranty. As far as the law allows, we aren't responsible for any damage or loss
+   that comes from using it.
+
+
+10. The rest
+
+   This license doesn't limit rights that the law gives you anyway, such as fair use. If a court finds that one part of
+   it doesn't hold, the other parts still do. We may publish newer versions of this license; a copy you already have
+   stays under the version it came with.
+
+   Questions, or asking for permission: open an issue at https://github.com/Kvc899/DoodleOS/issues

@@ -1,0 +1,15 @@
+[Unit]
+StartLimitIntervalSec=30
+StartLimitBurst=5
+Description=DoodleRunner (on-device AI; the model loads only when used)
+PartOf=graphical-session.target doodle-session.target
+After=doodled.service
+
+[Service]
+ExecStart=/usr/lib/doodle/doodlerunner
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+Nice=5
+Restart=on-failure
+RestartSec=2

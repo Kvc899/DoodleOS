@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Wi-Fi, displays, sound, AI and everything else
+Exec=doodle-app settings
+Icon=doodle-settings
+Categories=Settings;System;
+Keywords=preferences;control panel;wifi;display;sound;bluetooth;
+StartupWMClass=org.doodleos.Settings
+StartupNotify=true

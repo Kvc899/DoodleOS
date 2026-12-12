@@ -1,0 +1,11 @@
+[Unit]
+StartLimitIntervalSec=30
+StartLimitBurst=5
+Description=Desktop shell (bar, dock, Spotlight, Launchpad)
+PartOf=graphical-session.target doodle-session.target
+After=doodled.service
+
+[Service]
+ExecStart=/usr/bin/doodle-shell
+Restart=on-failure
+RestartSec=1

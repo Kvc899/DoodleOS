@@ -1,0 +1,67 @@
+#!/bin/sh
+# Puts DoodleOS on GitHub, in the public repository GITHUB_REPO from release.conf. Run it on the Mac.
+#
+#   packaging/publish-github.sh source         the source code, as one commit (what publish-source.sh picks and checks)
+#   packaging/publish-github.sh downloads DIR  the ISOs and .sha256 files in DIR and the no-USB scripts, as release v$RELEASE
+#
+# Needs ~/.config/doodleos-github/token: a fine-grained token for that one repository, with Contents: Read and write.
+set -eu
+OS=$(cd "$(dirname "$0")/.." && pwd)
+. "$OS/packaging/release.conf"
+die() { echo "publish-github: $*" >&2; exit 1; }
+gh() { python3 "$OS/packaging/github-release.py" "$@"; }
+[ -n "${GITHUB_REPO:-}" ] || die "set GITHUB_REPO in packaging/release.conf first."
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; trap 'exit 130' INT TERM HUP
+
+case ${1:-} in
+source)
+  gh check "$GITHUB_REPO"
+  "$OS/packaging/publish-source.sh" --local "$W/src" | sed -n 1p
+  awk 'NR==1 && $0=="---" {skip=1; next} skip && $0=="---" {skip=0; next} !skip' "$W/src/README.md" | sed '/./,$!d' > "$W/readme"   # Hugging Face's header
+  mv "$W/readme" "$W/src/README.md"
+  # No personal git settings: the commits carry no name or e-mail of yours. The token goes in through the environment, unseen by `ps`.
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+  export GIT_AUTHOR_NAME=DoodleOS GIT_AUTHOR_EMAIL=noreply@doodleos.invalid GIT_COMMITTER_NAME=DoodleOS GIT_COMMITTER_EMAIL=noreply@doodleos.invalid
+  T=${DOODLE_GITHUB_TOKEN_FILE:-$HOME/.config/doodleos-github/token}
+  export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader
+  GIT_CONFIG_VALUE_0="Authorization: Basic $( { printf 'x-access-token:'; tr -d '[:space:]' < "$T"; } | base64 | tr -d '\n')"; export GIT_CONFIG_VALUE_0
+  git clone -q "${GITHUB_GIT_URL:-https://github.com/$GITHUB_REPO.git}" "$W/repo" 2>"$W/err" || { cat "$W/err" >&2; die "can't open $GITHUB_REPO"; }
+  cd "$W/repo"
+  if git rev-parse -q --verify origin/main >/dev/null; then git checkout -q -B main origin/main; fi      # whatever its default branch is
+  if [ ! -e os/packaging/release.conf ]; then       # only ever touch a repository that's empty, freshly made, or ours
+    other=$(git ls-files | grep -vE '^(README(\.md)?|LICENSE(\.[a-z]+)?|\.gitignore)$' || true)
+    [ -z "$other" ] || die "$GITHUB_REPO holds something else, so nothing was changed"
+  fi
+  git ls-files -z | xargs -0 rm -f
+  cp -R "$W/src/." .
+  git add -A
+  if git diff --cached --quiet 2>/dev/null && git rev-parse -q --verify HEAD >/dev/null; then echo "The source on GitHub is up to date."; exit 0; fi
+  git commit -q -m "${MESSAGE:-DoodleOS $VERSION}"
+  git push -q origin HEAD:refs/heads/main
+  echo "Published: https://github.com/$GITHUB_REPO" ;;
+downloads)
+  DIR=$(cd "${2:?folder with the ISOs}" && pwd)
+  set --
+  for a in amd64 arm64; do
+    iso=doodleos-$RELEASE-$a.iso
+    [ -s "$DIR/$iso" ] && [ -s "$DIR/$iso.sha256" ] || die "$DIR needs $iso and $iso.sha256"
+    echo "Checking $iso…"
+    (cd "$DIR" && shasum -a 256 -c "$iso.sha256" >/dev/null) || die "$iso doesn't match $iso.sha256"
+    set -- "$@" "$DIR/$iso" "$DIR/$iso.sha256"
+  done
+  cat > "$W/notes.md" <<EOF
+DoodleOS is a friendly desktop operating system built on Debian 13. [Website and install guide](${SITE_URL%/}/)
+
+* **doodleos-$RELEASE-amd64.iso**: PCs and laptops with Intel or AMD processors
+* **doodleos-$RELEASE-arm64.iso**: ARM64 computers, and virtual machines on Apple-silicon Macs
+* **from-windows.ps1** and **from-linux.sh**: install without a USB stick
+
+It needs a UEFI computer with 4 GB of memory and 32 GB of disk space. Once installed, it updates itself to the newest version, $VERSION.
+
+To check a download, compare it with its \`.sha256\` file (\`Get-FileHash\` on Windows, \`shasum -a 256\` on a Mac, \`sha256sum\` on Linux).
+The "Source code" files that GitHub adds below hold DoodleOS's own source. Debian's is at [sources.debian.org](https://sources.debian.org).
+EOF
+  gh release "$GITHUB_REPO" "v$RELEASE" "DoodleOS $RELEASE" "$W/notes.md" "$@" "$OS/install/from-windows.ps1" "$OS/install/from-linux.sh" ;;
+-h|--help|'') sed -n '2,/^set -eu/{/^#/s/^# \{0,1\}//p;}' "$0" ;;
+*) die "unknown command: $1 (see --help)" ;;
+esac

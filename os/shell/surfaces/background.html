@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoodleOS wallpaper</title>
+<link rel="stylesheet" href="../ui/kit.css">
+<style>
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg)}
+#w{position:fixed;inset:0;transition:opacity .6s}
+.glow{background:radial-gradient(60vmax 60vmax at 88% 6%,light-dark(#F5E636aa,#F5E6361f),transparent 62%),
+  radial-gradient(55vmax 55vmax at 4% 100%,light-dark(#FFF8A8,#403A1B99),transparent 60%),var(--bg)}
+.sunrise{background:linear-gradient(170deg,light-dark(#FFF8A8,#403A1B) 0%,var(--bg) 55%),var(--bg)}
+.plain{background:var(--bg)}
+.dots{background:radial-gradient(circle at 1px 1px,light-dark(rgba(64,58,27,.12),rgba(242,241,230,.08)) 1.2px,transparent 0) 0 0/26px 26px,var(--bg)}
+.img{background-size:cover;background-position:center}
+</style></head><body>
+<div id="w" class="glow"></div>
+<script type="module" src="background.js"></script>
+</body></html>

@@ -1,0 +1,413 @@
+//! doodle-open: opens any program file. Linux programs run directly, Windows programs through Wine, Mac apps
+//! through Darling (experimental). Programs run in a bubblewrap sandbox that only gets what the person allowed.
+//!
+//!   doodle-open [--allow-net] [--allow-docs] [--allow-devices] [--allow-x11] FILE [ARGS…]
+//!   doodle-open --detect FILE      prints linux|appimage|windows|mac|flatpak|deb|unknown
+//!
+//! Each program gets its own private home folder, keyed by the exact file (its full path), so two different
+//! "setup.exe" files never share one. What the person allowed is remembered by DoodleOS (Settings › Privacy);
+//! started without any --allow flags (from a terminal, say), the program gets those same saved permissions.
+//! Before a program starts, Doodle Antivirus checks it; a program it finds harmful doesn't start.
+//! App Check: started any other way than from DoodleOS's own "Open …?" window (which checks first and passes
+//! --allowed), a program opens only if the person chose Open Anyway for this exact file in Settings › Privacy &
+//! Security; otherwise it's put on that list and the person is told where to allow it.
+//! Translators aren't part of the base system: they're installed the first time they're needed.
+use doodle_common::{paths, read_json, sha256_hex};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+#[derive(Default, Clone, Copy)]
+struct Allow {
+    net: bool,
+    docs: bool,
+    devices: bool,
+    x11: bool,
+}
+
+fn notify(msg: &str) {
+    let shown = Command::new("notify-send").args(["-a", "DoodleOS", "Open app", msg]).status().map(|s| s.success()).unwrap_or(false);
+    if !shown {
+        eprintln!("{msg}");
+    }
+}
+
+fn magic(f: &Path, n: usize, off: u64) -> Vec<u8> {
+    let mut buf = vec![0u8; n];
+    let Ok(mut file) = std::fs::File::open(f) else { return Vec::new() };
+    use std::io::Seek;
+    if file.seek(std::io::SeekFrom::Start(off)).is_err() {
+        return Vec::new();
+    }
+    let got = file.read(&mut buf).unwrap_or(0);
+    buf.truncate(got);
+    buf
+}
+
+fn detect(f: &Path) -> &'static str {
+    let name = f.to_string_lossy();
+    if f.is_dir() {
+        return if name.trim_end_matches('/').ends_with(".app") { "mac" } else { "unknown" };
+    }
+    if !f.is_file() {
+        return "unknown";
+    }
+    if name.ends_with(".flatpakref") || name.ends_with(".flatpak") {
+        return "flatpak";
+    }
+    if name.ends_with(".deb") {
+        return "deb";
+    }
+    let m = magic(f, 4, 0);
+    match m.as_slice() {
+        [0x7f, b'E', b'L', b'F'] => {
+            return if magic(f, 3, 8) == [0x41, 0x49, 0x02] { "appimage" } else { "linux" };
+        }
+        [0xfe, 0xed, 0xfa, 0xce] | [0xfe, 0xed, 0xfa, 0xcf] | [0xce, 0xfa, 0xed, 0xfe] | [0xcf, 0xfa, 0xed, 0xfe] => return "mac",
+        [0xca, 0xfe, 0xba, 0xbe] => {
+            // fat Mach-O; a Java class file shares this magic but has a large second word
+            let w = magic(f, 4, 4);
+            let n = if w.len() == 4 { u32::from_be_bytes([w[0], w[1], w[2], w[3]]) } else { 0 };
+            return if n > 0 && n < 30 { "mac" } else { "unknown" };
+        }
+        _ => {}
+    }
+    if m.starts_with(b"MZ") {
+        return "windows";
+    }
+    "unknown"
+}
+
+/// DoodleOS's key for "this exact file" (doodled's perms.py): path, device, inode, size, change time in ns.
+fn perm_key(abs: &Path) -> Option<String> {
+    let real = std::fs::canonicalize(abs).ok()?;
+    let st = std::fs::metadata(&real).ok()?;
+    let ns = st.mtime() as i128 * 1_000_000_000 + st.mtime_nsec() as i128;
+    let s = format!("{}:{}:{}:{}:{}", real.display(), st.dev(), st.ino(), st.size(), ns);
+    Some(sha256_hex(s.as_bytes())[..24].to_string())
+}
+
+/// What the person allowed for this file before (Settings › Privacy › Programs you allowed).
+fn saved_allow(abs: &Path) -> Option<Allow> {
+    let key = perm_key(abs)?;
+    let d = read_json(&paths::conf().join("permissions.json"));
+    let list = d.get(&key)?.get("allow")?.as_array()?.clone();
+    let has = |k: &str| list.iter().any(|v| v.as_str() == Some(k));
+    Some(Allow { net: has("net"), docs: has("docs"), devices: has("devices"), x11: has("x11") })
+}
+
+/// Doodle Antivirus's verdict. True = may run. If the antivirus isn't running, the program runs.
+fn antivirus_ok(abs: &Path) -> bool {
+    let sock = paths::runtime().join("doodle/av.sock");
+    let Ok(mut s) = UnixStream::connect(&sock) else { return true };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(90)));
+    let req = serde_json::json!({"m": "check", "path": abs.to_string_lossy()}).to_string() + "\n";
+    if s.write_all(req.as_bytes()).is_err() {
+        return true;
+    }
+    let mut line = String::new();
+    if BufReader::new(&s).read_line(&mut line).is_err() {
+        return true;
+    }
+    let v: serde_json::Value = serde_json::from_str(&line).unwrap_or_default();
+    if v.get("verdict").and_then(|x| x.as_str()) == Some("threat") {
+        let what = v.get("name").and_then(|x| x.as_str()).unwrap_or("a threat");
+        notify(&format!("{} wasn't opened: Doodle Antivirus found {what} in it and moved it to quarantine.",
+                        abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+        return false;
+    }
+    true
+}
+
+/// App Check's memory (shared with doodlepkg.py, which takes the same lock).
+fn app_check_ok(abs: &Path, kind: &str) -> bool {
+    let Some(key) = perm_key(abs).map(|k| format!("file:{k}")) else { return false };
+    let conf = paths::conf();
+    let _ = std::fs::create_dir_all(&conf);
+    let lock = std::fs::OpenOptions::new().create(true).write(true).open(conf.join(".app-check.json.lock"));
+    if let Ok(l) = &lock {
+        use std::os::fd::AsRawFd;
+        unsafe { libc::flock(l.as_raw_fd(), libc::LOCK_EX) };
+    }
+    let file = conf.join("app-check.json");
+    let mut d = read_json(&file);
+    if d.get("allowed").and_then(|a| a.get(&key)).is_some() {
+        return true;
+    }
+    let name = abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_secs()).unwrap_or(0);
+    if !d.is_object() {
+        d = serde_json::json!({});
+    }
+    let obj = d.as_object_mut().unwrap();
+    let blocked = obj.entry("blocked").or_insert_with(|| serde_json::json!({}));
+    if !blocked.is_object() {
+        *blocked = serde_json::json!({});
+    }
+    blocked[&key] = serde_json::json!({"name": name, "kind": kind, "path": abs.to_string_lossy(), "at": now});
+    obj.entry("allowed").or_insert_with(|| serde_json::json!({}));
+    let _ = doodle_common::write_json(&file, &d);
+    notify(&format!("“{name}” can't be opened yet: DoodleOS can't check who made it. If you trust it, choose Open Anyway in Settings › Privacy & Security."));
+    false
+}
+
+fn sandbox_home(abs: &Path) -> PathBuf {
+    let name = abs.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "app".into());
+    let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '_' }).take(60).collect();
+    let real = std::fs::canonicalize(abs).unwrap_or_else(|_| abs.to_path_buf());
+    let tag = &sha256_hex(real.to_string_lossy().as_bytes())[..12];
+    paths::data().join("sandboxes").join(format!("{safe}-{tag}"))
+}
+
+fn ensure_wine() {
+    if which("wine") {
+        return;
+    }
+    notify("Getting the Windows translator (one time only)…");
+    let ok = Command::new("pkexec").args(["/usr/lib/doodle/doodle-admin", "install-wine"]).status().map(|s| s.success()).unwrap_or(false);
+    if !ok || !which("wine") {
+        notify("Couldn't install the Windows translator.");
+        std::process::exit(1);
+    }
+}
+
+fn which(cmd: &str) -> bool {
+    std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).any(|d| d.join(cmd).is_file()))
+        .unwrap_or(false)
+}
+
+fn sandbox(abs: &Path, allow: Allow, setenv: &[(&str, &str)], program: &[String]) -> ! {
+    if !which("bwrap") {
+        notify("The sandbox (bubblewrap) is missing, so the program wasn't started.");
+        std::process::exit(1);
+    }
+    let home = paths::home();
+    let boxdir = sandbox_home(abs);
+    let _ = std::fs::create_dir_all(boxdir.join("home"));
+    let _ = std::fs::set_permissions(&boxdir, std::fs::Permissions::from_mode(0o700));
+    let s = |p: &Path| p.to_string_lossy().into_owned();
+    let mut a: Vec<String> = vec![
+        "--die-with-parent", "--unshare-all", "--new-session",
+        "--ro-bind", "/usr", "/usr", "--ro-bind", "/etc", "/etc",
+        "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--symlink", "usr/sbin", "/sbin",
+        "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+    ].into_iter().map(String::from).collect();
+    a.extend(["--bind".into(), s(&boxdir.join("home")), s(&home), "--setenv".into(), "HOME".into(), s(&home)]);
+    a.extend(["--ro-bind".into(), s(abs), s(abs)]);
+    if Path::new("/dev/dri").exists() {
+        a.extend(["--dev-bind", "/dev/dri", "/dev/dri"].map(String::from)); // GPU, needed for games
+    }
+    let rt = paths::runtime();
+    if let Ok(wl) = std::env::var("WAYLAND_DISPLAY") {
+        let sock = if Path::new(&wl).is_absolute() { PathBuf::from(&wl) } else { rt.join(&wl) };
+        if sock.exists() {
+            a.extend(["--ro-bind".into(), s(&sock), s(&sock), "--setenv".into(), "XDG_RUNTIME_DIR".into(), s(&rt)]);
+        }
+    }
+    if allow.x11 && Path::new("/tmp/.X11-unix").is_dir() {
+        // The older display system: apps on it can see each other's windows and keys, so only when allowed.
+        a.extend(["--ro-bind", "/tmp/.X11-unix", "/tmp/.X11-unix"].map(String::from));
+    } else {
+        a.extend(["--unsetenv", "DISPLAY"].map(String::from)); // Wine then uses its Wayland driver
+    }
+    let pw = rt.join("pipewire-0");
+    if pw.exists() {
+        a.extend(["--ro-bind".into(), s(&pw), s(&pw)]);
+    }
+    if allow.net {
+        a.extend(["--share-net", "--ro-bind-try", "/run/systemd/resolve", "/run/systemd/resolve"].map(String::from));
+    }
+    if allow.docs {
+        let docs = home.join("Documents");
+        let _ = std::fs::create_dir_all(&docs);
+        a.extend(["--bind".into(), s(&docs), s(&docs)]);
+    }
+    if allow.devices {
+        for d in std::fs::read_dir("/dev").into_iter().flatten().flatten() {
+            if d.file_name().to_string_lossy().starts_with("video") {
+                a.extend(["--dev-bind".into(), s(&d.path()), s(&d.path())]);
+            }
+        }
+        if Path::new("/dev/snd").exists() {
+            a.extend(["--dev-bind", "/dev/snd", "/dev/snd"].map(String::from));
+        }
+    }
+    for (k, v) in setenv {
+        a.extend(["--setenv".into(), k.to_string(), v.to_string()]);
+    }
+    a.push("--".into());
+    a.extend(program.iter().cloned());
+    let err = Command::new("bwrap").args(&a).exec();
+    notify(&format!("The program couldn't start: {err}"));
+    std::process::exit(1);
+}
+
+/// The program inside a Mac .app bundle, named by CFBundleExecutable: a plain file name, inside Contents/MacOS.
+fn mac_program(bundle: &Path) -> Option<PathBuf> {
+    let plist = std::fs::read_to_string(bundle.join("Contents/Info.plist")).ok()?;
+    let at = plist.find("<key>CFBundleExecutable</key>")?;
+    let rest = &plist[at..];
+    let start = rest.find("<string>")? + "<string>".len();
+    let end = rest[start..].find("</string>")? + start;
+    let exe = rest[start..end].trim();
+    if exe.is_empty() || exe.contains('/') || exe.contains('\0') || exe == "." || exe == ".." {
+        return None;
+    }
+    let dir = std::fs::canonicalize(bundle.join("Contents/MacOS")).ok()?;
+    let p = std::fs::canonicalize(dir.join(exe)).ok()?;
+    if p.parent() != Some(dir.as_path()) || !p.is_file() {
+        return None; // a link out of the bundle
+    }
+    Some(p)
+}
+
+fn main() {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut allow = Allow::default();
+    let mut asked = false;
+    let mut detect_only = false;
+    while let Some(a) = args.first().cloned() {
+        match a.as_str() {
+            "--allow-net" => allow.net = true,
+            "--allow-docs" => allow.docs = true,
+            "--allow-devices" => allow.devices = true,
+            "--allow-x11" => allow.x11 = true,
+            "--allowed" => asked = true, // doodled: these flags are the person's answer, even if there are none
+            "--detect" => detect_only = true,
+            "--" => {
+                args.remove(0);
+                break;
+            }
+            s if s.starts_with('-') => {
+                eprintln!("doodle-open: unknown option {s}");
+                std::process::exit(2);
+            }
+            _ => break,
+        }
+        args.remove(0);
+        if a.starts_with("--allow-") {
+            asked = true;
+        }
+    }
+    if args.is_empty() {
+        eprintln!("usage: doodle-open [--allow-net] [--allow-docs] [--allow-devices] [--allow-x11] FILE [ARGS…]");
+        std::process::exit(2);
+    }
+    let file = PathBuf::from(args.remove(0));
+    let kind = detect(&file);
+    if detect_only {
+        println!("{kind}");
+        return;
+    }
+    let abs = std::path::absolute(&file).unwrap_or(file.clone());
+    if !asked {
+        if let Some(saved) = saved_allow(&abs) {
+            allow = saved; // the same answer the person gave in the "Open …?" window
+        }
+    }
+    if matches!(kind, "linux" | "appimage" | "windows" | "mac") && !antivirus_ok(&abs) {
+        std::process::exit(5);
+    }
+    if !asked && matches!(kind, "linux" | "appimage" | "windows" | "mac") && !app_check_ok(&abs, kind) {
+        std::process::exit(6);
+    }
+    let abs_s = abs.to_string_lossy().into_owned();
+    let program = |p: Vec<String>| -> Vec<String> { let mut v = p; v.extend(args.iter().cloned()); v };
+    match kind {
+        "linux" => {
+            let _ = std::fs::set_permissions(&abs, std::fs::Permissions::from_mode(std::fs::metadata(&abs).map(|m| m.mode() | 0o100).unwrap_or(0o755)));
+            sandbox(&abs, allow, &[], &program(vec![abs_s.clone()]))
+        }
+        "appimage" => {
+            let _ = std::fs::set_permissions(&abs, std::fs::Permissions::from_mode(std::fs::metadata(&abs).map(|m| m.mode() | 0o100).unwrap_or(0o755)));
+            sandbox(&abs, allow, &[("APPIMAGE_EXTRACT_AND_RUN", "1")], &program(vec![abs_s.clone()]))
+        }
+        "windows" => {
+            ensure_wine();
+            let prefix = paths::home().join(".wine").to_string_lossy().into_owned();
+            sandbox(&abs, allow, &[("WINEPREFIX", &prefix), ("WINEDEBUG", "-all")], &program(vec!["wine".into(), abs_s.clone()]))
+        }
+        "mac" => {
+            if !which("darling") {
+                notify("Mac apps need the experimental Mac translator (Darling), which isn't installed. Most Mac apps with windows don't run yet.");
+                std::process::exit(3);
+            }
+            // Darling can't run inside bubblewrap, so Mac apps run without the sandbox: the "Open …?" window says so.
+            notify("The Mac translator is experimental, and Mac apps run outside the sandbox. This may not work.");
+            let target = if abs.is_dir() {
+                match mac_program(&abs) {
+                    Some(p) => p,
+                    None => {
+                        notify("This .app has no program inside it that DoodleOS can start.");
+                        std::process::exit(3);
+                    }
+                }
+            } else {
+                abs.clone()
+            };
+            let err = Command::new("darling").arg("shell").arg(format!("/Volumes/SystemRoot{}", target.display())).args(&args).exec();
+            notify(&format!("The Mac translator couldn't start: {err}"));
+            std::process::exit(1);
+        }
+        "flatpak" => {
+            let err = Command::new("flatpak").args(["install", "--user", "-y"]).arg(&abs).exec();
+            notify(&format!("Couldn't install it: {err}"));
+            std::process::exit(1);
+        }
+        "deb" => {
+            let err = Command::new("pkexec").args(["apt-get", "install", "-y"]).arg(&abs).exec();
+            notify(&format!("Couldn't install it: {err}"));
+            std::process::exit(1);
+        }
+        _ => {
+            notify(&format!("DoodleOS doesn't know how to open {}.", file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+            std::process::exit(4);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn different_files_get_different_homes() {
+        let a = sandbox_home(Path::new("/home/x/Downloads/setup.exe"));
+        let b = sandbox_home(Path::new("/home/x/Desktop/setup.exe"));
+        assert_ne!(a, b);
+        assert!(a.file_name().unwrap().to_string_lossy().starts_with("setup-"));
+    }
+
+    #[test]
+    fn mac_bundles_cannot_point_outside() {
+        let d = std::env::temp_dir().join(format!("doodle-open-test-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("A.app/Contents/MacOS")).unwrap();
+        std::fs::write(d.join("A.app/Contents/MacOS/A"), b"x").unwrap();
+        let plist = |exe: &str| format!("<plist><dict><key>CFBundleExecutable</key>\n<string>{exe}</string></dict></plist>");
+        std::fs::write(d.join("A.app/Contents/Info.plist"), plist("A")).unwrap();
+        assert!(mac_program(&d.join("A.app")).is_some());
+        for bad in ["../../../bin/sh", "/bin/sh", "..", ""] {
+            std::fs::write(d.join("A.app/Contents/Info.plist"), plist(bad)).unwrap();
+            assert!(mac_program(&d.join("A.app")).is_none(), "{bad}");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn detects_kinds() {
+        let d = std::env::temp_dir().join(format!("doodle-open-kinds-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("a.exe"), b"MZ\x90\x00").unwrap();
+        std::fs::write(d.join("b"), b"\x7fELF\x02\x01\x01\x00").unwrap();
+        std::fs::write(d.join("c.txt"), b"hello").unwrap();
+        assert_eq!(detect(&d.join("a.exe")), "windows");
+        assert_eq!(detect(&d.join("b")), "linux");
+        assert_eq!(detect(&d.join("c.txt")), "unknown");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

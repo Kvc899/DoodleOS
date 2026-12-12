@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__ · DoodleOS preview</title>
+<link rel="icon" href="/_doodle/preview/icon">
+<link rel="stylesheet" href="/_doodle/ui.css">
+<link rel="stylesheet" href="/_doodle/preview/host.css">
+<script type="application/json" id="config">__CONFIG__</script>
+<script type="module" src="/_doodle/preview/host.js"></script>
+</head>
+<body>
+<header class="bar">
+  <span class="pv">Preview</span>
+  <span class="what">Your app runs in its own window and sandbox on DoodleOS. Here it runs in your browser.</span>
+  <span class="grow"></span>
+  <button class="btn" id="openfile" hidden>Open a file with it</button>
+  <span id="keys" role="group" aria-label="The app's shortcuts"></span>
+  <button class="btn" id="dark" aria-pressed="false">Dark</button>
+  <button class="btn" id="large" aria-pressed="false">Large text</button>
+  <button class="btn" id="forget" title="Forget saved data and permission answers">Start fresh</button>
+</header>
+<main id="desk">
+  <section class="win" id="win" aria-label="The app's window">
+    <div class="tb"><span class="side"></span><b id="title"></b><span class="side ctl">
+      <button id="min" aria-label="Minimize"><svg viewBox="0 0 16 16"><path d="M4 11h8"/></svg></button>
+      <button id="max" aria-label="Maximize"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg></button>
+      <button id="close" aria-label="Close"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></span></div>
+    <iframe id="frame" title="The app" allow="clipboard-read; clipboard-write; camera; microphone; fullscreen"></iframe>
+    <div class="problems" id="problems" hidden><h2>Fix this first</h2><p>DoodleOS wouldn’t run the app like this. Save the file and it reloads.</p><ul></ul></div>
+    <span class="grip" id="grip" aria-hidden="true"></span>
+  </section>
+  <button class="dock" id="dock" hidden><img src="/_doodle/preview/icon" alt="" width="40" height="40"><span>Open</span></button>
+</main>
+<div id="toasts" role="status"></div>
+<dialog id="ask"><img src="/_doodle/preview/icon" alt="" width="56" height="56"><h2></h2><p></p>
+  <div class="row"><button class="btn" value="no">Don’t Allow</button><button class="btn primary" value="yes">Allow</button></div></dialog>
+</body>
+</html>

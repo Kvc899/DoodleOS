@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Run Program
+Comment=Open programs made for Windows, Mac or Linux
+Exec=doodlectl open %F
+Icon=application-x-executable
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msi;application/x-ms-shortcut;application/x-appimage;application/vnd.appimage;application/x-apple-diskimage;application/x-executable;

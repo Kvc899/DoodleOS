@@ -1,0 +1,61 @@
+#!/bin/sh
+# Keeps the initramfs small, so the computer starts faster: the firmware reads all of it (slowly) and the
+# kernel unpacks all of it before anything else can happen. Hooks in /etc run after every package's hooks.
+#  * Network drivers and their firmware stay out. Nothing needs the network this early, they load from
+#    the disk a moment later, and a driver started here without its firmware wouldn't work afterwards.
+#  * On an installed computer (/etc/doodleos/initramfs-this-machine, made by the installer), graphics
+#    drivers for graphics chips it doesn't have stay out too. A graphics card fitted later still works:
+#    its driver loads from the disk; only the start-up screen appears a few seconds late, once.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+
+apply_add_modules || exit 0                      # what other hooks asked for, so it can be left out too
+K="${DESTDIR}/lib/modules/${version}/kernel"
+[ -d "$K" ] || K="${DESTDIR}/usr/lib/modules/${version}/kernel"
+F="${DESTDIR}/usr/lib/firmware"
+[ -d "$F" ] || F="${DESTDIR}/lib/firmware"
+[ -d "$K/drivers" ] || exit 0
+
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+: > "$T/out"
+[ -d "$K/drivers/net" ] && find "$K/drivers/net" -name '*.ko*' >> "$T/out"
+if [ -e /etc/doodleos/initramfs-this-machine ]; then
+	graphics_vendors() {
+		for d in /sys/bus/pci/devices/*; do
+			case "$(cat "$d/class" 2>/dev/null)" in
+				(0x03*) cat "$d/vendor" 2>/dev/null ;;
+			esac
+		done
+	}
+	gpus=$(graphics_vendors)
+	leave() { for d in "$@"; do [ -d "$K/drivers/gpu/drm/$d" ] && find "$K/drivers/gpu/drm/$d" -name '*.ko*' >> "$T/out"; done; }
+	case "$gpus" in *0x10de*) ;; *) leave nouveau ;; esac
+	case "$gpus" in *0x1002*) ;; *) leave amd radeon ;; esac
+	case "$gpus" in *0x8086*) ;; *) leave i915 xe ;; esac
+fi
+[ -s "$T/out" ] || exit 0
+
+# Firmware: what the drivers left out use, minus what any driver that stays uses.
+find "$K" -name '*.ko*' | grep -vxF -f "$T/out" > "$T/in" || true
+xargs -r modinfo -F firmware < "$T/out" 2>/dev/null | sort -u > "$T/fw-out"
+xargs -r modinfo -F firmware < "$T/in" 2>/dev/null | sort -u > "$T/fw-in"
+F=$(readlink -f "$F")
+comm -23 "$T/fw-out" "$T/fw-in" | while read -r fw; do
+	[ -n "$fw" ] || continue
+	for f in "$F/"$fw "$F/"$fw.xz "$F/"$fw.zst; do
+		[ -e "$f" ] || [ -L "$f" ] || continue
+		if [ -L "$f" ]; then                         # firmware names are often links to the real file
+			real=$(readlink -f "$f")
+			case "$real" in "$F"/*) rm -f "$real" ;; esac    # only ever inside the initramfs
+		fi
+		rm -f "$f"
+	done
+done
+xargs -r rm -f < "$T/out"
+find "$F" "$K" -depth -type d -empty -delete 2>/dev/null || true
+find "$F" -xtype l -delete 2>/dev/null || true         # links whose files are gone
+find "$F" -depth -type d -empty -delete 2>/dev/null || true
+exit 0

@@ -1,0 +1,13 @@
+#!/bin/sh
+# The start-up screen asks for the disk password before the system starts, so its font (Inter)
+# has to be inside the initramfs too. Debian's plymouth hook only copies the fallback fonts.
+PREREQ="plymouth"
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+[ -x "${DESTDIR}/usr/sbin/plymouthd" ] || [ -x "${DESTDIR}/sbin/plymouthd" ] || exit 0
+for f in Inter-Regular.otf Inter-Medium.otf Inter-SemiBold.otf; do
+	[ -f "/usr/share/fonts/opentype/inter/$f" ] && copy_file font "/usr/share/fonts/opentype/inter/$f"
+done
+command -v fc-cache >/dev/null && fc-cache -s -y "${DESTDIR}" >/dev/null 2>&1
+exit 0

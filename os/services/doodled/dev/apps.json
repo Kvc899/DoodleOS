@@ -1,0 +1,15 @@
+[
+ {"id":"doodle-settings.desktop","name":"Settings","icon":"doodle-settings","generic":"System settings","comment":"","keywords":"preferences control panel","categories":["Settings"],"wmclass":"","path":"","terminal":false,"mime":[]},
+ {"id":"doodle-store.desktop","name":"App Store","icon":"doodle-store","generic":"Get apps","comment":"Find and install apps","keywords":"install software flathub","categories":["System"],"wmclass":"","path":"","terminal":false,"mime":[]},
+ {"id":"chromium.desktop","name":"Chromium","icon":"chromium","generic":"Web browser","comment":"","keywords":"internet web browser chrome","categories":["Network"],"wmclass":"chromium","path":"","terminal":false,"mime":["x-scheme-handler/https"]},
+ {"id":"org.gnome.Nautilus.desktop","name":"Files","icon":"org.gnome.Nautilus","generic":"File manager","comment":"","keywords":"folder finder explorer","categories":["System"],"wmclass":"","path":"","terminal":false,"mime":["inode/directory"]},
+ {"id":"org.gnome.TextEditor.desktop","name":"Text Editor","icon":"org.gnome.TextEditor","generic":"","comment":"","keywords":"notes txt","categories":["Utility"],"wmclass":"","path":"","terminal":false,"mime":["text/plain"]},
+ {"id":"foot.desktop","name":"Terminal","icon":"utilities-terminal","generic":"","comment":"","keywords":"shell console command","categories":["System"],"wmclass":"","path":"","terminal":false,"mime":[]},
+ {"id":"org.gnome.Loupe.desktop","name":"Image Viewer","icon":"org.gnome.Loupe","generic":"","comment":"","keywords":"photos pictures","categories":["Graphics"],"wmclass":"","path":"","terminal":false,"mime":["image/png"]},
+ {"id":"org.gnome.Showtime.desktop","name":"Video Player","icon":"org.gnome.Showtime","generic":"","comment":"","keywords":"movies","categories":["AudioVideo"],"wmclass":"","path":"","terminal":false,"mime":["video/mp4"]},
+ {"id":"org.gnome.Papers.desktop","name":"Document Viewer","icon":"org.gnome.Papers","generic":"","comment":"","keywords":"pdf","categories":["Office"],"wmclass":"","path":"","terminal":false,"mime":["application/pdf"]},
+ {"id":"org.gnome.FileRoller.desktop","name":"Archive Manager","icon":"org.gnome.FileRoller","generic":"","comment":"","keywords":"zip","categories":["Utility"],"wmclass":"","path":"","terminal":false,"mime":[]},
+ {"id":"org.gnome.DiskUtility.desktop","name":"Disks","icon":"org.gnome.DiskUtility","generic":"","comment":"","keywords":"usb format","categories":["System"],"wmclass":"","path":"","terminal":false,"mime":[]},
+ {"id":"doodle-calculator.desktop","name":"Calculator","icon":"accessories-calculator","generic":"","comment":"","keywords":"math","categories":["Utility"],"wmclass":"","path":"","terminal":false,"mime":[]},
+ {"id":"system-config-printer.desktop","name":"Printers","icon":"printer","generic":"","comment":"","keywords":"print","categories":["Settings"],"wmclass":"","path":"","terminal":false,"mime":[]}
+]

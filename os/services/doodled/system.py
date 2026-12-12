@@ -1,0 +1,657 @@
+"""Real system settings, built on standard Linux tools:
+NetworkManager (nmcli), BlueZ (bluetoothctl), PipeWire (wpctl/pw-dump), wlr-randr,
+brightnessctl, power-profiles-daemon, systemd (timedatectl/localectl/hostnamectl/loginctl),
+PackageKit (pkcon), Flatpak, and doodle-admin (our small root helper, via polkit).
+
+Each section has get() -> dict and act(action, args) -> dict. In development
+(DOODLE_DEV=1) the calls go to fake.py instead, so the UI can be previewed anywhere.
+"""
+import glob
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+import session
+import store
+
+class Fail(Exception):
+    pass
+
+def sh(*args, inp=None, timeout=15, check=True):
+    try:
+        r = subprocess.run(args, input=inp, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        raise Fail(f"{args[0]} is not installed")
+    except subprocess.TimeoutExpired:
+        raise Fail(f"{args[0]} took too long")
+    if check and r.returncode != 0:
+        raise Fail((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else f"{args[0]} failed")
+    return r.stdout
+
+def quiet(*args, **kw):
+    try:
+        return sh(*args, check=False, **kw)
+    except Fail:
+        return ""
+
+def admin(*args, inp=None, timeout=600):
+    """Run doodle-admin as root. polkit asks for the password (remembered for a few minutes)."""
+    return sh("pkexec", "/usr/lib/doodle/doodle-admin", *args, inp=inp, timeout=timeout)
+
+def nm_split(line):
+    return [p.replace("\\:", ":").replace("\\\\", "\\") for p in re.split(r"(?<!\\):", line)]
+
+_jobs = {}   # long-running work (updates, scans) reported through events
+
+def job(name, fn):
+    def run():
+        _jobs[name] = {"state": "running"}
+        store.broadcast({"type": "job", "name": name, "job": _jobs[name]})
+        try:
+            _jobs[name] = {"state": "done", "result": fn()}
+        except Exception as e:
+            _jobs[name] = {"state": "error", "error": str(e)}
+        store.broadcast({"type": "job", "name": name, "job": _jobs[name]})
+    if _jobs.get(name, {}).get("state") != "running":
+        threading.Thread(target=run, daemon=True).start()
+    return {"started": True}
+
+# ---------------------------------------------------------------- Wi-Fi & network
+def wifi_get():
+    on = quiet("nmcli", "-t", "-f", "WIFI", "radio").strip() == "enabled"
+    nets, seen = [], set()
+    for line in quiet("nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list", "--rescan", "no").splitlines():
+        p = nm_split(line)
+        if len(p) < 4 or not p[1] or p[1] in seen:
+            continue
+        seen.add(p[1])
+        nets.append({"ssid": p[1], "signal": int(p[2] or 0), "secure": bool(p[3] and p[3] != "--"), "connected": p[0] == "*"})
+    saved = [nm_split(l)[0] for l in quiet("nmcli", "-t", "-f", "NAME,TYPE", "con", "show").splitlines()
+             if len(nm_split(l)) > 1 and nm_split(l)[1] == "802-11-wireless"]
+    for n in nets:
+        n["saved"] = n["ssid"] in saved
+    other = []
+    for l in quiet("nmcli", "-t", "-f", "NAME,TYPE,DEVICE,STATE", "con", "show", "--active").splitlines():
+        p = nm_split(l)
+        if len(p) > 3 and p[1] in ("802-3-ethernet", "vpn", "wireguard"):
+            other.append({"name": p[0], "type": {"802-3-ethernet": "Wired"}.get(p[1], "VPN"), "device": p[2]})
+    has_wifi = "wifi" in quiet("nmcli", "-t", "-f", "TYPE", "dev")
+    return {"available": has_wifi, "on": on, "networks": sorted(nets, key=lambda n: (-n["connected"], -n["signal"])),
+            "connections": other, "online": quiet("nmcli", "-t", "networking", "connectivity").strip() == "full"}
+
+def wifi_act(a, x):
+    if a == "toggle":
+        sh("nmcli", "radio", "wifi", "on" if x.get("on") else "off")
+    elif a == "scan":
+        quiet("nmcli", "dev", "wifi", "rescan", timeout=20)
+    elif a == "connect":
+        args = ["nmcli", "--wait", "25", "dev", "wifi", "connect", x["ssid"]]
+        if x.get("password"):
+            args += ["password", x["password"]]
+        if x.get("hidden"):
+            args += ["hidden", "yes"]
+        sh(*args, timeout=30)
+    elif a == "disconnect":
+        sh("nmcli", "con", "down", "id", x["ssid"])
+    elif a == "forget":
+        sh("nmcli", "con", "delete", "id", x["ssid"])
+    elif a == "import_vpn":       # OpenVPN / WireGuard config file
+        kind = "wireguard" if x["path"].endswith(".conf") else "openvpn"
+        sh("nmcli", "con", "import", "type", kind, "file", x["path"])
+    return wifi_get()
+
+# ---------------------------------------------------------------- Bluetooth
+def bt_get():
+    if not glob.glob("/sys/class/bluetooth/hci*"):
+        return {"available": False, "on": False, "devices": []}
+    show = quiet("bluetoothctl", "show", timeout=5)
+    if not show.strip():
+        return {"available": False, "on": False, "devices": []}
+    devs = []
+    for l in quiet("bluetoothctl", "devices").splitlines():
+        m = re.match(r"Device (\S+) (.+)", l)
+        if not m:
+            continue
+        info = quiet("bluetoothctl", "info", m.group(1))
+        g = lambda k: re.search(rf"{k}: (\S+)", info)
+        devs.append({"mac": m.group(1), "name": m.group(2), "paired": bool(g("Paired") and g("Paired").group(1) == "yes"),
+                     "connected": bool(g("Connected") and g("Connected").group(1) == "yes"),
+                     "icon": (g("Icon").group(1) if g("Icon") else "bluetooth"),
+                     "battery": int(re.search(r"Battery Percentage: \S+ \((\d+)\)", info).group(1)) if "Battery Percentage" in info else None})
+    return {"available": True, "on": "Powered: yes" in show, "devices": sorted(devs, key=lambda d: (-d["connected"], -d["paired"], d["name"])),
+            "scanning": _jobs.get("bt-scan", {}).get("state") == "running"}
+
+def bt_act(a, x):
+    mac = x.get("mac", "")
+    if mac and not re.fullmatch(r"[0-9A-F:]{17}", mac):
+        raise Fail("bad device address")
+    if a == "toggle":
+        sh("bluetoothctl", "power", "on" if x.get("on") else "off")
+    elif a == "scan":
+        job("bt-scan", lambda: quiet("bluetoothctl", "--timeout", "12", "scan", "on", timeout=20))
+    elif a == "connect":
+        if not any(d["mac"] == mac and d["paired"] for d in bt_get()["devices"]):
+            sh("bluetoothctl", "--timeout", "20", "pair", mac, timeout=30)
+            quiet("bluetoothctl", "trust", mac)
+        sh("bluetoothctl", "--timeout", "15", "connect", mac, timeout=25)
+    elif a == "disconnect":
+        sh("bluetoothctl", "disconnect", mac)
+    elif a == "forget":
+        sh("bluetoothctl", "remove", mac)
+    return bt_get()
+
+# ---------------------------------------------------------------- Sound
+def _vol(target):
+    out = quiet("wpctl", "get-volume", target, timeout=3)
+    m = re.search(r"Volume: ([\d.]+)", out)
+    return (float(m.group(1)) if m else 0.0), "MUTED" in out
+
+def sound_get():
+    try:
+        dump = json.loads(quiet("pw-dump") or "[]")
+    except ValueError:
+        dump = []
+    defaults = {}
+    for o in dump:
+        if o.get("type") == "PipeWire:Interface:Metadata" and o.get("props", {}).get("metadata.name") == "default":
+            for e in o.get("metadata") or []:
+                if e.get("key") in ("default.audio.sink", "default.audio.source"):
+                    v = e.get("value")
+                    defaults[e["key"]] = v.get("name") if isinstance(v, dict) else v
+    outs, ins = [], []
+    for o in dump:
+        p = (o.get("info") or {}).get("props") or {}
+        cls = p.get("media.class")
+        if cls in ("Audio/Sink", "Audio/Source") and not p.get("node.name", "").endswith(".monitor"):
+            d = {"id": o["id"], "name": p.get("node.description") or p.get("node.nick") or p.get("node.name"),
+                 "default": p.get("node.name") in defaults.values()}
+            (outs if cls == "Audio/Sink" else ins).append(d)
+    v, m = _vol("@DEFAULT_AUDIO_SINK@")
+    iv, im = _vol("@DEFAULT_AUDIO_SOURCE@")
+    return {"outputs": outs, "inputs": ins, "volume": v, "muted": m, "in_volume": iv, "in_muted": im}
+
+def sound_act(a, x):
+    tgt = "@DEFAULT_AUDIO_SOURCE@" if x.get("input") else "@DEFAULT_AUDIO_SINK@"
+    if a == "volume":
+        sh("wpctl", "set-volume", "-l", "1.5", tgt, f"{max(0.0, min(float(x['value']), 1.5)):.2f}")
+        if float(x["value"]) > 0:
+            sh("wpctl", "set-mute", tgt, "0")
+    elif a == "mute":
+        sh("wpctl", "set-mute", tgt, "toggle" if "on" not in x else ("1" if x["on"] else "0"))
+    elif a == "default":
+        sh("wpctl", "set-default", str(int(x["id"])))
+    return sound_get()
+
+# ---------------------------------------------------------------- Displays
+def display_get():
+    try:
+        outs = json.loads(quiet("wlr-randr", "--json") or "[]")
+    except ValueError:
+        outs = []
+    res = []
+    for o in outs:
+        modes = [{"w": m["width"], "h": m["height"], "hz": round(m["refresh"], 2), "current": m.get("current", False),
+                  "preferred": m.get("preferred", False)} for m in o.get("modes", [])]
+        res.append({"name": o["name"], "label": " ".join(x for x in (o.get("make"), o.get("model")) if x and x != "Unknown") or o["name"],
+                    "enabled": o.get("enabled", True), "scale": o.get("scale", 1.0), "transform": o.get("transform", "normal"),
+                    "x": (o.get("position") or {}).get("x", 0), "y": (o.get("position") or {}).get("y", 0), "modes": modes,
+                    "builtin": o["name"].startswith(("eDP", "LVDS", "DSI"))})
+    bl = quiet("brightnessctl", "-m", "-c", "backlight").strip().split(",")
+    bright = int(bl[3].rstrip("%")) if len(bl) > 3 else None
+    cfg = store.get("display")
+    return {"outputs": res, "brightness": bright, "night_light": cfg["night_light"], "night_temp": cfg["night_temp"]}
+
+def display_act(a, x):
+    if a == "brightness":
+        sh("brightnessctl", "-q", "-c", "backlight", "set", f"{max(1, min(int(x['value']), 100))}%")
+    elif a == "apply":                     # one output: mode / scale / rotation / position / on-off
+        name = x["name"]
+        if not re.fullmatch(r"[\w.-]+", name):
+            raise Fail("bad output name")
+        args = ["wlr-randr", "--output", name]
+        if x.get("enabled") is False:
+            args.append("--off")
+        else:
+            args.append("--on")
+            if x.get("mode"):
+                args += ["--mode", x["mode"]]
+            if x.get("scale"):
+                args += ["--scale", str(float(x["scale"]))]
+            if x.get("transform"):
+                args += ["--transform", x["transform"]]
+            if "x" in x and "y" in x:
+                args += ["--pos", f"{int(x['x'])},{int(x['y'])}"]
+        sh(*args)
+        outs = store.get("display")["outputs"]
+        outs[name] = {k: x[k] for k in ("enabled", "mode", "scale", "transform", "x", "y") if k in x}
+        store.update("display", {"outputs": outs})
+    elif a == "night_light":
+        store.update("display", {k: x[k] for k in ("night_light", "night_temp") if k in x})
+        session.night_light()
+    return display_get()
+
+# ---------------------------------------------------------------- Battery & power
+def power_get():
+    bats = []
+    for b in glob.glob("/sys/class/power_supply/BAT*"):
+        rd = lambda f: open(f"{b}/{f}").read().strip() if os.path.exists(f"{b}/{f}") else None
+        bats.append({"pct": int(rd("capacity") or 0), "status": rd("status") or "Unknown",
+                     "health": (round(100 * int(rd("energy_full") or rd("charge_full") or 0) /
+                                     max(int(rd("energy_full_design") or rd("charge_full_design") or 1), 1)) if (rd("energy_full") or rd("charge_full")) else None)})
+    prof = quiet("powerprofilesctl", "get").strip() or None
+    profiles = re.findall(r"^\*?\s*([\w-]+):$", quiet("powerprofilesctl", "list"), re.M)
+    return {"batteries": bats, "profile": prof, "profiles": profiles, **store.get("power")}
+
+def power_act(a, x):
+    if a == "profile":
+        sh("powerprofilesctl", "set", x["value"])
+    elif a == "settings":
+        store.update("power", {k: x[k] for k in ("lock_after_min", "screen_off_min", "sleep_after_min", "lock_on_sleep") if k in x})
+        session.idle()
+    return power_get()
+
+def power_action(a):
+    cmds = {"lock": ["loginctl", "lock-session"], "sleep": ["systemctl", "suspend"], "restart": ["systemctl", "reboot"],
+            "shutdown": ["systemctl", "poweroff"], "logout": ["labwc", "--exit"]}
+    if a not in cmds:
+        raise Fail("unknown power action")
+    subprocess.Popen(cmds[a], start_new_session=True)
+    return {"ok": True}
+
+# ---------------------------------------------------------------- Date & time
+def time_get():
+    kv = dict(l.split("=", 1) for l in quiet("timedatectl", "show").splitlines() if "=" in l)
+    return {"timezone": kv.get("Timezone", "UTC"), "ntp": kv.get("NTP") == "yes", "synced": kv.get("NTPSynchronized") == "yes",
+            "zones": quiet("timedatectl", "list-timezones").split(), "clock_24h": store.get("look")["clock_24h"],
+            "show_seconds": store.get("look")["show_seconds"]}
+
+def time_act(a, x):
+    if a == "timezone":
+        if x["value"] not in quiet("timedatectl", "list-timezones").split():
+            raise Fail("unknown time zone")
+        sh("timedatectl", "set-timezone", x["value"])
+    elif a == "ntp":
+        sh("timedatectl", "set-ntp", "true" if x["on"] else "false")
+    elif a == "set_time":
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?", x["value"]):
+            raise Fail("bad time")
+        sh("timedatectl", "set-time", x["value"])
+    elif a == "clock":
+        store.update("look", {k: x[k] for k in ("clock_24h", "show_seconds") if k in x})
+    return time_get()
+
+# ---------------------------------------------------------------- Language, region & keyboard
+def _layouts():
+    out, sect = [], None
+    try:
+        for l in open("/usr/share/X11/xkb/rules/evdev.lst", encoding="utf-8"):
+            if l.startswith("!"):
+                sect = l[1:].strip()
+            elif sect == "layout" and l.strip():
+                k, _, v = l.strip().partition(" ")
+                out.append({"id": k, "name": v.strip()})
+    except OSError:
+        pass
+    return sorted(out, key=lambda o: o["name"])
+
+def region_get():
+    st = quiet("localectl", "status")
+    lang = (re.search(r"LANG=(\S+)", st) or [None, "en_US.UTF-8"])[1]
+    supported = []
+    try:
+        supported = sorted({l.split()[0] for l in open("/usr/share/i18n/SUPPORTED") if "UTF-8" in l})
+    except OSError:
+        pass
+    return {"language": lang, "installed": quiet("locale", "-a").split(), "available": supported,
+            "layouts": _layouts(), "layout": store.get("input")["layout"], "variant": store.get("input")["variant"]}
+
+def region_act(a, x):
+    if a == "language":
+        loc = x["value"]
+        if not re.fullmatch(r"[a-z]{2,3}(_[A-Z]{2})?(@\w+)?\.UTF-8", loc):
+            raise Fail("bad language")
+        admin("set-locale", loc)           # generates the locale if needed, then localectl
+    elif a == "layout":
+        lay = x["value"]
+        if not re.fullmatch(r"[a-z]{2,3}(,[a-z]{2,3})*", lay):
+            raise Fail("bad keyboard layout")
+        store.update("input", {"layout": lay, "variant": x.get("variant", "")})
+        session.labwc()
+        quiet("localectl", "set-x11-keymap", lay.split(",")[0])
+    return region_get()
+
+# ---------------------------------------------------------------- Mouse, trackpad & keyboard feel
+def input_get():
+    return {**store.get("input"), "touchpad": bool(glob.glob("/sys/class/input/*/device/name") and
+            "touchpad" in quiet("sh", "-c", "cat /sys/class/input/*/device/name").lower())}
+
+def input_act(a, x):
+    keys = ("natural_scroll", "tap_to_click", "pointer_speed", "repeat_rate", "repeat_delay")
+    store.update("input", {k: x[k] for k in keys if k in x})
+    session.labwc()
+    return input_get()
+
+# ---------------------------------------------------------------- Users
+def users_get():
+    me = os.environ.get("USER") or quiet("id", "-un").strip()
+    admins = quiet("getent", "group", "sudo").strip().split(":")[-1].split(",")
+    users = []
+    for l in quiet("getent", "passwd").splitlines():
+        p = l.split(":")
+        if len(p) > 6 and 1000 <= int(p[2]) < 60000 and not p[6].endswith(("nologin", "false")):
+            users.append({"name": p[0], "full": p[4].split(",")[0] or p[0], "admin": p[0] in admins, "me": p[0] == me,
+                          "avatar": os.path.exists(os.path.join(p[5], ".face"))})
+    return {"users": users, "me": me}
+
+def users_act(a, x):
+    name = x.get("name", "")
+    if name and not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name):
+        raise Fail("Usernames use lowercase letters, numbers, - and _")
+    if a == "add":
+        admin("user-add", name, x.get("full", name), "admin" if x.get("admin") else "standard", inp=x["password"] + "\n")
+    elif a == "delete":
+        admin("user-delete", name, "keep-files" if x.get("keep_files") else "delete-files")
+    elif a == "password":
+        admin("user-password", name, inp=x["password"] + "\n")
+    elif a == "admin":
+        admin("user-admin", name, "on" if x["on"] else "off")
+    elif a == "fullname":
+        admin("user-fullname", name, x["full"])
+    elif a == "avatar":
+        shutil.copyfile(x["path"], store.HOME / ".face")
+    return users_get()
+
+# ---------------------------------------------------------------- Storage
+_du_cache = {}
+
+def storage_get():
+    disks = []
+    for l in quiet("df", "-B1", "--output=source,fstype,size,used,avail,target", "-x", "tmpfs", "-x", "devtmpfs",
+                   "-x", "efivarfs", "-x", "squashfs", "-x", "overlay").splitlines()[1:]:
+        p = l.split()
+        if len(p) >= 6 and p[5] in ("/", "/home") or (len(p) >= 6 and p[5].startswith(("/media", "/run/media"))):
+            disks.append({"device": p[0], "fs": p[1], "size": int(p[2]), "used": int(p[3]), "free": int(p[4]), "mount": p[5]})
+    return {"disks": disks, "breakdown": _du_cache.get("home"), "scanning": _jobs.get("du", {}).get("state") == "running"}
+
+def _du():
+    res = []
+    for name in ("Documents", "Downloads", "Pictures", "Music", "Videos", "Desktop", ".cache", ".local/share/doodle/models",
+                 ".local/share/flatpak", ".local/share/Trash"):
+        p = store.HOME / name
+        if p.exists():
+            out = quiet("du", "-sb", str(p), timeout=120).split()
+            if out:
+                res.append({"name": {"" : name, ".cache": "Caches", ".local/share/doodle/models": "AI models",
+                                     ".local/share/flatpak": "Apps (yours)", ".local/share/Trash": "Trash"}.get(name, name),
+                            "bytes": int(out[0])})
+    _du_cache["home"] = sorted(res, key=lambda r: -r["bytes"])
+    return _du_cache["home"]
+
+def storage_act(a, x):
+    if a == "scan":
+        return job("du", _du)
+    if a == "empty_trash":
+        shutil.rmtree(store.HOME / ".local/share/Trash", ignore_errors=True)
+    elif a == "clear_cache":
+        for p in (store.HOME / ".cache").glob("*"):
+            if p.name not in ("doodle", "fontconfig"):
+                shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+    elif a == "unused_apps":
+        quiet("flatpak", "uninstall", "--unused", "-y", "--user", timeout=300)
+        admin("clean-system")
+    return storage_get()
+
+# ---------------------------------------------------------------- Software updates
+def updates_get():
+    return {"job": _jobs.get("updates"), "install": _jobs.get("install-updates"), "undo": _undo_point(), "undo_job": _jobs.get("undo-update"),
+            "last_check": store.get("updates_checked") if "updates_checked" in store.settings() else None}
+
+def _undo_point():
+    """The snapshot taken before the newest update (doodle-admin snapshot before-update)."""
+    try:
+        names = sorted(n for n in os.listdir("/.snapshots") if re.fullmatch(r"\d{4}-\d\d-\d\d_\d{6}-before-update", n))
+    except OSError:
+        return None
+    if not names:
+        return None
+    n = names[-1]
+    return {"name": n, "when": time.mktime(time.strptime(n[:17], "%Y-%m-%d_%H%M%S"))}
+
+def _undo(name):
+    admin("rollback", name, timeout=900)
+    return {"restart": True}
+
+def _check():
+    quiet("pkcon", "refresh", "--noninteractive", timeout=600)
+    sys_up = []
+    for l in quiet("pkcon", "get-updates", "--plain", "--noninteractive", timeout=300).splitlines():
+        m = re.match(r"\s*(\w+)\s+(\S+?)-(\d\S*)\.(\w+)\s+\((\S+)\)", l)
+        if m:
+            sys_up.append({"name": m.group(2), "version": m.group(3), "kind": m.group(1)})
+    fp = [l.split("\t")[0] for l in quiet("flatpak", "remote-ls", "--updates", "--columns=name", timeout=300).splitlines() if l.strip()]
+    store.update("updates_checked", time.time())
+    return {"system": sys_up, "apps": fp, "count": len(sys_up) + len(fp)}
+
+def _install():
+    admin("snapshot", "before-update")    # btrfs snapshot so an update can be undone
+    sh("pkcon", "update", "--noninteractive", timeout=3600)
+    quiet("flatpak", "update", "-y", "--noninteractive", timeout=3600)
+    return {"reboot": os.path.exists("/run/reboot-required")}
+
+def updates_act(a, x):
+    if a == "check":
+        return job("updates", _check)
+    if a == "install":
+        return job("install-updates", _install)
+    if a == "undo":
+        u = _undo_point()
+        if not u or x.get("name") != u["name"]:
+            raise Fail("There's no update to undo.")
+        job("undo-update", lambda: _undo(u["name"]))
+    return updates_get()
+
+# ---------------------------------------------------------------- About
+def about_get():
+    osr = dict(l.strip().split("=", 1) for l in open("/etc/os-release") if "=" in l) if os.path.exists("/etc/os-release") else {}
+    cpu = (re.search(r"model name\s*:\s*(.+)", open("/proc/cpuinfo").read()) or [None, platform.processor() or platform.machine()])[1] \
+        if os.path.exists("/proc/cpuinfo") else platform.machine()
+    mem = 0
+    if os.path.exists("/proc/meminfo"):
+        mem = int(open("/proc/meminfo").readline().split()[1]) * 1024
+    model = ""
+    for f in ("/sys/firmware/devicetree/base/model", "/sys/class/dmi/id/product_name"):
+        if os.path.exists(f):
+            model = open(f, errors="ignore").read().strip("\0\n ")
+            break
+    gpu = quiet("sh", "-c", "lspci 2>/dev/null | grep -iE 'vga|3d|display' | head -1 | cut -d: -f3").strip()
+    return {"name": quiet("hostnamectl", "hostname").strip() or platform.node(), "os": osr.get("PRETTY_NAME", "DoodleOS").strip('"'),
+            "version": osr.get("VERSION_ID", "").strip('"'), "kernel": platform.release(), "arch": platform.machine(),
+            "cpu": cpu.strip(), "cores": os.cpu_count(), "memory": mem, "model": model, "gpu": gpu}
+
+def about_act(a, x):
+    if a == "rename":
+        name = x["value"].strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 '-]{0,62}", name):
+            raise Fail("Use letters, numbers, spaces and dashes")
+        sh("hostnamectl", "set-hostname", "--pretty", name)
+        sh("hostnamectl", "set-hostname", "--static", re.sub(r"[^a-z0-9-]", "-", name.lower()).strip("-") or "doodleos")
+    return about_get()
+
+# ---------------------------------------------------------------- Default apps
+DEFAULT_KINDS = {"browser": "x-scheme-handler/https", "mail": "x-scheme-handler/mailto", "files": "inode/directory",
+                 "text": "text/plain", "images": "image/png", "video": "video/mp4", "music": "audio/mpeg", "pdf": "application/pdf"}
+
+def defaults_get():
+    import apps
+    cur = {k: quiet("xdg-mime", "query", "default", m).strip() for k, m in DEFAULT_KINDS.items()}
+    cands = {k: [] for k in DEFAULT_KINDS}
+    for a in apps.all_apps():
+        mimes = a.get("mime", [])
+        for k, m in DEFAULT_KINDS.items():
+            if m in mimes or (k == "browser" and "x-scheme-handler/http" in mimes):
+                cands[k].append({"id": a["id"], "name": a["name"], "icon": a["icon"]})
+    return {"current": cur, "choices": cands}
+
+def defaults_act(a, x):
+    kind, app = x["kind"], x["app"]
+    if kind not in DEFAULT_KINDS or not re.fullmatch(r"[\w.-]+\.desktop", app):
+        raise Fail("bad default app")
+    if kind == "browser":
+        for m in ("x-scheme-handler/http", "x-scheme-handler/https", "text/html"):
+            sh("xdg-mime", "default", app, m)
+    elif kind == "images":
+        for m in ("image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"):
+            sh("xdg-mime", "default", app, m)
+    elif kind == "video":
+        for m in ("video/mp4", "video/webm", "video/x-matroska", "video/quicktime"):
+            sh("xdg-mime", "default", app, m)
+    elif kind == "music":
+        for m in ("audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav"):
+            sh("xdg-mime", "default", app, m)
+    else:
+        sh("xdg-mime", "default", app, DEFAULT_KINDS[kind])
+    return defaults_get()
+
+# ---------------------------------------------------------------- Printers
+# CUPS finds modern printers by itself (over the network and over USB). Older ones that need a driver are added in
+# the printer app (system-config-printer), opened from here.
+TEST_PAGE = "/usr/share/cups/data/default-testpage.pdf"
+
+def _lp(*args, **kw):
+    return quiet("env", "LC_ALL=C", *args, **kw)
+
+def _lpoptions():
+    return Path.home() / ".cups/lpoptions"
+
+def printer_chosen():
+    """The printer that print dialogs start with. `lpoptions -d` can't save one that was found by itself, so we write the file."""
+    try:
+        return next((l.split()[1] for l in _lpoptions().read_text().splitlines() if re.match(r"Default\s+\S", l, re.I)), "")
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+def choose_printer(name):
+    f = _lpoptions()
+    try:
+        old = [l.split(None, 2) for l in f.read_text().splitlines() if len(l.split()) > 1]
+    except (OSError, UnicodeDecodeError):
+        old = []
+    mine = next((l[2:] for l in old if l[1] == name), [])                       # options saved for it stay
+    rest = [["Dest", *l[1:]] for l in old if l[1] != name and (l[0].lower() != "default" or len(l) > 2)]
+    f.parent.mkdir(mode=0o700, exist_ok=True)
+    tmp = f.with_name("lpoptions.new")
+    tmp.write_text("".join(" ".join(l) + "\n" for l in [["Default", name, *mine], *rest]))
+    os.replace(tmp, f)
+
+def only_printer():
+    """With one printer there's nothing to choose: print dialogs start with it."""
+    names = [p["id"] for p in printers_get()["printers"]]
+    if len(names) == 1 and printer_chosen() != names[0]:
+        choose_printer(names[0])
+
+def printers_get():
+    import apps
+    found, chosen = [], printer_chosen()
+    for line in _lp("lpstat", "-l", "-e").splitlines():       # "Office_Printer network none ipps://…"
+        p = line.split()
+        if len(p) >= 2 and not line[0].isspace():
+            found.append({"id": p[0], "name": p[0].replace("_", " ").strip(), "added": p[1] == "permanent", "chosen": p[0] == chosen})
+    jobs = []
+    for line in _lp("lpstat", "-o").splitlines():             # "Office_Printer-12  ada  1024  Sat 12 Dec …"
+        j = line.split()
+        if j and re.fullmatch(r".+-\d+", j[0]):
+            jobs.append({"id": j[0], "printer": j[0].rsplit("-", 1)[0].replace("_", " ")})
+    return {"printers": found, "jobs": jobs, "ready": bool(shutil.which("lpstat")), "manager": bool(apps.get("system-config-printer.desktop"))}
+
+def printers_act(a, x):
+    import apps
+    if a == "test":
+        if x.get("id") not in [p["id"] for p in printers_get()["printers"]]:
+            raise Fail("That printer isn't there any more. Check that it's on.")
+        sh("lp", "-d", x["id"], "-t", "DoodleOS test page", TEST_PAGE, timeout=30)
+    elif a == "choose":
+        if x.get("id") not in [p["id"] for p in printers_get()["printers"]]:
+            raise Fail("That printer isn't there any more. Check that it's on.")
+        choose_printer(x["id"])
+    elif a == "cancel":
+        if not re.fullmatch(r"[^\s/-][^\s/]*-\d+", str(x.get("id"))):
+            raise Fail("bad print job")
+        sh("cancel", x["id"])
+    elif a == "manage":
+        if not apps.get("system-config-printer.desktop"):
+            raise Fail("The printer app isn't installed. Get the newest update in Settings › Software Update.")
+        apps.launch("system-config-printer.desktop")
+    return printers_get()
+
+# ---------------------------------------------------------------- App compatibility
+def compat_get():
+    return {"wine": bool(shutil.which("wine")), "darling": bool(shutil.which("darling")),
+            "steam": bool(quiet("flatpak", "info", "com.valvesoftware.Steam").strip()), **store.get("compat"),
+            "job": _jobs.get("compat")}
+
+def compat_act(a, x):
+    if a in ("install_wine", "remove_wine"):
+        return job("compat", lambda: admin(a.replace("_", "-")))
+    if a == "settings":
+        store.update("compat", {"ask_every_time": bool(x.get("ask_every_time"))})
+    return compat_get()
+
+# ---------------------------------------------------------------- Notifications
+def notif_get():
+    return {"dnd": "do-not-disturb" in quiet("makoctl", "mode"), **store.get("notifications")}
+
+def notif_act(a, x):
+    on = bool(x.get("on"))
+    quiet("makoctl", "mode", "-a" if on else "-r", "do-not-disturb")
+    store.update("notifications", {"dnd": on})
+    store.broadcast({"type": "status"})
+    return notif_get()
+
+# ---------------------------------------------------------------- quick status for the top bar
+def bt_powered():
+    """Bluetooth on?  Read from sysfs/rfkill so it's instant, and skip entirely when there's no adapter
+    (bluetoothctl waits a long time for a controller that isn't there)."""
+    if not glob.glob("/sys/class/bluetooth/hci*"):
+        return False
+    for r in glob.glob("/sys/class/rfkill/rfkill*"):
+        try:
+            if open(f"{r}/type").read().strip() == "bluetooth":
+                return open(f"{r}/soft").read().strip() == "0" and open(f"{r}/hard").read().strip() == "0" and \
+                    "Powered: yes" in quiet("bluetoothctl", "show", timeout=3)
+        except OSError:
+            pass
+    return "Powered: yes" in quiet("bluetoothctl", "show", timeout=3)
+
+def status():
+    w = {}
+    for l in quiet("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "dev", timeout=3).splitlines():
+        p = nm_split(l)
+        if len(p) >= 3 and p[1] == "connected" and p[0] in ("wifi", "ethernet"):
+            w = {"type": p[0], "name": p[2]}
+            break
+    sig = 0
+    if w.get("type") == "wifi":
+        for l in quiet("nmcli", "-t", "-f", "IN-USE,SIGNAL", "dev", "wifi", "list", "--rescan", "no").splitlines():
+            if l.startswith("*"):
+                sig = int(nm_split(l)[1] or 0)
+    v, m = _vol("@DEFAULT_AUDIO_SINK@")
+    bats = power_get()["batteries"]
+    return {"net": {**w, "signal": sig, "wifi_on": quiet("nmcli", "-t", "-f", "WIFI", "radio", timeout=3).strip() == "enabled"},
+            "bt": bt_powered(), "volume": v, "muted": m,
+            "battery": bats[0] if bats else None, "dnd": store.get("notifications")["dnd"],
+            "brightness": display_get()["brightness"] if glob.glob("/sys/class/backlight/*") else None}
+
+SECTIONS = {
+    "wifi": (wifi_get, wifi_act), "bluetooth": (bt_get, bt_act), "sound": (sound_get, sound_act),
+    "display": (display_get, display_act), "power": (power_get, power_act), "time": (time_get, time_act),
+    "region": (region_get, region_act), "input": (input_get, input_act), "users": (users_get, users_act),
+    "storage": (storage_get, storage_act), "updates": (updates_get, updates_act), "about": (about_get, about_act),
+    "defaults": (defaults_get, defaults_act), "compat": (compat_get, compat_act), "notifications": (notif_get, notif_act),
+    "printers": (printers_get, printers_act),
+}

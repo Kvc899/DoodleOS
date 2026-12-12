@@ -1,0 +1,3 @@
+# Runs once the screen is up. Everything else is a systemd user service in doodle-session.target.
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP LABWC_PID XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT >/dev/null 2>&1
+systemctl --user start doodle-session.target &

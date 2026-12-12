@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""doodle-windows: lists open windows for the dock and the window switcher.
+
+Speaks the wlr-foreign-toplevel-management protocol (supported by labwc).
+Prints one JSON line with every window each time something changes, and
+accepts commands on stdin: "activate ID", "close ID", "minimize ID",
+"unminimize ID", "maximize ID", "unmaximize ID", "show-desktop", and
+"press p": Ctrl+P (or another letter) in the window in front.
+doodled runs it and keeps it alive.
+"""
+import ctypes
+import json
+import os
+import select
+import signal
+import struct
+import sys
+import time
+
+sys.path.insert(0, os.environ.get("DOODLE_PROTOCOLS", "/usr/lib/doodle/protocols"))
+from pywayland.client import Display                      # noqa: E402
+from pywayland.protocol.wayland import WlSeat              # noqa: E402
+from doodleproto.wlr_foreign_toplevel_management_unstable_v1 import ZwlrForeignToplevelManagerV1  # noqa: E402
+from doodleproto.virtual_keyboard_unstable_v1 import ZwpVirtualKeyboardManagerV1  # noqa: E402
+
+STATES = {0: "maximized", 1: "minimized", 2: "activated", 3: "fullscreen"}
+wins, handles, nid = {}, {}, [0]
+seat = [None]
+display, keyboards = [None], []
+LETTERS = {"p": 25, "v": 47}          # where they are on a US keyboard (linux/input-event-codes.h)
+LEFTCTRL, CTRL_MASK = 29, 4
+
+def emit():
+    out = [dict(id=i, **w) for i, w in wins.items() if w.get("ready")]
+    sys.stdout.write(json.dumps(out) + "\n")
+    sys.stdout.flush()
+
+def on_toplevel(_mgr, h):
+    nid[0] += 1
+    i = nid[0]
+    handles[i] = h
+    wins[i] = {"title": "", "app_id": "", "maximized": False, "minimized": False, "activated": False, "fullscreen": False}
+
+    def title(_h, t): wins[i]["title"] = t
+    def app_id(_h, a): wins[i]["app_id"] = a
+    def state(_h, arr):
+        raw = bytes(arr) if not isinstance(arr, (list, tuple)) else None
+        vals = list(arr) if raw is None else list(struct.unpack(f"{len(raw) // 4}I", raw))
+        for k in STATES.values():
+            wins[i][k] = False
+        for v in vals:
+            if v in STATES:
+                wins[i][STATES[v]] = True
+    def done(_h):
+        wins[i]["ready"] = True
+        emit()
+    def closed(_h):
+        wins.pop(i, None)
+        handles.pop(i, None)
+        emit()
+
+    h.dispatcher["title"] = title
+    h.dispatcher["app_id"] = app_id
+    h.dispatcher["state"] = state
+    h.dispatcher["done"] = done
+    h.dispatcher["closed"] = closed
+
+def us_keymap():
+    """A complete US layout. Older apps (GTK 3) ignore shortcuts from a keyboard that has only a few keys. US whatever
+    the person types with, so Ctrl+P is Ctrl+P on a Russian or Dvorak layout too."""
+    x = ctypes.CDLL("libxkbcommon.so.0")
+    class Names(ctypes.Structure):
+        _fields_ = [(n, ctypes.c_char_p) for n in ("rules", "model", "layout", "variant", "options")]
+    for f in ("xkb_context_new", "xkb_keymap_new_from_names", "xkb_keymap_get_as_string"):
+        getattr(x, f).restype = ctypes.c_void_p
+    x.xkb_keymap_new_from_names.argtypes = [ctypes.c_void_p, ctypes.POINTER(Names), ctypes.c_int]
+    x.xkb_keymap_get_as_string.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    km = x.xkb_keymap_new_from_names(x.xkb_context_new(0), ctypes.byref(Names(b"evdev", b"pc105", b"us", b"", b"")), 0)
+    return ctypes.string_at(x.xkb_keymap_get_as_string(km, 1)) + b"\0"
+
+def press(letter):
+    """Ctrl + a letter, as if it was typed. (No other program can ask for this: only doodled talks to us.)"""
+    if not keyboards or seat[0] is None or letter not in LETTERS:
+        return
+    keymap = us_keymap()
+    fd = os.memfd_create("keymap", os.MFD_CLOEXEC)
+    os.write(fd, keymap)
+    kb = keyboards[0].create_virtual_keyboard(seat[0])
+    kb.keymap(1, fd, len(keymap))
+    now = lambda: int(time.monotonic() * 1000) & 0xFFFFFFFF
+    display[0].roundtrip()
+    os.close(fd)
+    for key, down, mods in ((LEFTCTRL, 1, CTRL_MASK), (LETTERS[letter], 1, CTRL_MASK), (LETTERS[letter], 0, CTRL_MASK), (LEFTCTRL, 0, 0)):
+        kb.key(now(), key, down)
+        kb.modifiers(mods, 0, 0, 0)
+        display[0].roundtrip()
+        time.sleep(0.01)
+    kb.destroy()
+
+def command(line):
+    parts = line.split()
+    if not parts:
+        return
+    if parts[0] == "show-desktop":
+        for h in handles.values():
+            h.set_minimized()
+        return
+    if parts[0] == "press" and len(parts) == 2:
+        return press(parts[1])
+    if len(parts) < 2 or not parts[1].isdigit() or int(parts[1]) not in handles:
+        return
+    h = handles[int(parts[1])]
+    cmd = parts[0]
+    if cmd == "activate" and seat[0] is not None:
+        h.unset_minimized()
+        h.activate(seat[0])
+    elif cmd == "close":
+        h.close()
+    elif cmd == "minimize":
+        h.set_minimized()
+    elif cmd == "unminimize":
+        h.unset_minimized()
+    elif cmd == "maximize":
+        h.set_maximized()
+    elif cmd == "unmaximize":
+        h.unset_maximized()
+
+def main():
+    d = Display()
+    d.connect()
+    display[0] = d
+    reg = d.get_registry()
+    mgr = []
+
+    def on_global(r, name, iface, version):
+        if iface == "zwlr_foreign_toplevel_manager_v1":
+            m = r.bind(name, ZwlrForeignToplevelManagerV1, min(version, 3))
+            m.dispatcher["toplevel"] = on_toplevel
+            mgr.append(m)
+        elif iface == "wl_seat" and seat[0] is None:
+            seat[0] = r.bind(name, WlSeat, min(version, 7))
+        elif iface == "zwp_virtual_keyboard_manager_v1":
+            keyboards.append(r.bind(name, ZwpVirtualKeyboardManagerV1, 1))
+
+    reg.dispatcher["global"] = on_global
+    d.roundtrip()
+    if not mgr:
+        sys.stderr.write("compositor has no foreign-toplevel support\n")
+        return 1
+    d.roundtrip()
+    emit()
+    fd = d.get_fd()
+    buf = ""
+    while True:
+        d.flush()
+        r, _, _ = select.select([fd, sys.stdin], [], [])
+        if fd in r:
+            if d.dispatch(block=True) == -1:
+                return 1
+        if sys.stdin in r:
+            chunk = os.read(sys.stdin.fileno(), 4096).decode(errors="ignore")
+            if not chunk:
+                return 0
+            buf += chunk
+            while "\n" in buf:
+                line, buf = buf.split("\n", 1)
+                command(line.strip())
+
+if __name__ == "__main__":
+    # Leave without running pywayland's finalizers: they can crash once the display is gone.
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
+    rc = main() or 0
+    sys.stdout.flush()
+    os._exit(rc)

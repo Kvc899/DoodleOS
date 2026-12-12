@@ -1,0 +1,12 @@
+{
+  "id": "com.example.Hello",
+  "name": "Hello",
+  "version": "1.0",
+  "developer": "Your Name",
+  "description": "A small app made with the DoodleOS SDK.",
+  "entry": "index.html",
+  "icon": "icon.svg",
+  "permissions": {},
+  "privacy": { "collects": [], "tracking": false },
+  "window": { "width": 720, "height": 520 }
+}

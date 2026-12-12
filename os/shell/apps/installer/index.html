@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install</title>
+<link rel="stylesheet" href="../../ui/kit.css">
+<link rel="stylesheet" href="../../ui/wizard.css">
+<style>
+.card{width:min(760px,100%);min-height:600px}
+.form{display:grid;grid-template-columns:150px 1fr;gap:12px 16px;align-items:center}
+.form label{font-weight:500}.form .field{width:100%}.form .note{grid-column:2;margin-top:-6px}
+.disk{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:16px;background:var(--raise);box-shadow:0 0 0 1px var(--line);width:100%;text-align:left}
+.disk[aria-checked=true]{box-shadow:0 0 0 2px var(--y)}.disk .ic{width:30px;height:30px}.disk .lbl{flex:1}.disk small{display:block;color:var(--soft)}
+.modes{display:grid;gap:10px;margin-top:16px}
+.warn{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--ink);margin-top:14px}
+.warn .ic{color:var(--danger);flex:none;margin-top:2px}
+.sum{display:grid;grid-template-columns:150px 1fr;gap:8px 16px}.sum dt{color:var(--soft)}.sum dd{margin:0;font-weight:500}
+.big-meter{height:12px;border-radius:99px;background:var(--chip);overflow:hidden;margin:26px 0 10px}.big-meter i{display:block;height:100%;background:var(--y);border-radius:99px;transition:width .5s ease}
+.steps{display:grid;gap:8px;margin-top:22px}.steps div{display:flex;gap:10px;align-items:center;color:var(--soft)}.steps div.on{color:var(--ink);font-weight:500}.steps div.ok{color:var(--ink)}
+.steps .dot{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);display:grid;place-items:center}.steps .ok .dot{background:var(--y);box-shadow:none;color:#403A1B}.steps .on .dot{box-shadow:inset 0 0 0 2px var(--y)}
+.steps .dot .ic{width:12px;height:12px}
+.btn.danger-solid{background:var(--danger);color:#fff}
+.strength{height:4px;border-radius:4px;background:var(--chip);margin-top:6px;overflow:hidden}.strength i{display:block;height:100%}
+</style>
+</head><body>
+<div class="card" role="main">
+  <div class="dots" id="dots" aria-hidden="true"></div>
+  <div id="step" class="step"></div>
+  <footer id="foot"><button class="btn ghost" id="back">Back</button><span class="grow"></span><span class="muted small" id="hint"></span><button class="btn primary big" id="next">Continue</button></footer>
+</div>
+<script type="module" src="installer.js"></script>
+</body></html>

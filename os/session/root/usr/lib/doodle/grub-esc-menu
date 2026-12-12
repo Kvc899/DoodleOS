@@ -1,0 +1,15 @@
+#!/bin/sh
+# The start-up menu opens with Esc. grub-install writes a small file on the EFI partition that opens the real menu
+# one level down ("configfile"); Esc in that menu goes back up a level, where there is no menu, so GRUB shows its
+# bare command line: a dead end for someone who pressed Esc once too often. "source" opens the same menu at the top
+# level, where Esc does nothing. Debian's signed GRUB has all its modules built in, so nothing else changes.
+# Run by the installer and after every apt run (/etc/apt/apt.conf.d/22doodleos-grub-menu), since grub-install
+# writes the file again when GRUB is updated. Changes only that one line, and never fails an update.
+[ "$(id -u)" = 0 ] || exit 0
+f="${1:-/boot/efi}/EFI/debian/grub.cfg"
+[ -f "$f" ] || exit 0
+grep -qx 'configfile \$prefix/grub\.cfg' "$f" || exit 0
+sed 's|^configfile \$prefix/grub\.cfg$|source $prefix/grub.cfg|' "$f" > "$f.new" &&
+  grep -qx 'source \$prefix/grub\.cfg' "$f.new" &&
+  mv -f "$f.new" "$f" && sync || rm -f "$f.new"
+exit 0

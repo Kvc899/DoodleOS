@@ -1,0 +1,10 @@
+# DoodleOS: Chromium runs as a native Wayland app (sharp on every screen scale) and uses GTK 4's
+# file dialogs, like the rest of the desktop. Sourced by /usr/bin/chromium after Debian's own defaults.
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --ozone-platform-hint=auto --gtk-version=4"
+
+# Saved passwords go in the login keyring, which unlocks with your password when you log in. With automatic
+# login, and in the live session, nothing unlocks it, so Chromium would ask you to invent a keyring password:
+# there it keeps them in its own store in your home folder instead (protected by disk encryption, if on).
+if [ ! -e "$HOME/.local/share/keyrings/login.keyring" ]; then
+  export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --password-store=basic"
+fi

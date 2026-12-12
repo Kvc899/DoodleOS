@@ -1,0 +1,28 @@
+# DoodleOS's login screen service: greetd's own unit, changed so the start-up animation hands over to the
+# login screen directly (the way GNOME's login screen does it) instead of the screen dropping to a text
+# console in between. greetd, not plymouth-quit.service, ends the animation, so it doesn't wait for
+# plymouth-quit-wait.service either. If greetd fails, plymouth-quit.service still ends the animation.
+[Unit]
+Description=Login screen
+After=systemd-user-sessions.service rc-local.service plymouth-start.service plymouth-quit.service
+# It runs on VT 1 (see /etc/greetd/config.toml) in place of the text login there.
+After=getty@tty1.service
+Conflicts=getty@tty1.service plymouth-quit.service
+OnFailure=plymouth-quit.service
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/lib/doodle/boot-splash handoff
+ExecStart=greetd
+ExecStartPost=-/usr/lib/doodle/boot-splash done
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+TimeoutStopSec=30s
+KeyringMode=shared
+Restart=always
+RestartSec=1
+StartLimitBurst=5
+StartLimitInterval=30
+
+[Install]
+Alias=display-manager.service

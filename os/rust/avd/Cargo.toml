@@ -1,0 +1,13 @@
+[package]
+name = "doodle-avd"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "doodle-avd"
+path = "src/main.rs"
+
+[dependencies]
+libc.workspace = true
+serde_json.workspace = true
+doodle-common.workspace = true

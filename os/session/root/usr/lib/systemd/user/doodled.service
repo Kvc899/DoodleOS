@@ -1,0 +1,11 @@
+[Unit]
+StartLimitIntervalSec=30
+StartLimitBurst=5
+Description=DoodleOS desktop service (settings, search, apps, clipboard, AI)
+PartOf=graphical-session.target doodle-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/lib/doodle/doodled/doodled.py
+Restart=on-failure
+RestartSec=1

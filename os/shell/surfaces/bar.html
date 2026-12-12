@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoodleOS bar</title>
+<link rel="stylesheet" href="../ui/kit.css">
+<style>
+html,body{background:transparent;overflow:hidden}
+#bar{height:32px;display:flex;align-items:center;gap:2px;padding:0 8px;background:var(--glass);border-bottom:1px solid var(--line);font-size:13px}
+.b{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 9px;border-radius:8px;white-space:nowrap}
+.b:hover,.b.on{background:var(--hover)}.b .ic{width:17px;height:17px}
+#logo svg{width:20px;height:20px}
+#app{font-weight:600;font-family:var(--f-head);font-size:14px}
+.ai{width:7px;height:7px;border-radius:50%;background:var(--soft)}.ai.loaded{background:var(--y);box-shadow:0 0 0 3px rgba(245,230,54,.35)}
+#clock{font-variant-numeric:tabular-nums;font-weight:500}
+.pct{font-size:12px;font-variant-numeric:tabular-nums}
+</style></head><body>
+<div id="bar" role="menubar" aria-label="Top bar">
+  <button class="b" id="logo" data-cmd="menu" aria-label="DoodleOS menu" title="DoodleOS menu"></button>
+  <span class="b" id="app" aria-live="polite">Desktop</span>
+  <span class="grow"></span>
+  <button class="b" data-cmd="spotlight" title="Ask AI or search (Super+Space)" aria-label="AI status"><span class="ai" id="ai"></span><span class="small muted" id="aitxt"></span></button>
+  <button class="b" data-cmd="clipboard" title="Clipboard history (Super+V)" aria-label="Clipboard history" id="clipb"></button>
+  <button class="b" data-cmd="spotlight" title="Search (Super+Space)" aria-label="Search" id="search"></button>
+  <button class="b" data-cmd="control-center" title="Control Center" aria-label="Control Center" id="status"></button>
+  <button class="b" data-cmd="calendar" id="clock" aria-label="Date and time"></button>
+</div>
+<script type="module" src="bar.js"></script>
+</body></html>

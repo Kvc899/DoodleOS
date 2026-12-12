@@ -1,0 +1,8 @@
+/* Lock screen (gtklock, GTK 3). */
+window { background: radial-gradient(circle at 85% 10%, rgba(245,230,54,.30), transparent 55%), #1C1A0C; color: #F2F1E6; font-family: Inter, sans-serif; }
+#clock-label { font-family: Outfit, Inter, sans-serif; font-size: 84px; font-weight: 600; color: #F2F1E6; margin-bottom: 18px; }
+#input-label { color: #bdb79a; }
+#input-field { min-height: 40px; min-width: 260px; border-radius: 12px; border: 1px solid #37321a; background: #2d2914; color: #F2F1E6; padding: 0 14px; box-shadow: none; }
+#input-field:focus { border-color: #F5E636; }
+#unlock-button { min-height: 40px; border-radius: 12px; background: #F5E636; color: #403A1B; border: none; font-weight: 600; padding: 0 18px; box-shadow: none; }
+#warning-label, #error-label { color: #ff8a80; }

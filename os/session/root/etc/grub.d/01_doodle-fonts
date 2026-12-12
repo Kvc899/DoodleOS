@@ -1,0 +1,20 @@
+#!/bin/sh
+# DoodleOS: the start-up menu's letters (Inter). While Secure Boot is on, GRUB reads only its own built-in
+# font and refuses other font files ("prohibited by secure boot policy"), so they're loaded only when it's
+# off; with it on, the menu keeps its look in GRUB's font. grub-mkconfig would load every .pf2 next to the
+# theme without asking, so the fonts sit in fonts/ and are loaded from here.
+set -e
+prefix=/usr
+exec_prefix=/usr
+datarootdir=/usr/share
+. /usr/share/grub/grub-mkconfig_lib
+
+dir=/boot/grub/themes/doodleos/fonts
+set -- "$dir"/*.pf2
+[ -e "$1" ] || exit 0
+prepare_grub_to_access_device "$(${grub_probe} --target=device "$dir")"
+echo 'if [ "${lockdown}" != y ]; then'
+for f; do
+	printf '  loadfont %s\n' "$(make_system_path_relative_to_its_root "$f")"
+done
+echo 'fi'

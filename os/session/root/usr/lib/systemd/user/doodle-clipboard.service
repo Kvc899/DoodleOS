@@ -1,0 +1,11 @@
+[Unit]
+StartLimitIntervalSec=30
+StartLimitBurst=5
+Description=Clipboard history
+PartOf=graphical-session.target doodle-session.target
+After=doodled.service
+
+[Service]
+ExecStart=/usr/bin/wl-paste --watch /usr/bin/doodlectl clip-changed
+Restart=on-failure
+RestartSec=2
