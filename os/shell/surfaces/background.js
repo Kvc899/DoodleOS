@@ -8,4 +8,5 @@ const show = l => {
 };
 api('settings/look').then(show).catch(() => {});
 on('look', d => show(d.look));
+import('./widgets.js').then(m => m.start(/[?&]widgets=1/.test(location.search)));
 host({ type: 'ready' });

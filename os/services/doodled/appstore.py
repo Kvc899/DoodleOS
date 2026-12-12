@@ -2,7 +2,9 @@
 so no password is needed and each app stays in its own sandbox."""
 import html.parser
 import json
+import os
 import platform
+import pty
 import re
 import subprocess
 import threading
@@ -112,20 +114,42 @@ def _job(app_id, args):
                     _jobs[app_id]["pct"] = pct; store.broadcast({"type": "store", "id": app_id, "job": dict(_jobs[app_id])}); time.sleep(0.25)
             else:
                 if args[0] == "install":
-                    subprocess.run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"], capture_output=True)
-                p = subprocess.Popen(["flatpak", *args, "-y", "--noninteractive"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                    rem = subprocess.run(
+                        ["flatpak", "remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"],
+                        capture_output=True, text=True,
+                    )
+                    if rem.returncode != 0:
+                        msg = (rem.stderr or rem.stdout or "").strip()
+                        raise RuntimeError(msg or "Couldn’t add Flathub remote")
+                master, slave = pty.openpty()
+                try:
+                    p = subprocess.Popen(["flatpak", *args, "-y", "--noninteractive"], stdin=slave, stdout=slave, stderr=slave, close_fds=True)
+                finally:
+                    os.close(slave)
                 buf, last = "", 0
-                while True:
-                    ch = p.stdout.read(1)
-                    if not ch:
-                        break
-                    buf = (buf + ch)[-200:]
-                    m = re.findall(r"(\d{1,3})%", buf)
-                    if m and int(m[-1]) != last:
-                        last = int(m[-1]); _jobs[app_id]["pct"] = last
-                        store.broadcast({"type": "store", "id": app_id, "job": dict(_jobs[app_id])})
+                try:
+                    while True:
+                        try:
+                            chunk = os.read(master, 256)
+                        except OSError:
+                            break
+                        if not chunk:
+                            break
+                        text = chunk.decode("utf-8", errors="replace")
+                        buf = (buf + text)[-2000:]
+                        m = re.findall(r"(\d{1,3})%", buf[-200:])
+                        if m:
+                            pct = min(100, int(m[-1]))
+                            if pct != last:
+                                last = pct
+                                _jobs[app_id]["pct"] = last
+                                store.broadcast({"type": "store", "id": app_id, "job": dict(_jobs[app_id])})
+                finally:
+                    os.close(master)
                 if p.wait():
-                    raise RuntimeError(buf.strip().splitlines()[-1] if buf.strip() else "flatpak failed")
+                    lines = [ln.strip() for ln in buf.splitlines() if ln.strip()]
+                    err_lines = [ln for ln in lines if ln.lower().startswith("error:")]
+                    raise RuntimeError(err_lines[-1] if err_lines else (lines[-1] if lines else "flatpak failed"))
                 if args[0] == "install":
                     _scan_installed(app_id)
             _jobs[app_id] = {"state": "done", "action": args[0]}

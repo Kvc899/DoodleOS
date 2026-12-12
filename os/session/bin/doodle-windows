@@ -4,8 +4,13 @@
 Speaks the wlr-foreign-toplevel-management protocol (supported by labwc).
 Prints one JSON line with every window each time something changes, and
 accepts commands on stdin: "activate ID", "close ID", "minimize ID",
-"unminimize ID", "maximize ID", "unmaximize ID", "show-desktop", and
-"press p": Ctrl+P (or another letter) in the window in front.
+"unminimize ID", "maximize ID", "unmaximize ID", "show-desktop",
+"press p": Ctrl+P (or another letter) in the window in front,
+"combo WCA k": Super+Ctrl+Alt+K (the keys session.py gives labwc),
+"workspace N": go to a workspace, and "geometry TAG": where the window in front is.
+Workspaces and answers are printed as JSON objects, windows as a JSON list.
+Remote help (only after the person allows control) also uses
+"pointer X Y" (0 to 65535), "button CODE 0|1", "scroll DX DY", "key CODE 0|1" and "release".
 doodled runs it and keeps it alive.
 """
 import ctypes
@@ -19,16 +24,47 @@ import time
 
 sys.path.insert(0, os.environ.get("DOODLE_PROTOCOLS", "/usr/lib/doodle/protocols"))
 from pywayland.client import Display                      # noqa: E402
-from pywayland.protocol.wayland import WlSeat              # noqa: E402
+from pywayland.protocol.wayland import WlCompositor, WlSeat, WlShm  # noqa: E402
 from doodleproto.wlr_foreign_toplevel_management_unstable_v1 import ZwlrForeignToplevelManagerV1  # noqa: E402
 from doodleproto.virtual_keyboard_unstable_v1 import ZwpVirtualKeyboardManagerV1  # noqa: E402
+from doodleproto.wlr_virtual_pointer_unstable_v1 import ZwlrVirtualPointerManagerV1  # noqa: E402
+from doodleproto.wlr_layer_shell_unstable_v1 import ZwlrLayerShellV1  # noqa: E402
+from doodleproto.ext_workspace_v1 import ExtWorkspaceManagerV1  # noqa: E402
 
 STATES = {0: "maximized", 1: "minimized", 2: "activated", 3: "fullscreen"}
 wins, handles, nid = {}, {}, [0]
 seat = [None]
 display, keyboards = [None], []
-LETTERS = {"p": 25, "v": 47}          # where they are on a US keyboard (linux/input-event-codes.h)
-LEFTCTRL, CTRL_MASK = 29, 4
+# where the letters are on a US keyboard (linux/input-event-codes.h)
+LETTERS = dict(zip("qwertyuiop", range(16, 26))) | dict(zip("asdfghjkl", range(30, 39))) | dict(zip("zxcvbnm", range(44, 51)))
+MODKEYS = {"C": (29, 4), "S": (42, 1), "A": (56, 8), "W": (125, 64)}     # key code and modifier bit
+MOD_OF = {29: 4, 97: 4, 42: 1, 54: 1, 56: 8, 125: 64, 126: 64}
+globals_, spaces, workspaces = {}, [None], {}
+remote = {"kb": None, "ptr": None, "mods": 0, "down": set()}
+
+def say(obj):
+    sys.stdout.write(json.dumps(obj) + "\n")
+    sys.stdout.flush()
+
+def current_workspace():
+    return next((w["n"] for w in workspaces.values() if w["active"]), 1)
+
+def emit_workspaces(*_):
+    order = sorted(workspaces.values(), key=lambda w: (w["order"], w["seq"]))
+    for n, w in enumerate(order, 1):
+        w["n"] = n
+    say({"workspaces": [{"n": w["n"], "name": w["name"], "active": w["active"]} for w in order]})
+
+def on_workspace(_mgr, h):
+    nid[0] += 1
+    key = nid[0]
+    workspaces[key] = {"h": h, "name": "", "active": False, "order": [], "seq": key, "n": len(workspaces) + 1}
+    def name(_h, t): workspaces[key]["name"] = t
+    def coords(_h, arr): workspaces[key]["order"] = list(struct.unpack(f"{len(bytes(arr)) // 4}I", bytes(arr))) if not isinstance(arr, list) else arr
+    def state(_h, v): workspaces[key]["active"] = bool(v & 1)
+    def removed(_h): workspaces.pop(key, None)
+    for ev, fn in (("name", name), ("coordinates", coords), ("state", state), ("removed", removed)):
+        h.dispatcher[ev] = fn
 
 def emit():
     out = [dict(id=i, **w) for i, w in wins.items() if w.get("ready")]
@@ -53,6 +89,8 @@ def on_toplevel(_mgr, h):
                 wins[i][STATES[v]] = True
     def done(_h):
         wins[i]["ready"] = True
+        if wins[i]["activated"] or "ws" not in wins[i]:
+            wins[i]["ws"] = current_workspace()       # the protocol doesn't say, but a window gets focus where it is
         emit()
     def closed(_h):
         wins.pop(i, None)
@@ -78,24 +116,155 @@ def us_keymap():
     km = x.xkb_keymap_new_from_names(x.xkb_context_new(0), ctypes.byref(Names(b"evdev", b"pc105", b"us", b"", b"")), 0)
     return ctypes.string_at(x.xkb_keymap_get_as_string(km, 1)) + b"\0"
 
-def press(letter):
-    """Ctrl + a letter, as if it was typed. (No other program can ask for this: only doodled talks to us.)"""
-    if not keyboards or seat[0] is None or letter not in LETTERS:
-        return
+def _keyboard():
     keymap = us_keymap()
     fd = os.memfd_create("keymap", os.MFD_CLOEXEC)
     os.write(fd, keymap)
     kb = keyboards[0].create_virtual_keyboard(seat[0])
     kb.keymap(1, fd, len(keymap))
-    now = lambda: int(time.monotonic() * 1000) & 0xFFFFFFFF
     display[0].roundtrip()
     os.close(fd)
-    for key, down, mods in ((LEFTCTRL, 1, CTRL_MASK), (LETTERS[letter], 1, CTRL_MASK), (LETTERS[letter], 0, CTRL_MASK), (LEFTCTRL, 0, 0)):
+    return kb
+
+now = lambda: int(time.monotonic() * 1000) & 0xFFFFFFFF
+
+def combo(mods, letter):
+    """Modifier keys + a letter, as if they were typed. (No other program can ask for this: only doodled talks to us.)"""
+    if not keyboards or seat[0] is None or letter not in LETTERS or any(m not in MODKEYS for m in mods):
+        return
+    kb, mask, held = _keyboard(), 0, []
+    def step(key, down, m):
         kb.key(now(), key, down)
-        kb.modifiers(mods, 0, 0, 0)
+        kb.modifiers(m, 0, 0, 0)
         display[0].roundtrip()
         time.sleep(0.01)
+    for m in mods:
+        mask |= MODKEYS[m][1]
+        held.append(MODKEYS[m])
+        step(MODKEYS[m][0], 1, mask)
+    step(LETTERS[letter], 1, mask)
+    step(LETTERS[letter], 0, mask)
+    for code, bit in reversed(held):
+        mask &= ~bit
+        step(code, 0, mask)
     kb.destroy()
+
+def press(letter):
+    combo("C", letter)
+
+# ---------------------------------------------------------------- where is the window in front?
+def geometry(tag, keys):
+    """The protocols don't tell. labwc can put the pointer in a window's corner, though, so an invisible surface over
+    the screen reads where the pointer lands in both corners, and the pointer goes back to where it was."""
+    need = ("zwlr_layer_shell_v1", "wl_compositor", "wl_shm", "wl_output", "zwlr_virtual_pointer_manager_v1")
+    if any(n not in globals_ for n in need) or seat[0] is None:
+        return say({"geometry": None, "tag": tag})
+    reg = globals_["registry"]
+    get = lambda n, cls, v: reg.bind(globals_[n][0], cls, min(v, globals_[n][1]))
+    comp, shm, shell = get("wl_compositor", WlCompositor, 4), get("wl_shm", WlShm, 1), get("zwlr_layer_shell_v1", ZwlrLayerShellV1, 1)
+    spots, size, ready = [], [0, 0], []
+    surf = comp.create_surface()
+    layer = shell.get_layer_surface(surf, None, 3, "doodle-measure")
+    layer.set_anchor(15)
+    layer.set_exclusive_zone(-1)
+    def configure(l, serial, w, h):
+        size[:] = [w, h]
+        l.ack_configure(serial)
+        ready.append(1)
+    layer.dispatcher["configure"] = configure
+    layer.dispatcher["closed"] = lambda *_: None
+    # a pointer of our own: some computers (tablets, test machines) have none, and it puts the real one back at the end
+    vp = get("zwlr_virtual_pointer_manager_v1", ZwlrVirtualPointerManagerV1, 1).create_virtual_pointer(seat[0])
+    vp.motion(now(), 0.0, 0.0)
+    vp.frame()
+    display[0].roundtrip()
+    display[0].roundtrip()
+    ptr = seat[0].get_pointer()
+    ptr.dispatcher["enter"] = lambda _p, _s, _sf, x, y: spots.append((float(x), float(y)))
+    ptr.dispatcher["motion"] = lambda _p, _t, x, y: spots.append((float(x), float(y)))
+    surf.commit()
+    display[0].roundtrip()
+    if not ready:
+        display[0].roundtrip()
+    w, h = size
+    rect = None
+    if w and h:
+        fd = os.memfd_create("clear", os.MFD_CLOEXEC)
+        os.ftruncate(fd, w * h * 4)                          # zeros: see-through
+        pool = shm.create_pool(fd, w * h * 4)
+        buf = pool.create_buffer(0, w, h, w * 4, 0)
+        surf.attach(buf, 0, 0)
+        surf.damage(0, 0, w, h)
+        surf.commit()
+        def settle(n):
+            end = time.monotonic() + 0.5
+            while time.monotonic() < end and len(spots) < n:
+                display[0].roundtrip()
+                time.sleep(0.005)
+        settle(1)
+        home = spots[-1] if spots else None
+        marks = []
+        for k in keys:
+            before = len(spots)
+            combo("WCA", k)
+            vp.motion(now(), 0.0, 0.0)                       # labwc only tells us once the pointer "moves"
+            vp.frame()
+            settle(before + 1)
+            marks.append(spots[-1] if spots else None)
+        if all(marks) and marks[0] != marks[1]:
+            (x1, y1), (x2, y2) = marks
+            rect = [round(x1), round(y1), round(x2 - x1) + 1, round(y2 - y1) + 1]
+        if home:
+            vp.motion_absolute(now(), int(home[0]), int(home[1]), w, h)
+            vp.frame()
+            display[0].roundtrip()
+        os.close(fd)
+    layer.destroy()
+    surf.destroy()
+    ptr.release()
+    vp.destroy()
+    display[0].roundtrip()
+    say({"geometry": rect, "screen": size, "tag": tag})
+
+# ---------------------------------------------------------------- remote help: somebody the person allowed helps out
+def remote_input(parts):
+    if seat[0] is None or not keyboards or "zwlr_virtual_pointer_manager_v1" not in globals_:
+        return
+    if parts[0] == "release":
+        for code in list(remote["down"]):
+            remote["kb"].key(now(), code, 0)
+        if remote["kb"]:
+            remote["kb"].modifiers(0, 0, 0, 0)
+            remote["kb"].destroy()
+        if remote["ptr"]:
+            remote["ptr"].destroy()
+        remote.update(kb=None, ptr=None, mods=0, down=set())
+        return display[0].flush()
+    try:
+        nums = [int(float(x)) for x in parts[1:]]
+    except ValueError:
+        return
+    if parts[0] == "key" and len(nums) == 2 and 0 < nums[0] < 248:
+        remote["kb"] = remote["kb"] or _keyboard()
+        code, down = nums
+        (remote["down"].add if down else remote["down"].discard)(code)
+        remote["kb"].key(now(), code, 1 if down else 0)
+        bit = MOD_OF.get(code, 0)
+        remote["mods"] = (remote["mods"] | bit) if down else (remote["mods"] & ~bit)
+        remote["kb"].modifiers(remote["mods"], 0, 0, 0)
+    else:
+        p = remote["ptr"] = remote["ptr"] or globals_["registry"].bind(globals_["zwlr_virtual_pointer_manager_v1"][0],
+                                                                     ZwlrVirtualPointerManagerV1, 1).create_virtual_pointer(seat[0])
+        if parts[0] == "pointer" and len(nums) == 2:
+            p.motion_absolute(now(), max(0, min(nums[0], 65535)), max(0, min(nums[1], 65535)), 65535, 65535)
+        elif parts[0] == "button" and len(nums) == 2 and nums[0] in (272, 273, 274):
+            p.button(now(), nums[0], 1 if nums[1] else 0)
+        elif parts[0] == "scroll" and len(nums) == 2:
+            for axis, v in ((1, nums[0]), (0, nums[1])):
+                if v:
+                    p.axis(now(), axis, float(max(-200, min(v, 200))))
+        p.frame()
+    display[0].flush()
 
 def command(line):
     parts = line.split()
@@ -107,6 +276,18 @@ def command(line):
         return
     if parts[0] == "press" and len(parts) == 2:
         return press(parts[1])
+    if parts[0] == "combo" and len(parts) == 3:
+        return combo(parts[1], parts[2])
+    if parts[0] == "geometry" and len(parts) == 4:
+        return geometry(parts[1], parts[2:4])
+    if parts[0] in ("pointer", "button", "scroll", "key", "release"):
+        return remote_input(parts)
+    if parts[0] == "workspace" and len(parts) == 2 and spaces[0]:
+        w = next((w for w in workspaces.values() if str(w["n"]) == parts[1]), None)
+        if w:
+            w["h"].activate()
+            spaces[0].commit()
+        return
     if len(parts) < 2 or not parts[1].isdigit() or int(parts[1]) not in handles:
         return
     h = handles[int(parts[1])]
@@ -132,7 +313,10 @@ def main():
     reg = d.get_registry()
     mgr = []
 
+    globals_["registry"] = reg
+
     def on_global(r, name, iface, version):
+        globals_.setdefault(iface, (name, version))
         if iface == "zwlr_foreign_toplevel_manager_v1":
             m = r.bind(name, ZwlrForeignToplevelManagerV1, min(version, 3))
             m.dispatcher["toplevel"] = on_toplevel
@@ -141,6 +325,10 @@ def main():
             seat[0] = r.bind(name, WlSeat, min(version, 7))
         elif iface == "zwp_virtual_keyboard_manager_v1":
             keyboards.append(r.bind(name, ZwpVirtualKeyboardManagerV1, 1))
+        elif iface == "ext_workspace_manager_v1":
+            spaces[0] = r.bind(name, ExtWorkspaceManagerV1, 1)
+            spaces[0].dispatcher["workspace"] = on_workspace
+            spaces[0].dispatcher["done"] = emit_workspaces
 
     reg.dispatcher["global"] = on_global
     d.roundtrip()

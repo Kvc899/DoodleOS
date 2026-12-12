@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talking to the OS: Files, Clipboard, AI &amp; Print via window.doodle · DoodleOS Blog</title>
+<meta name="description" content="A practical tour of window.doodle—the async JavaScript bridge to native files, storage, look, and local AI.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/window-doodle-api.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Developers · API</span>
+    <h1>Talking to the OS: Files, Clipboard, AI &amp; Print via <code>window.doodle</code></h1>
+    <div class="art-meta"><span>9 min read</span><span>·</span><span>bridge.js</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">Because a DoodleOS app executes inside an unprivileged WebKitGTK web process, it never touches the filesystem, CUPS printers, or system D-Bus directly. Instead, <code>bridge.js</code> injects a single, frozen global—<code>window.doodle</code>—before your first line of JavaScript runs. You don’t import it, you don’t configure a bundler for it, and every native capability you need is a clean <code>async</code> call away.</p>
+
+    <p>This is the practical field guide to <code>window.doodle</code>: real patterns, exact return shapes, and the subtle gotchas that separate a quick prototype from a desktop app that feels genuinely native.</p>
+
+    <h2>1. The mental model: promises, <code>DoodleError</code>, and TypeScript</h2>
+    <p>Almost every method on <code>doodle</code> crosses the WebKit message bridge to the host process and returns a <code>Promise</code>. When a call isn’t allowed—because you forgot to declare a permission in <code>doodle.json</code>, the user clicked Deny, or the AI has no model installed—the promise rejects with a <code>DoodleError</code> whose <code>.message</code> explains exactly why:</p>
+
+<pre><code>try {
+  const answer = await doodle.ai.ask('Say hello in three words');
+} catch (err) {
+  // err.name === 'DoodleError'
+  console.warn(err.message);
+}</code></pre>
+
+    <p>Before you write much code, wire up editor autocomplete. The SDK ships full TypeScript definitions at <code>/usr/share/doodle/sdk/runtime/doodle.d.ts</code> (and inside the SDK repo). Even if you write plain JavaScript in VS Code, adding <code>/// &lt;reference path="doodle.d.ts" /&gt;</code> or referencing it in a <code>jsconfig.json</code> catches typos immediately. Also handy on startup: <code>doodle.app</code> is a frozen object containing <code>{ id, name, version, dev }</code>, where <code>dev</code> is <code>true</code> whenever you are running under <code>doodle-sdk run</code>.</p>
+
+    <h2>2. Private storage vs. handle-based files</h2>
+    <p>DoodleOS draws a sharp, deliberate line between <em>app state</em> and <em>user documents</em>.</p>
+
+    <h3><code>doodle.storage</code>: zero-permission app state</h3>
+    <p>For preferences, cached lists, drafts, or small JSON databases, use <code>doodle.storage</code>. It is completely private to your app, requires no permission in <code>doodle.json</code>, persists until the user uninstalls your app, and holds up to <strong>25 MB</strong> of anything JSON can serialize:</p>
+
+<pre><code>const settings = await doodle.storage.get('settings', { wordWrap: true, fontSize: 16 });
+await doodle.storage.set('settings', { ...settings, wordWrap: false });
+
+const allKeys = await doodle.storage.keys();
+await doodle.storage.remove('draft-temp');
+// await doodle.storage.clear(); // wipes everything for this app</code></pre>
+
+    <h3><code>doodle.files</code>: opaque handles, never raw paths</h3>
+    <p>For user documents, declare <code>"files"</code> in <code>doodle.json</code> and use <code>doodle.files</code>. Your app never learns whether a file lives in <code>/home/ada/Documents</code> or on a mounted USB drive. Instead, <code>open()</code> and <code>save()</code> return opaque <code>DoodleFile</code> objects with <code>{ handle, name, size, text?, bytes? }</code>. That handle stays valid for the lifetime of the app session, so you can re-read or overwrite the file without nagging the user with another dialog:</p>
+
+<pre><code>// Open a Markdown or text file
+const [file] = await doodle.files.open({
+  types: [{ name: 'Markdown', extensions: ['md', 'txt'] }],
+  as: 'text',        // 'text' (default), 'bytes', or 'none'
+  multiple: false,
+});
+
+if (file) {
+  editor.value = file.text;
+  // Later, save right back to the same handle:
+  await doodle.files.write(file, editor.value);
+}
+
+// Or prompt for a brand-new save location:
+const saved = await doodle.files.save('# Untitled\n', {
+  name: 'Note.md',
+  types: [{ name: 'Markdown', extensions: ['md'] }],
+});
+if (!saved) {
+  // User cancelled the save dialog (returns null)
+}</code></pre>
+
+    <div class="callout">
+      <strong>Gotcha: <code>file.text</code> vs. <code>file.bytes</code> (and the 64 MB limit)</strong>
+      Under the hood, <code>bridge.js</code> decodes files into <code>file.text</code> (a string) when <code>as: 'text'</code> is used, and into <code>file.bytes</code> (a <code>Uint8Array</code>) when <code>as: 'bytes'</code> is used—there is no generic <code>file.data</code> property. Pass <code>as: 'none'</code> on <code>open()</code> if you want to inspect <code>file.name</code> and <code>file.size</code> before calling <code>doodle.files.read(file, { as: 'bytes' })</code>. Single reads are capped at 64 MB, and <code>write()</code> / <code>save()</code> accept a string, <code>Blob</code>, <code>ArrayBuffer</code>, or <code>Uint8Array</code>.
+    </div>
+
+    <p>If your manifest declares <code>"file_types"</code>, users can double-click a file or choose <strong>Open With</strong> to launch your app. Check <code>await doodle.files.launched()</code> once at startup for files that started the process, and subscribe to <code>doodle.on('open', files =&gt; { ... })</code> for files opened while your window is already running.</p>
+
+    <h2>3. Streaming from the on-device AI (and handling “no”)</h2>
+    <p>With the <code>"ai"</code> permission declared, <code>doodle.ai</code> connects you to the user’s local model. Nothing leaves the machine, and you get three clean primitives: <code>ask()</code> for one-shot prompts, <code>chat()</code> for multi-turn conversations, and <code>embed()</code> for semantic search vectors (up to 256 texts per call).</p>
+
+    <p>Never make users stare at a frozen spinner while a local LLM generates 300 tokens. Pass an <code>onToken</code> callback so words stream onto the screen as they arrive:</p>
+
+<pre><code>const out = document.querySelector('#summary');
+out.textContent = '';
+
+const fullReply = await doodle.ai.ask(`Summarize these notes:\n\n${notes}`, {
+  system: 'Respond in three concise bullet points.',
+  temperature: 0.3,
+  maxTokens: 256,
+  onToken: chunk =&gt; { out.textContent += chunk; },
+});</code></pre>
+
+    <p>Need structured output? Pass <code>json: true</code>. Need multi-turn context or vision? Use <code>doodle.ai.chat(messages, opts)</code>, where message content can be a string or an array mixing <code>{ type: 'text', text }</code> and <code>{ type: 'image_url', image_url: { url: 'data:image/png;base64,...' } }</code> (provided the user enabled vision in <strong>Settings › AI</strong>). And for local semantic search over a user’s own notes, <code>const vectors = await doodle.ai.embed(['first note', 'second note'])</code> returns <code>number[][]</code> you can compare with cosine similarity right in JavaScript.</p>
+
+    <div class="callout">
+      <strong>Golden rule of <code>doodle.ai</code>: always handle “no”</strong>
+      Call <code>await doodle.ai.status()</code> to see <code>{ permission }</code> (<code>'granted'</code>, <code>'denied'</code>, <code>'prompt'</code>, or <code>'undeclared'</code>), and always wrap <code>ask</code>/<code>chat</code>/<code>embed</code> in <code>try / catch</code>. A user might decline AI access or simply not have downloaded a model yet. Your core app should remain 100% usable without it.
+    </div>
+
+    <h2>4. System look, dark mode, and accessibility</h2>
+    <p>DoodleOS takes appearance and accessibility seriously. Call <code>await doodle.look()</code> on startup to get <code>{ dark, textSize, highContrast, reduceMotion }</code>, and listen for live changes with <code>doodle.on('look', look =&gt; { ... })</code>.</p>
+
+    <p>Even better: for most apps, you barely need JavaScript for theming at all. DoodleOS automatically mirrors the user’s settings onto your <code>&lt;html&gt;</code> element as data attributes—<code>data-theme="dark"</code>, <code>data-text="large"</code>, <code>data-contrast="high"</code>, and <code>data-motion="reduce"</code>—and if you link <code>/_doodle/ui.css</code>, its tokens adapt automatically. When you add custom styles, target those same attributes:</p>
+
+<pre><code>[data-theme="dark"] .editor-surface { background: #242112; color: #f2f1e6; }
+[data-text="large"] .editor-surface { font-size: 120%; line-height: 1.7; }
+[data-contrast="high"] .editor-surface { border: 2px solid currentColor; }
+[data-motion="reduce"] * { transition: none !important; animation: none !important; }</code></pre>
+
+    <p>Pair that with <code>import { $, esc, ic } from '/_doodle/ui.js'</code>—<code>$</code> for concise DOM queries, <code>esc</code> to sanitize text before interpolating into HTML, and <code>ic</code> to render crisp system icons—and your app looks like it shipped with the OS.</p>
+
+    <h2>5. Clipboard, notifications, printing, and external URLs</h2>
+    <p>These four APIs are small, crisp, and designed with sensible privacy boundaries:</p>
+
+    <ul>
+      <li><strong>Clipboard:</strong> <code>await doodle.clipboard.writeText(text)</code> works while your window is in front, and copying up to 500 characters needs <em>no</em> permission. Copying more than 500 characters, or calling <code>await doodle.clipboard.readText()</code>, requires the <code>"clipboard"</code> permission—and reading always flashes a subtle notice so the user knows your app read what they copied.</li>
+      <li><strong>Notifications:</strong> With <code>"notifications"</code> declared, <code>await doodle.notify('Export complete', 'Saved 14 items to CSV')</code> posts a native desktop notification and resolves to a boolean.</li>
+      <li><strong>Printing:</strong> <code>const printed = await doodle.print()</code> opens DoodleOS’s own print portal and resolves to <code>true</code> if the user printed or <code>false</code> if they cancelled (requires DoodleOS 1.02+). It needs <em>no</em> permission and <em>no</em> network access, renders your page in its light theme, and never exposes the user’s printer list. <code>Ctrl + P</code> and <code>Super + P</code> trigger it automatically in every app; if you want <code>Ctrl + P</code> for a command palette instead, catch the keydown event and call <code>event.preventDefault()</code>. Use <code>@media print</code> in your CSS to hide toolbars and buttons on paper.</li>
+      <li><strong>External links:</strong> <code>await doodle.openURL('https://example.com')</code> opens <code>https://</code>, <code>http://</code>, and <code>mailto:</code> links in the user’s default browser, outside your app’s sandbox.</li>
+    </ul>
+
+    <h2>6. Window controls, permissions, and global shortcuts</h2>
+    <p><code>doodle.window</code> gives you direct control over your GTK4 window chrome: <code>setTitle(text)</code>, <code>minimize()</code>, <code>maximize()</code>, <code>fullscreen(true | false)</code>, and <code>close()</code>. Combined with <code>doodle.on('focus', ...)</code> and <code>doodle.on('blur', ...)</code>, it’s easy to pause animations or auto-save drafts the moment the user switches away.</p>
+
+    <p>For runtime permissions, <code>await doodle.permissions.query(name)</code> returns <code>'granted'</code>, <code>'denied'</code>, <code>'prompt'</code>, or <code>'undeclared'</code>, and <code>await doodle.permissions.request(name)</code> proactively prompts for <code>camera</code>, <code>microphone</code>, <code>notifications</code>, or <code>clipboard</code>. (Once granted, camera and microphone streams use standard <code>navigator.mediaDevices.getUserMedia()</code>.)</p>
+
+    <p>Finally, if you declared global shortcuts in <code>doodle.json</code>, listen for them with <code>doodle.on('shortcut', ...)</code>:</p>
+
+<pre><code>const stopListening = doodle.on('shortcut', s =&gt; {
+  // s is { id: 'new-note', keys: 'Super + Shift + N', title: 'New note' }
+  if (s.id === 'new-note') openBlankNote();
+  if (s.id === 'search') focusSearchBox();
+});</code></pre>
+
+    <p>Here is a thoughtful detail inside <code>bridge.js</code>: the very first time you register a <code>'shortcut'</code> listener, the bridge sends a <code>shortcut.ready</code> handshake to the host and replays any shortcut press that cold-started your app. That means you don’t have to write any special startup plumbing to handle launch-from-shortcut—just wire up <code>doodle.on('shortcut', ...)</code> during initialization, and call the returned unsubscribe function if you ever tear down a view.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/signing-and-notarizing.html">Next: Ed25519 Signing &amp; Shipping →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

@@ -1,10 +1,13 @@
 import { $, $$, api, on, host, ic, esc, appIcon, followLook } from '../ui/kit.js';
+import { install as installTools } from './tools.js';
+import { install as installTalk, confirmCard, stepLine, refuseAll } from './talk.js';
 followLook();
 
 let mode = null;
-const DIM = { spot: 'dim', clip: 'dim', dlg: 'dim' };
+const DIM = { spot: 'dim', clip: 'dim', dlg: 'dim', layouts: 'dim', spaces: 'dim', talk: 'dim', writer: 'dim' };
+const onClose = {};                      // panel id → what to do when it closes, however it closes
 function open(id) {
-  if (mode && mode !== id) $('#' + mode).classList.remove('on');
+  if (mode && mode !== id) { $('#' + mode).classList.remove('on'); onClose[mode]?.(); }
   $('#dockmenu').classList.remove('on');
   mode = id;
   $('#scrim').style.display = 'block';
@@ -16,6 +19,7 @@ function close() {
   if (!mode) return;
   $('#' + mode).classList.remove('on');
   $('#dockmenu').classList.remove('on');
+  onClose[mode]?.();
   mode = null;
   $('#scrim').style.display = 'none';
   host({ type: 'overlay', show: false });
@@ -27,10 +31,10 @@ const toast = t => { const el = $('#toast'); el.textContent = t; el.style.displa
 on('toast', d => toast(d.text));
 
 // Streams an AI answer (Server-Sent Events from doodled) into an element.
-async function stream(body, el, done) {
+async function stream(body, el, done, opt = {}) {
   el.textContent = '';
-  const out = document.createElement('span'), wait = document.createElement('span');
-  wait.className = 'muted'; wait.textContent = 'Thinking…'; el.append(out, wait);
+  const extra = document.createElement('div'), out = document.createElement('span'), wait = document.createElement('span');
+  wait.className = 'muted'; wait.textContent = 'Thinking…'; el.append(extra, out, wait);
   let text = '';
   try {
     const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -52,7 +56,9 @@ async function stream(body, el, done) {
         const line = buf.slice(0, i).replace(/^data: /, ''); buf = buf.slice(i + 2);
         let d; try { d = JSON.parse(line); } catch { continue; }
         if (d.t) { wait.remove(); text += d.t; out.textContent = text; el.scrollTop = el.scrollHeight; }
-        if (d.state === 'loading') wait.textContent = 'Waking up the model…';
+        if (d.state) wait.textContent = d.state === 'loading' ? 'Thinking…' : d.state;
+        if (d.confirm) { wait.remove(); const c = confirmCard(d.confirm, extra); opt.onCard?.(c); }
+        if (d.step) { stepLine(d.step, extra); if (!text) { wait.textContent = ''; el.append(wait); } }
         if (d.error) { wait.remove(); out.textContent = d.error; }
       }
     }
@@ -89,7 +95,18 @@ async function search() {
   const r = await api('search?q=' + encodeURIComponent(q)).catch(() => []);
   if (my !== seq) return;
   RES = r; SEL = 0; render();
+  clearTimeout(inside.h); if (q.trim().length > 2) inside.h = setTimeout(() => inside(q, my), 320);
   if (!RES.length && !aiOn()) $('#res').innerHTML = `<div class="grp">No matches</div>`;
+}
+// A moment later: files that have it inside, or are about it. They go above "Ask AI", without moving what's selected.
+async function inside(q, my) {
+  const hits = await api('search/inside?q=' + encodeURIComponent(q)).catch(() => []);
+  if (my !== seq || history.length || !hits.length) return;
+  const have = new Set(RES.map(r => r.act.path).filter(Boolean)), cur = RES[SEL];
+  const add = hits.filter(h => !have.has(h.path)).slice(0, 4).map(h => ({ group: 'Inside your files', title: h.path.split('/').pop(), sub: h.text, glyph: 'file', act: { type: 'open', path: h.path } }));
+  if (!add.length) return;
+  let i = RES.findIndex(r => r.group === 'Ask AI' || r.group === 'Web'); if (i < 0) i = RES.length;
+  RES.splice(i, 0, ...add); SEL = Math.max(0, RES.indexOf(cur)); render();
 }
 function render() {
   let g = '';
@@ -356,10 +373,15 @@ function drawCC() {
     ${tile('wifi', n.wifi_on, n.wifi_on ? 'wifi' : 'wifioff', 'Wi-Fi', n.name || (n.wifi_on ? 'Not connected' : 'Off'))}
     ${tile('bt', ST.bt, 'bt', 'Bluetooth', ST.bt ? 'On' : 'Off')}
     ${tile('dnd', ST.dnd, ST.dnd ? 'belloff' : 'bell', 'Do Not Disturb', ST.dnd ? 'On' : 'Off')}
+    ${tile('focus', !!ST.focus, ST.focus ? ST.focus.icon : 'moon', 'Focus', ST.focus ? ST.focus.name : 'Off')}
     ${tile('dark', dark, 'moon', 'Dark mode', dark ? 'On' : 'Off')}
     ${tile('ai', ST.ai?.enabled, 'ai', 'AI', ST.ai?.enabled ? (ST.ai.model || 'No model yet') : 'Off')}
-    ${tile('shot', false, 'screenshot', 'Screenshot', 'Super+Shift+S')}
+    ${tile('shot', false, 'screenshot', 'Screenshot', 'Or record')}
+    ${b ? tile('saver', ST.low_power, 'leaf', 'Low power', ST.low_power ? 'On' : 'Off') : ''}
+    ${tile('phone', !!ST.phone, 'phone', 'Phone', ST.phone ? ST.phone.name || 'Connected' : 'Not connected')}
+    ${tile('help', !!ST.helping, 'help', 'Remote help', ST.helping ? 'On' : 'Get or give')}
   </div>
+  <div id="ccfocus" class="sl hidden"></div>
   ${br != null ? `<div class="sl"><label>${ic('sun')} Display</label><input type="range" min="1" max="100" value="${br}" data-s="bright" style="--p:${br}%" aria-label="Brightness"></div>` : ''}
   <div class="sl"><label>${ic(ST.muted ? 'mute' : 'vol')} Sound</label><input type="range" min="0" max="100" value="${vol}" data-s="vol" style="--p:${vol}%" aria-label="Volume"></div>
   ${b ? `<p class="muted small row" style="margin:10px 4px 0;gap:6px">${ic(b.status === 'Charging' ? 'plug' : 'battery')} Battery ${b.pct}%${b.status === 'Charging' ? ', charging' : ''}</p>` : ''}
@@ -373,8 +395,12 @@ $('#cc').addEventListener('click', async e => {
     if (t === 'dnd') await api('sys/notifications', { on: !ST.dnd });
     if (t === 'dark') await api('settings/look', { theme: isDark() ? 'light' : 'dark' });
     if (t === 'ai') await api('settings/ai', { enabled: !ST.ai?.enabled });
+    if (t === 'saver') await api('sys/power', { action: 'low_power', on: !ST.low_power });
+    if (t === 'focus') { if (ST.focus) await api('sys/focus', { action: 'off' }); else return CMDS['cc-focus'](); }
+    if (t === 'phone') { api('act', { act: { type: 'settings', pane: 'phone' } }); return close(); }
+    if (t === 'help') { api('act', { act: { type: 'settings', pane: 'help' } }); return close(); }
   } catch (er) { toast(er.message); }
-  if (t === 'shot') { close(); setTimeout(() => api('screenshot', { mode: 'area' }), 250); return; }
+  if (t === 'shot') return CMDS.capture();
   if (f === 'settings') { api('act', { act: { type: 'settings', pane: '' } }); return close(); }
   if (f === 'lock') { close(); return api('power', { action: 'lock' }); }
   if (f === 'power') return powerMenu();
@@ -458,6 +484,10 @@ const CMDS = {
   launchpad: toggle('pad', launchpad), clipboard: toggle('clip', clipboard), 'control-center': toggle('cc', controlCenter),
   menu: toggle('menu', menu), calendar: toggle('cal', calendar), 'dock-menu': dockMenu, power: confirmPower, permission, 'app-blocked': appBlocked, 'ai-permission': aiPermission, 'sdk-permission': sdkPermission, 'app-shortcut': appShortcut, close,
 };
+CMDS.hide = close;
+onClose.spot = refuseAll;
+const tools = { open, close, toast, stream, CMDS, onClose, mode: () => mode, aiOn, status: () => ST, isDark, drawCC };
+installTools(tools); installTalk(tools);
 on('shell', d => CMDS[d.cmd] && CMDS[d.cmd](d.arg));
 window.addEventListener('message', e => {                // only from our own pages (the dev preview frames them)
   if (e.origin !== location.origin) return;

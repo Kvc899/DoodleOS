@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ed25519 Signing, Key Continuity &amp; Shipping .doodle Packages · DoodleOS Blog</title>
+<meta name="description" content="How DoodleOS verifies every .doodle archive, prevents zip-slip, and protects users from key-swap attacks.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/signing-and-notarizing.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Developers · Distribution</span>
+    <h1>Ed25519 Signing, Key Continuity &amp; Shipping <code>.doodle</code> Packages</h1>
+    <div class="art-meta"><span>8 min read</span><span>·</span><span>Packaging</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">Distributing desktop software usually forces an uncomfortable choice. On commercial platforms, you pay an annual developer tax, enroll in a certificate authority, and let the platform phone home every time a user opens your app. On traditional Linux, you either maintain a repo or tell users to download an unsigned tarball and hope nobody tampered with it. DoodleOS takes a simpler, stricter approach: free local Ed25519 signing, per-file SHA-256 verification, developer key continuity, and optional offline-verifiable notarization tickets.</p>
+
+    <p>When a user double-clicks your <code>.doodle</code> file, <code>doodlepkg.py</code> runs a multi-stage verification pipeline before a single byte lands on disk. Let’s walk through every layer of that pipeline—and how to ship cleanly as a developer.</p>
+
+    <h2>1. Strict archive hygiene before extraction</h2>
+    <p>Under the hood, a <code>.doodle</code> package is a standard ZIP archive—which means it inherits every historical ZIP footgun if you parse it naively. Duplicate entry names can trick a verifier into checking one file while an extractor unpacks another. Relative paths with <code>..</code> or backslashes cause zip-slip writes outside the target directory. Symlinks inside an archive can redirect writes to sensitive files.</p>
+
+    <p>That is why <code>Package.__init__()</code> in <code>doodlepkg.py</code> treats every incoming <code>.doodle</code> archive as hostile until proven clean. Before extracting anything, it inspects every entry in the ZIP directory and immediately rejects:</p>
+
+    <ul>
+      <li>Any symbolic link or non-regular file mode.</li>
+      <li>Duplicate ZIP entry names.</li>
+      <li>Paths containing <code>..</code>, leading slashes, backslashes, or ASCII control characters.</li>
+      <li>Any non-<code>META-INF/</code> file inside the archive that isn’t explicitly accounted for in <code>META-INF/CONTENTS</code> (and any file listed in <code>CONTENTS</code> that is missing from the archive).</li>
+    </ul>
+
+    <p>At pack time, <code>doodle-sdk pack</code> also keeps your archive clean automatically by skipping hidden files and common build clutter—<code>.git</code>, <code>.svn</code>, <code>.hg</code>, <code>node_modules</code>, <code>__pycache__</code>, <code>.DS_Store</code>, <code>Thumbs.db</code>, and any stray <code>META-INF</code> directory—and refusing symbolic links inside your project tree.</p>
+
+    <h2>2. <code>META-INF/CONTENTS</code> and Ed25519 signing</h2>
+    <p>Signing in DoodleOS isn’t a separate ceremony, and it doesn’t require a cloud account or a fee. You generate an Ed25519 keypair once on your own machine:</p>
+
+<pre><code>doodle-sdk keygen</code></pre>
+
+    <p>That creates your keypair inside <code>~/.config/doodle/developer/</code> (with the public key at <code>signing-key.pub</code>). Your private key never leaves your computer. Users see a short, readable fingerprint derived from your public key—something like <code>77A2 8EBE 89BC 62AA</code>—when they install your app.</p>
+
+    <p>From that point on, <code>doodle-sdk pack</code> signs automatically every time you build a package:</p>
+
+<pre><code>doodle-sdk pack hello
+# → com.example.Hello-1.0.doodle
+
+doodle-sdk info com.example.Hello-1.0.doodle
+# Developer: Ada Lovelace
+# Key:       77A2 8EBE 89BC 62AA
+# Integrity: signature OK, all 5 files accounted for</code></pre>
+
+    <p>Here is what <code>pack</code> writes inside the archive’s <code>META-INF/</code> directory:</p>
+
+    <ul>
+      <li><strong><code>META-INF/CONTENTS</code>:</strong> A deterministic, path-sorted text manifest listing <code>&lt;sha256&gt; &lt;size&gt; &lt;path&gt;</code> for every single file in your app.</li>
+      <li><strong><code>META-INF/SIGNATURE</code>:</strong> A small JSON envelope—<code>{ "format": 1, "key": "&lt;Ed25519 public key&gt;", "sig": "&lt;signature of CONTENTS&gt;" }</code>—signing the exact bytes of <code>META-INF/CONTENTS</code>.</li>
+    </ul>
+
+    <p>When DoodleOS installs the package, it verifies the Ed25519 signature over <code>META-INF/CONTENTS</code> first, and then checks every file’s exact byte count and SHA-256 digest during extraction. Flip a single bit in <code>app.js</code>, <code>icon.svg</code>, or <code>doodle.json</code> after packing, and the installer refuses to touch the archive.</p>
+
+    <h2>3. Key continuity: why losing your key breaks updates</h2>
+    <p>Integrity proves nobody tampered with a file in transit, but it doesn’t by itself stop someone else from building a fake version <code>2.0</code> of your app with the same <code>id</code> and signing it with <em>their</em> own key.</p>
+
+    <p>DoodleOS closes that gap with strict <strong>developer key continuity</strong>. When an app with a given <code>id</code> (say <code>com.example.Hello</code>) is already installed, the installer compares the incoming package’s Ed25519 public key fingerprint against the installed app’s key. If they match, the update installs smoothly while preserving the user’s private <code>doodle.storage</code> data. If they don’t match, DoodleOS disables the install button and warns the user that this package was signed by a different developer.</p>
+
+    <div class="callout">
+      <strong>Treat <code>~/.config/doodle/developer/</code> like a production secret</strong>
+      Don’t commit your developer key directory to Git, and don’t leave it on a single laptop SSD with no backup. Copy <code>~/.config/doodle/developer/</code> to an encrypted USB stick or password manager vault right after running <code>doodle-sdk keygen</code>. If you lose that key, you cannot ship updates to existing users—they would have to uninstall your old app and start fresh under a new key.
+    </div>
+
+    <h2>4. Doodle Signature: offline notarization with zero phone-home</h2>
+    <p>Self-signed Ed25519 packages are great for integrity and key continuity, but a brand-new user downloading a <code>.doodle</code> file from the web still wants to know whether it passed automated malware and policy checks. That is what <strong>Doodle Signature</strong> (notarization) is for—and it is both free and optional:</p>
+
+<pre><code>doodle-sdk notarize com.example.Hello-1.0.doodle</code></pre>
+
+    <p>When the public notary is open (you can check status at <code>doodleos-dev.kvchub.com/#signature</code>), <code>doodle-sdk notarize</code> submits your signed package. The notary runs three independent passes over every file in the archive:</p>
+
+    <ol>
+      <li>The full SDK manifest, shortcut, and source-code checks (<code>check_app</code>).</li>
+      <li>DoodleOS’s own static heuristics.</li>
+      <li>Roughly <strong>3,000 YARA rules</strong> scanning every bundled asset.</li>
+    </ol>
+
+    <p>If anything trips a rule, the notary returns the exact list of findings and signs nothing. If everything is clean, the notary issues a cryptographic ticket—<code>META-INF/NOTARY</code> (binding the app ID, version, developer, issued timestamp, notary key ID, checks, and <code>sha256(CONTENTS)</code>) alongside <code>META-INF/NOTARY.sig</code>—and <code>doodle-sdk</code> staples both files right inside your <code>.doodle</code> archive.</p>
+
+    <div class="callout">
+      <strong>Why stapled tickets matter for privacy</strong>
+      Because the Doodle Signature ticket travels inside the <code>.doodle</code> file itself, DoodleOS verifies it 100% offline against the notary public keys in <code>/usr/share/doodle/notary-keys.d</code>. DoodleOS never phones home to a server when a user installs or launches your app. Meanwhile, ClamAV runs locally on the user’s computer via Doodle Antivirus at install time.
+    </div>
+
+    <p>What if a notarized app later turns out to be malicious? DoodleOS supports revocation by app ID, specific build, or developer key via a signed revocation list (<code>/usr/share/doodle/notary-revoked.json</code>) delivered quietly with normal system updates—again with no per-launch network calls. Revoked apps refuse to open.</p>
+
+    <h2>5. The three trust tiers—and fleet trust for schools &amp; teams</h2>
+    <p>Every installed app is scanned locally by Doodle Antivirus. Beyond that, how smoothly a user installs and opens your app depends on what DoodleOS can verify:</p>
+
+    <ul>
+      <li><strong>Has a Doodle Signature (notarized):</strong> The installer shows a clean <strong>“Install”</strong> button, and the app opens straight away on first launch.</li>
+      <li><strong>Signed by a verified developer key:</strong> Same smooth path—<strong>“Install”</strong> and immediate first open.</li>
+      <li><strong>Neither (self-signed only):</strong> The installer shows <strong>“Install Anyway”</strong>, and on first launch the user approves it once in <strong>Settings › Privacy &amp; Security › Open Anyway</strong>.</li>
+    </ul>
+
+    <p>That second tier—verified developer keys—is a superpower for schools, labs, and companies shipping internal tools without ever touching a public notary. Send your administrator your public key (<code>cat ~/.config/doodle/developer/signing-key.pub</code>), and they drop a single line into <code>/etc/doodleos/trusted-developers.d/</code>:</p>
+
+<pre><code>echo "&lt;your public key&gt; Ada Lovelace" | sudo tee /etc/doodleos/trusted-developers.d/ada-lovelace</code></pre>
+
+    <p>Immediately, <code>doodle-sdk info</code> reports <code>Developer: Ada Lovelace (verified)</code> on every machine with that file, and every app signed by your key installs and opens with zero extra prompts.</p>
+
+    <h2>6. A pre-flight release checklist</h2>
+    <p>Before you upload a <code>.doodle</code> file to your website, GitHub Releases, or a storefront, run through this quick five-step ritual:</p>
+
+<pre><code># 1. Lint manifest, permissions, shortcuts, and CSP rules
+doodle-sdk check my-app
+
+# 2. Bump "version" in doodle.json, then pack &amp; sign
+doodle-sdk pack my-app
+
+# 3. Inspect the exact summary users will see
+doodle-sdk info com.example.MyApp-1.1.doodle
+
+# 4. Staple a free Doodle Signature (when the notary is open)
+doodle-sdk notarize com.example.MyApp-1.1.doodle
+
+# 5. Test the real install/launch cycle on DoodleOS
+doodle-sdk install com.example.MyApp-1.1.doodle
+doodle-sdk list</code></pre>
+
+    <p>Double-check that every permission purpose string reads like something a human would actually understand, that your <code>privacy</code> block is honest, and that your developer key backup is safely tucked away. Once <code>doodle-sdk info</code> says <code>signature OK</code> and the app launches cleanly on DoodleOS, you’re ready to ship—no gatekeepers, no subscriptions, and verifiable end-to-end integrity for every person who downloads your work.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="%%DEV%%/">Get the SDK →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

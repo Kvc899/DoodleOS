@@ -19,6 +19,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="motion.css">
 <link rel="stylesheet" href="dev.css">
+<link rel="stylesheet" href="playground.css">
+<link rel="stylesheet" href="spotlight-dev.css">
 <script>document.documentElement.classList.remove('no-js')</script>
 </head>
 <body class="dev">
@@ -34,6 +36,7 @@
       <a href="#appcheck">App Check</a>
       <a href="#sign">Signing</a>
       <a href="#api">API</a>
+      <a href="#playground">Playground</a>
       <a href="%%SITE%%/docs/sdk">Docs</a>
       <a href="%%SITE%%/" class="ext">DoodleOS</a>
     </nav>
@@ -522,6 +525,50 @@ req.end(JSON.stringify({ messages: [{ role: 'user', content: 'Hello' }] }));</di
   </div>
 </section>
 
+<section id="playground" class="band" aria-labelledby="pg-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Interactive Playground</span>
+      <h2 id="pg-h">Try <code>doodle.json</code> live.</h2>
+      <p class="lead">Toggle permissions on the left and see both the manifest you write and the exact install screen a person sees on DoodleOS.</p>
+    </div>
+    <div class="pg-grid rv" id="pg-root">
+      <div class="pg-panel">
+        <h3>1. Configure your app</h3>
+        <div class="pg-row">
+          <label class="pg-lbl" for="pg-name">App name</label>
+          <input type="text" id="pg-name" value="Quick Notes" maxlength="32">
+        </div>
+        <div class="pg-toggles">
+          <label class="pg-tog"><input type="checkbox" value="files" checked> Files</label>
+          <label class="pg-tog"><input type="checkbox" value="ai" checked> Local AI</label>
+          <label class="pg-tog"><input type="checkbox" value="notifications"> Notifications</label>
+          <label class="pg-tog"><input type="checkbox" value="clipboard"> Clipboard</label>
+          <label class="pg-tog"><input type="checkbox" value="camera"> Camera</label>
+          <label class="pg-tog"><input type="checkbox" value="network"> Internet</label>
+        </div>
+        <div class="pg-code-wrap">
+          <button type="button" class="pg-copy" id="pg-copy">Copy</button>
+          <pre class="pg-code" id="pg-code"></pre>
+        </div>
+      </div>
+      <div class="pg-preview" aria-live="polite">
+        <div class="pg-winbar"><span>Install App · Preview</span><span class="pg-dots"><i></i><i></i><i></i></span></div>
+        <div class="pg-apphead">
+          <div class="pg-appico" id="pg-prev-ico">Q</div>
+          <div><h4 id="pg-prev-name">Quick Notes</h4><small id="pg-prev-id">com.example.quicknotes · Version 1.0.0</small></div>
+        </div>
+        <div class="pg-badge off" id="pg-prev-net">100% offline · Kernel network namespace blocked</div>
+        <ul class="pg-plist" id="pg-prev-list"></ul>
+        <div class="pg-foot">
+          <span class="btn ghost small">Cancel</span>
+          <span class="btn sun small">Install</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section id="ship" class="band" aria-labelledby="ship-h">
   <div class="wrap narrow">
     <div class="head c rv">
@@ -575,5 +622,7 @@ so people can open it without the extra step.</span></label>
 <script src="js/appcheck.js" defer></script>
 <script src="pkg.js" defer></script>
 <script src="dev.js" defer></script>
+<script src="playground.js" defer></script>
+<script src="spotlight-dev.js" defer></script>
 </body>
 </html>

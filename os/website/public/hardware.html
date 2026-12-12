@@ -11,13 +11,15 @@
 <meta property="og:title" content="Will DoodleOS work on my computer?">
 <meta property="og:image" content="%%SITE%%/img/og.jpg">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/hardware.css">
+<link rel="stylesheet" href="/spotlight.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="/" aria-label="DoodleOS home"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a>
-    <nav aria-label="Pages"><a href="/#spotlight">Features</a><a href="/#install">Install</a><a href="/docs/">Docs</a><a href="/hardware" aria-current="page">Hardware</a><a href="%%DEV%%/">Developers</a></nav>
+    <nav aria-label="Pages"><a href="/#spotlight">Features</a><a href="/#install">Install</a><a href="/docs/">Docs</a><a href="/blog/">Blog</a><a href="/hardware" aria-current="page">Hardware</a><a href="%%DEV%%/">Developers</a></nav>
     <a class="gh" href="%%SOURCE%%" target="_blank" rel="noopener" aria-label="DoodleOS on GitHub" title="DoodleOS on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
     <a class="btn sun small" href="/#download">Download</a>
   </div>
@@ -25,7 +27,16 @@
 <main id="main" class="wrap hwp">
   <span class="eyebrow">Hardware</span>
   <h1>Will it work on my computer?</h1>
-  <p class="lead">Probably, if it’s a PC from the last ten years. The sure way to find out: start DoodleOS from a USB stick and try everything. Nothing on your computer changes until you press <b>Install</b>.</p>
+  <p class="lead">Probably, if it’s a PC from the last ten years. Take the 20-second check below, or start DoodleOS from a USB stick and try everything—nothing on your computer changes until you press <b>Install</b>.</p>
+
+  <div class="hwq" id="quiz" role="region" aria-labelledby="hwq-q">
+    <div class="hwq-top">
+      <span class="hwq-step" id="hwq-step">20-second check</span>
+      <div class="hwq-bar" aria-hidden="true"><i id="hwq-fill" class="p0"></i></div>
+    </div>
+    <div id="hwq-stage" data-release="%%RELEASE%%"></div>
+  </div>
+
   <p class="hw-note"><b>Please know:</b> so far we’ve tested DoodleOS in virtual computers, not on real ones. “Should work” means that the driver is included, not that we’ve tried it. Back up your files before you install.</p>
   <ul class="hw-key">
     <li><span class="hw-b hw-t">Tested</span> We tried it</li><li><span class="hw-b hw-s">Should work</span> Driver included, not tried by us yet</li><li><span class="hw-b hw-l">Limited</span> Something may be missing or slow</li><li><span class="hw-b hw-n">Doesn’t work</span> Use something else</li>
@@ -51,7 +62,8 @@
       <li><div><b>Raspberry Pi 4 and 5</b><span>Put UEFI firmware on the SD card first. There’s no ready-made image yet.</span></div><span class="hw-b hw-l">Limited</span></li>
       <li><div><b>Apple-silicon Macs, without a virtual machine</b><span>Not ready yet. Use a virtual machine.</span></div><span class="hw-b hw-n">Doesn’t work</span></li>
       <li><div><b>32-bit computers, and PCs without UEFI</b><span>DoodleOS is 64-bit and starts with UEFI only. That leaves out most PCs from before 2012.</span></div><span class="hw-b hw-n">Doesn’t work</span></li>
-      <li><div><b>Phones, tablets with Android, Chromebooks</b><span>Their start-up is locked or works in another way.</span></div><span class="hw-b hw-n">Doesn’t work</span></li>
+      <li><div><b>Chromebooks (unlocked with MrChromebox)</b><span>Stock Chromebooks are locked down, but an Intel or AMD Chromebook flashed with <a href="https://docs.mrchromebox.tech/" target="_blank" rel="noopener">MrChromebox UEFI firmware</a> works just like a regular PC. ARM Chromebooks and stock locked Chromebooks won’t boot.</span></div><span class="hw-b hw-l">Okay if unlocked</span></li>
+      <li><div><b>Phones and Android tablets</b><span>Their start-up is locked or works in another way.</span></div><span class="hw-b hw-n">Doesn’t work</span></li>
     </ul>
   </section>
   <section aria-labelledby="hw1">
@@ -112,5 +124,7 @@
     <div><h4>Learn</h4><ul><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/learn" target="_blank" rel="noopener">Learn to code</a></li><li><a href="%%DEV%%/">Developers</a></li><li><a href="%%SOURCE%%" target="_blank" rel="noopener">Source code on GitHub</a></li><li><a href="/docs/links">All websites</a></li></ul></div>
   </div>
 </footer>
+<script src="/js/hardware.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
 </body>
 </html>

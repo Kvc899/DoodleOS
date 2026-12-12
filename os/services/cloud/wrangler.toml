@@ -1,0 +1,30 @@
+# The DoodleOS cloud: one Cloudflare Worker on the free plan (D1, KV and one Durable Object class; nothing here needs a card).
+# Try it on your own computer:  ./run-local.sh      Put it online (only when the owner says so):  ./deploy.sh
+name = "doodleos-cloud"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = "public"
+binding = "PAGES"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "doodleos-cloud"
+database_id = "local-until-deployed"
+
+[[kv_namespaces]]
+binding = "FILES"
+id = "local-until-deployed"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[triggers]
+crons = ["17 4 * * *"]

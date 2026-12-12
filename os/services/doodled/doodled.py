@@ -26,10 +26,16 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 sys.path.insert(0, str(Path(__file__).parent))
+import actions  # noqa: E402
 import apps    # noqa: E402
 import av      # noqa: E402
 import appstore  # noqa: E402
+import capture  # noqa: E402
 import clip    # noqa: E402
+import energy  # noqa: E402
+import filesearch  # noqa: E402
+import focus   # noqa: E402
+import hardware  # noqa: E402
 import install  # noqa: E402
 import models  # noqa: E402
 import perms   # noqa: E402
@@ -37,6 +43,9 @@ import sdk     # noqa: E402
 import session  # noqa: E402
 import shortcuts  # noqa: E402
 import store   # noqa: E402
+import voice   # noqa: E402
+import widgets  # noqa: E402
+import writer  # noqa: E402
 from router import route  # noqa: E402
 
 DEV = store.DEV
@@ -59,11 +68,22 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; "
        "form-action 'self'; frame-ancestors 'self'")
 
+# Parts with their own addresses: each may have GET {path: fn(query)}, POST {path: fn(body)} and
+# SECTION {name: (get, act)} for /api/sys/<name>. A ValueError's words are shown to the person.
+FEATURES = [actions, capture, filesearch, focus, hardware, voice, widgets, writer]
+GETS, POSTS, SECTIONS = {}, {}, {}
+for _m in FEATURES:
+    GETS.update(getattr(_m, "GET", {}))
+    POSTS.update(getattr(_m, "POST", {}))
+    SECTIONS.update(getattr(_m, "SECTION", {}))
+
 SETTINGS_PANES = [
     ("wifi", "Wi-Fi", "wifi wireless network internet hotspot vpn ethernet"), ("bluetooth", "Bluetooth", "bluetooth headphones devices pair"),
     ("printers", "Printers", "printer print scanner paper test page"), ("sound", "Sound", "sound volume speakers microphone audio output input"), ("display", "Displays", "display screen resolution scale monitor brightness night light rotate"),
     ("look", "Appearance", "appearance dark light theme wallpaper accent text size"), ("dock", "Dock & Bar", "dock bar pinned apps autohide"),
-    ("notifications", "Notifications", "notifications do not disturb focus alerts"), ("power", "Battery & Power", "battery power sleep lock energy profile"),
+    ("notifications", "Notifications", "notifications do not disturb alerts"), ("focus", "Focus", "focus modes work gaming quiet notifications hide apps schedule"),
+    ("files", "File Search", "file search contents index meaning find documents spotlight private folders"), ("widgets", "Widgets", "widgets weather calendar notes stats clock desktop"), ("windows", "Windows & Workspaces", "window tiling snap layouts workspaces virtual desktops gap"),
+    ("power", "Battery & Power", "battery power sleep lock energy profile low power mode health charge limit usage"),
     ("input", "Mouse & Trackpad", "mouse trackpad touchpad scroll tap pointer speed"), ("keyboard", "Keyboard", "keyboard layout shortcuts repeat language input"),
     ("time", "Date & Time", "date time clock timezone 24-hour"), ("region", "Language & Region", "language region locale"),
     ("users", "Users", "users accounts password admin login"), ("privacy", "Privacy & Security", "privacy security permissions camera microphone sandbox clipboard app check open anyway blocked"),
@@ -71,7 +91,7 @@ SETTINGS_PANES = [
     ("ai", "AI", "ai assistant gemma model download"), ("compat", "Windows & Mac Apps", "wine windows exe mac app darling compatibility games steam"),
     ("defaults", "Default Apps", "default browser mail apps open with"), ("storage", "Storage", "storage disk space clean trash"),
     ("updates", "Software Update", "update upgrade security"), ("access", "Accessibility", "accessibility contrast zoom magnifier motion screen reader text size"),
-    ("about", "About", "about computer name version hardware"),
+    ("about", "About", "about computer name version hardware check compatibility"),
 ]
 
 # ---------------------------------------------------------------- file index (Spotlight)
@@ -95,10 +115,12 @@ def scan_files(limit=40000, depth=6):
     walk(store.HOME, 0)
     return out
 
+_files_at = 0
+
 def file_indexer():
-    global _files
+    global _files, _files_at
     while True:
-        _files = scan_files()
+        _files, _files_at = scan_files(), time.time()
         time.sleep(90)
 
 # ---------------------------------------------------------------- search
@@ -115,6 +137,7 @@ def search(q):
     r = route(q, [a["name"] for a in all_apps])
     if r:
         res.append({"group": "Instant answer", "title": r["text"], "sub": "No AI needed", "glyph": "bolt", "act": {"type": "instant", "q": q}})
+    all_apps = focus.visible(all_apps)
     words = s.split()
     def score(a):
         n = a["name"].lower()
@@ -153,6 +176,8 @@ def run_instant(q):
             app = next((x for x in apps.all_apps() if x["name"] == r["app"]), None)
             if app:
                 apps.launch(app["id"])
+        elif a == "do":
+            r["text"] = str(actions.do(r["name"], r["args"]))
         elif a == "theme":
             store.update("look", {"theme": r["value"]})
             session.look()
@@ -258,26 +283,10 @@ def open_default(kind):
     if target and apps.get(target):
         return apps.launch(target)
 
-def screenshot(mode):
-    folder = store.HOME / "Pictures" / "Screenshots"
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / time.strftime("Screenshot %Y-%m-%d at %H.%M.%S.png")
-    if DEV:
-        return str(path)
-    args = ["grim"]
-    if mode == "area":
-        geo = subprocess.run(["slurp", "-d"], capture_output=True, text=True).stdout.strip()
-        if not geo:
-            return None   # cancelled
-        args += ["-g", geo]
-    subprocess.run(args + [str(path)], timeout=20, check=True)
-    with open(path, "rb") as f:
-        subprocess.run(["wl-copy", "--type", "image/png"], stdin=f, timeout=5)
-    notify("Screenshot saved", f"{path.name}, and copied to the clipboard")
-    return str(path)
-
 # ---------------------------------------------------------------- status loop
 _status = {"net": {}, "bt": False, "volume": 0, "muted": False, "battery": None, "dnd": False, "brightness": None, "ai": {}}
+
+_status_now = threading.Event()        # something changed: don't wait for the next round
 
 def status_loop():
     global _status
@@ -287,10 +296,15 @@ def status_loop():
         except Exception:
             st = {}
         st["ai"] = ai_status()
+        f = focus.active()
+        st["focus"] = {"id": f["id"], "name": f["name"], "icon": f["icon"]} if f else None
+        st["low_power"] = store.get("low_power")["on"]
+        st["recording"] = capture.state()["recording"]
         if st != _status:
             _status = st
             store.broadcast({"type": "status", "status": st})
-        time.sleep(4)
+        _status_now.wait(4)
+        _status_now.clear()
 
 def ai_status():
     a = store.get("ai")
@@ -306,8 +320,8 @@ def ai_status():
 
 # ---------------------------------------------------------------- AI
 SYSTEM_PROMPT = ("You are the assistant built into DoodleOS, running entirely on this computer. "
-                 "Be friendly, clear and brief. Use short paragraphs or lists. If you are unsure, say so. "
-                 "You cannot see the user's files or screen unless they are included below.")
+                 "Be friendly, clear and brief. Use short paragraphs or lists. If you are unsure, say so.")
+NO_EYES = " You cannot see the user's files or screen unless they are included below."
 TASKS = {
     "summarize": "Summarize the following text in a few short bullet points.",
     "fix": "Fix spelling and grammar in the following text. Reply with only the corrected text.",
@@ -370,7 +384,9 @@ def ai_app_answer(app, name, allow):
 def ai_messages(body):
     task = body.get("task")
     text = body.get("prompt", "")
-    if task in TASKS:
+    if task in writer.TASKS and body.get("writer"):
+        text = writer.prompt(body)
+    elif task in TASKS:
         text = TASKS[task].format(lang=body.get("lang") or "English") + "\n\n" + text
     content = text
     img = body.get("image")
@@ -383,14 +399,30 @@ def ai_messages(body):
             mime = mimetypes.guess_type(p.name)[0] or "image/png"
             content = [{"type": "text", "text": text or "Describe what is on this screen."},
                        {"type": "image_url", "image_url": {"url": f"data:{mime};base64," + base64.b64encode(p.read_bytes()).decode()}}]
-    msgs = [{"role": "system", "content": SYSTEM_PROMPT}]
+    tools = [] if task or img else actions.choose(" ".join([text] + [str(m.get("content"))[:200] for m in body.get("history", [])[-2:]]), text)
+    msgs = [{"role": "system", "content": SYSTEM_PROMPT + (actions.PROMPT if tools else NO_EYES)}]
     msgs += [m for m in body.get("history", [])[-8:] if m.get("role") in ("user", "assistant")]
     msgs.append({"role": "user", "content": content})
-    return msgs
+    return msgs, tools
 
 DEV_REPLY = ("This is a preview on a computer without the AI model, so here's a sample answer. "
              "On DoodleOS, Gemma runs right here on your device and streams its reply word by word. "
              "Nothing you ask leaves this computer.")
+
+def dev_answer(b, tools, send):
+    """Development only: a pretend model that calls the first action that fits, so the cards can be previewed."""
+    q = str(b.get("prompt", "")).lower()
+    pretend = [(r"dark|light", "set_appearance", {"mode": "light" if "light" in q else "dark"}), (r"trash|delete", "trash_file", {"path": "Documents/old.txt"}),
+               (r"remind", "set_reminder", {"minutes": 10, "label": "Tea"}), (r"shut", "power", {"what": "shutdown"}), (r"note", "add_note", {"text": "Milk, bread, eggs"})]
+    hit = next((x for x in pretend if re.search(x[0], q)), None) if tools else None
+    reply = DEV_REPLY
+    if hit:
+        out, did = actions.use(hit[1], hit[2], send)
+        reply = "Done." if did else out if out.startswith("Error") else "OK, I won't."
+    for w in re.split(r"(\s+)", reply):
+        send({"t": w})
+        time.sleep(0.03)
+    send({"done": True})
 
 # ---------------------------------------------------------------- HTTP
 def privacy():
@@ -485,11 +517,15 @@ class H(SimpleHTTPRequestHandler):
             if p == "search":
                 return self._json(200, search(q.get("q", "")))
             if p == "apps":
-                return self._json(200, apps.all_apps())
+                return self._json(200, apps.all_apps() if q.get("all") else focus.visible(apps.all_apps()))
             if p == "icon":
                 return self._icon(q.get("name", ""), int(q.get("size", 96)))
             if p == "dock":
-                return self._json(200, {**store.get("dock"), "windows": apps.windows()})
+                d = store.get("dock")
+                hide = focus.hidden_apps()
+                return self._json(200, {**d, "pinned": d["pinned"] if q.get("all") else [x for x in d["pinned"] if x not in hide], "windows": apps.windows()})
+            if p == "workspaces":
+                return self._json(200, {**store.get("tiling"), "workspaces": apps.workspaces(), "windows": apps.windows(), "regions": session.REGIONS})
             if p == "status":
                 return self._json(200, _status)          # always the background copy: never wait on system tools here
             if p == "clipboard":
@@ -516,9 +552,14 @@ class H(SimpleHTTPRequestHandler):
                     return self._json(200, av.status())
                 if sec == "ai":
                     return self._json(200, {**models.state(), **store.get("ai"), "status": ai_status()})
+                if sec in SECTIONS:
+                    return self._json(200, SECTIONS[sec][0]())
                 if sec not in system.SECTIONS:
                     return self._json(404, {"error": "unknown section"})
-                return self._json(200, sysmod.get(sec) if DEV else system.SECTIONS[sec][0]())
+                d = sysmod.get(sec) if DEV else system.SECTIONS[sec][0]()
+                return self._json(200, {**d, **energy.extra()} if sec == "power" else d)
+            if p in GETS:
+                return self._json(200, GETS[p](q))
             if p == "models":
                 return self._json(200, models.state())
             if p.startswith("store/"):
@@ -548,7 +589,9 @@ class H(SimpleHTTPRequestHandler):
                 full = "Alex" if DEV else (pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0] or os.environ.get("USER", ""))
                 return self._json(200, {"done": store.get("setup_done"), "user": os.environ.get("USER", ""), "name": full.split(" ")[0]})
             return self._json(404, {"error": "not found"})
-        except (system.Fail, RuntimeError, subprocess.TimeoutExpired) as e:
+        except ValueError as e:
+            return self._json(400, {"error": str(e)})
+        except (system.Fail, RuntimeError, OSError, subprocess.SubprocessError) as e:
             return self._json(500, {"error": str(e)})
 
     def _file(self, path, mime):
@@ -599,14 +642,18 @@ class H(SimpleHTTPRequestHandler):
         p = u.path[5:]
         try:
             return self._post(p, b)
-        except (system.Fail, RuntimeError, subprocess.TimeoutExpired) as e:
+        except (system.Fail, RuntimeError, subprocess.SubprocessError) as e:
             return self._json(500, {"error": str(e)})
+        except ValueError as e:
+            return self._json(400, {"error": str(e)})
         except KeyError as e:
             return self._json(404, {"error": f"not found: {e}"})
         except FileNotFoundError:
             return self._json(404, {"error": "That file no longer exists."})
 
     def _post(self, p, b):
+        if p in POSTS:
+            return self._json(200, POSTS[p](b) or {"ok": True})
         if p == "act":                                 # a Spotlight result was chosen
             a = b.get("act") or {}
             t = a.get("type")
@@ -667,6 +714,29 @@ class H(SimpleHTTPRequestHandler):
         if p == "window":
             apps.window_cmd(b["action"], int(b["id"]))
             return self._json(200, {"ok": True})
+        if p == "workspace":                           # the bar's switcher, or Super + Tab
+            apps.window_cmd("workspace", int(b["n"]))
+            return self._json(200, {"ok": True})
+        if p == "snap":                                # a layout was picked for the window in front
+            def later():
+                time.sleep(0.2)                        # the picker goes away first, so the window is in front again
+                if b.get("id"):
+                    apps.window_cmd("activate", int(b["id"]))
+                    time.sleep(0.15)
+                apps.hidden(f"send:{int(b['workspace'])}" if b.get("workspace") else f"snap:{b.get('region')}")
+            if not b.get("workspace") and b.get("region") not in session.REGIONS:
+                raise ValueError("unknown place")
+            threading.Thread(target=later, daemon=True).start()
+            return self._json(200, {"ok": True})
+        if p == "settings/tiling":
+            v = {k: b[k] for k in ("gap", "edges", "workspaces", "names") if k in b}
+            if "names" in v:
+                v["names"] = [str(x)[:24] for x in v["names"]][:9]
+            if "workspaces" in v:
+                v["workspaces"] = max(1, min(int(v["workspaces"]), 9))
+            v = store.update("tiling", v)
+            session.labwc()
+            return self._json(200, v)
         if p == "dock":
             d = store.get("dock")
             if "pin" in b:
@@ -721,11 +791,18 @@ class H(SimpleHTTPRequestHandler):
                 else:
                     perms.revoke(b.get("key", ""))
                 return self._json(200, privacy())
+            if sec in SECTIONS:
+                res = SECTIONS[sec][1](b.get("action", ""), b)
+                store.broadcast({"type": "sys", "section": sec})
+                return self._json(200, res)
             if sec not in system.SECTIONS:
                 return self._json(404, {"error": "unknown section"})
+            if sec == "power" and b.get("action") in ("low_power", "low_power_auto", "charge_limit"):
+                energy.act(b["action"], b)
+                return self._json(200, {**(sysmod.get("power") if DEV else system.power_get()), **energy.extra()})
             res = sysmod.act(sec, b.get("action", ""), b) if DEV else system.SECTIONS[sec][1](b.get("action", ""), b)
             store.broadcast({"type": "sys", "section": sec})
-            return self._json(200, res)
+            return self._json(200, {**res, **energy.extra()} if sec == "power" else res)
         if p == "power":
             if DEV:
                 store.broadcast({"type": "toast", "text": f"Power: {b.get('action')}"})
@@ -751,7 +828,7 @@ class H(SimpleHTTPRequestHandler):
                 clip.delete(b.get("id"), b.get("all", False))
             return self._json(200, {"ok": True})
         if p == "screenshot":
-            path = screenshot(b.get("mode", "area"))
+            path = capture.screenshot(b)
             if path and b.get("ask"):
                 store.broadcast({"type": "shell", "cmd": "spotlight", "arg": {"image": path}})
             return self._json(200, {"path": path})
@@ -794,29 +871,11 @@ class H(SimpleHTTPRequestHandler):
         self.close_connection = True
         send = lambda obj: (self.wfile.write(f"data: {json.dumps(obj)}\n\n".encode()), self.wfile.flush())
         try:
+            msgs, tools = ai_messages(b)
             if DEV:
-                for w in re.split(r"(\s+)", DEV_REPLY):
-                    send({"t": w})
-                    time.sleep(0.03)
-                return send({"done": True})
-            req = urllib.request.Request(RUNNER + "/v1/chat/completions",
-                                         data=json.dumps({"messages": ai_messages(b), "stream": True, "temperature": 0.7}).encode(),
-                                         headers={"Content-Type": "application/json", "Authorization": f"Bearer {TOKEN}"})
+                return dev_answer(b, tools, send)
             send({"state": "loading"})
-            with urllib.request.urlopen(req, timeout=600) as r:
-                for line in r:
-                    line = line.strip()
-                    if not line.startswith(b"data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == b"[DONE]":
-                        break
-                    try:
-                        delta = json.loads(data)["choices"][0].get("delta", {}).get("content")
-                    except (ValueError, KeyError, IndexError):
-                        continue
-                    if delta:
-                        send({"t": delta})
+            actions.converse(RUNNER + "/v1/chat/completions", TOKEN, msgs, send, tools)
             send({"done": True})
         except urllib.error.HTTPError as e:            # the runner explains (no model yet, AI turned off…)
             try:
@@ -839,6 +898,26 @@ class Server(ThreadingHTTPServer):
         if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
             return                                  # the page closed or reloaded mid-reply; nothing to report
         super().handle_error(request, client_address)
+
+def search_files(q):
+    """For the AI: files by name first, then by what's in them."""
+    global _files, _files_at
+    if time.time() - _files_at > 5:                  # a file made a moment ago must be found too
+        _files, _files_at = scan_files(), time.time()
+    words = [w for w in re.findall(r"\w+", q.lower()) if len(w) > 2] or [q.lower()]
+    named = sorted((p for p in _files if not os.path.isdir(p) and not filesearch.private(p) and any(w in os.path.basename(p).lower() for w in words)),
+                   key=lambda p: (-sum(w in os.path.basename(p).lower() for w in words), len(p)))
+    best = [{"path": p} for p in named if all(w in os.path.basename(p).lower() for w in words)][:5]
+    seen, out = set(), []
+    for h in best + filesearch.find(q) + [{"path": p} for p in named[:6]]:
+        if h["path"] not in seen:
+            seen.add(h["path"])
+            out.append(h)
+    return out
+
+actions.hooks.update(notify=notify, open_url=open_url, open_path=open_path, open_settings=open_settings, search_files=search_files, panes=lambda: SETTINGS_PANES,
+                     open_app=lambda a: apps.launch(a["id"]), status=lambda: _status)
+models.on_ready.append(lambda mid: filesearch._wake.set() if mid == "search" else None)
 
 def first_run():
     """Running from the USB stick: offer to install.  A new account: run setup until it's finished."""
@@ -873,14 +952,18 @@ def main():
     signal.signal(signal.SIGTERM, gone)
     signal.signal(signal.SIGINT, gone)
     apps.scan()
+    capture.notify = notify
+    store.status_soon = _status_now.set
     sdk.AI_ASK, sdk.OPEN_URL = ai_app_ask, open_url
-    for fn in (apps.watcher, apps.window_watcher, file_indexer, status_loop, session.theme_clock, sdk.serve, shortcuts.watcher):
+    for fn in (apps.watcher, apps.window_watcher, file_indexer, status_loop, session.theme_clock, sdk.serve, shortcuts.watcher,
+               focus.watcher, energy.watcher):
         threading.Thread(target=fn, daemon=True).start()
     models.resume_unfinished()
     if not DEV:
         threading.Thread(target=session.apply_all, daemon=True).start()
         threading.Thread(target=first_run, daemon=True).start()
         threading.Thread(target=printer_watcher, daemon=True).start()
+        threading.Thread(target=filesearch.watcher, daemon=True).start()
     ThreadingHTTPServer.daemon_threads = True
     srv = Server(("127.0.0.1", PORT), H)
     print(f"doodled on http://127.0.0.1:{PORT}" + ("/dev.html  (a preview with a pretend computer; Ctrl+C stops it)" if DEV else ""), flush=True)

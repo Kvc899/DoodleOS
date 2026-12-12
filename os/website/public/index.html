@@ -18,6 +18,8 @@
 <link rel="preload" href="fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="motion.css">
+<link rel="stylesheet" href="spotlight.css">
+<link rel="stylesheet" href="louvre.css">
 <script>document.documentElement.classList.remove('no-js')</script>
 </head>
 <body>
@@ -32,8 +34,9 @@
       <a href="#security">Security</a>
       <a href="#ai">AI</a>
       <a href="#install">Install</a>
+      <a href="/hardware">Hardware</a>
       <a href="/docs/">Docs</a>
-      <a href="%%DEV%%/learn" target="_blank" rel="noopener" class="ext">Learn to code</a>
+      <a href="/blog/">Blog</a>
       <a href="%%DEV%%/" class="ext">Developers</a>
     </nav>
     <a class="gh" href="%%SOURCE%%" target="_blank" rel="noopener" aria-label="DoodleOS on GitHub" title="DoodleOS on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
@@ -224,6 +227,31 @@
       <p class="aid-note">Example answers, written to show how it feels. On DoodleOS they come from the model on your computer.</p>
     </div>
   </div>
+  <div class="wrap">
+    <div class="airec rv" id="airec">
+      <div class="airec-top">
+        <h3>Which Gemma 4 model fits your computer?</h3>
+        <div class="airec-pills" role="group" aria-label="Select your computer's RAM">
+          <button type="button" class="airec-pill" data-ram="8" aria-pressed="false">8 GB RAM</button>
+          <button type="button" class="airec-pill on" data-ram="16" aria-pressed="true">12–16 GB RAM</button>
+          <button type="button" class="airec-pill" data-ram="32" aria-pressed="false">24–32 GB RAM</button>
+          <button type="button" class="airec-pill" data-ram="64" aria-pressed="false">64 GB+ RAM</button>
+        </div>
+      </div>
+      <div class="airec-card" aria-live="polite">
+        <div>
+          <span class="m-tag" id="ai-r-tag">Recommended for 12–16 GB RAM</span>
+          <h4 id="ai-r-name">Gemma 4 E4B or 12B</h4>
+          <p id="ai-r-desc">The sweet spot for most modern laptops. Sharp writing, screen vision questions (Super + Shift + A), and solid code explanations—completely offline.</p>
+        </div>
+        <div class="airec-stats">
+          <div class="airec-stat"><span>Download size</span><b id="ai-r-dl">5.2 – 7.2 GB</b></div>
+          <div class="airec-stat"><span>Memory used</span><b id="ai-r-ram">~6–9 GB while active</b></div>
+          <div class="airec-stat"><span>Best for</span><b id="ai-r-best">Writing, vision &amp; coding</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section id="apps" aria-labelledby="apps-h">
@@ -282,7 +310,7 @@
         <div class="st-scene st-term on">
           <div class="st-win"><div class="st-title"><i></i><i></i><i></i><span>Administrator: PowerShell</span></div>
             <div class="st-body"><span class="pr">PS C:\&gt;</span> <span class="st-type"></span><span class="caret"></span>
-              <div class="st-dl"><span>Downloading DoodleOS 1.0 (x86_64)</span><div class="st-bar"><i></i></div><span class="st-pct">0%</span></div>
+              <div class="st-dl"><span>Downloading DoodleOS 1.03 (x86_64)</span><div class="st-bar"><i></i></div><span class="st-pct">0%</span></div>
               <div class="st-line ok">✓ Checked: the download matches its SHA-256</div>
               <div class="st-line">Keep Windows next to DoodleOS? [y/N] <b>y</b></div>
               <div class="st-line">Restart now? [y/N] <b>y</b></div>
@@ -405,11 +433,114 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1<button class="co
     <div class="check rv">
       <p><b>Check a download.</b> The result should match the SHA-256 above. Files are hosted on <a href="%%FILES%%" rel="noopener">%%FILES_AT%%</a>.</p>
       <ul>
-        <li><span>Windows (PowerShell)</span><code>Get-FileHash .\doodleos-%%RELEASE%%-amd64.iso</code></li>
-        <li><span>macOS</span><code>shasum -a 256 doodleos-%%RELEASE%%-arm64.iso</code></li>
-        <li><span>Linux</span><code>sha256sum doodleos-%%RELEASE%%-amd64.iso</code></li>
+        <li><span>Windows (PowerShell)</span><span class="chk-cmd"><code>Get-FileHash .\doodleos-%%RELEASE%%-amd64.iso</code><button type="button" class="chk-copy">Copy</button></span></li>
+        <li><span>macOS</span><span class="chk-cmd"><code>shasum -a 256 doodleos-%%RELEASE%%-arm64.iso</code><button type="button" class="chk-copy">Copy</button></span></li>
+        <li><span>Linux</span><span class="chk-cmd"><code>sha256sum doodleos-%%RELEASE%%-amd64.iso</code><button type="button" class="chk-copy">Copy</button></span></li>
       </ul>
     </div>
+  </div>
+</section>
+
+<section id="shortcuts-demo" aria-labelledby="ks-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">Everyday Speed</span>
+      <h2 id="ks-h">Five shortcuts you’ll actually use.</h2>
+      <p class="lead">Click any shortcut to see how DoodleOS stays out of your way and lets you fly through your day.</p>
+    </div>
+    <div class="kstrip rv" id="kstrip">
+      <div class="klist" role="group" aria-label="DoodleOS keyboard shortcuts">
+        <button type="button" class="kbtn on" data-k="spot" aria-pressed="true"><b>Spotlight Search</b><span class="keys"><kbd>Super</kbd><kbd>Space</kbd></span></button>
+        <button type="button" class="kbtn" data-k="vision" aria-pressed="false"><b>Ask AI about your screen</b><span class="keys"><kbd>Super</kbd><kbd>Shift</kbd><kbd>A</kbd></span></button>
+        <button type="button" class="kbtn" data-k="clip" aria-pressed="false"><b>Clipboard History</b><span class="keys"><kbd>Super</kbd><kbd>V</kbd></span></button>
+        <button type="button" class="kbtn" data-k="print" aria-pressed="false"><b>Print on white paper</b><span class="keys"><kbd>Super</kbd><kbd>P</kbd></span></button>
+        <button type="button" class="kbtn" data-k="ctrl" aria-pressed="false"><b>Control Center</b><span class="keys"><kbd>Super</kbd><kbd>C</kbd></span></button>
+      </div>
+      <div class="kview" aria-live="polite">
+        <div class="kview-k" id="kv-keys"><kbd>Super</kbd><kbd>Space</kbd></div>
+        <div>
+          <h3 id="kv-title">Spotlight finds anything in one breath</h3>
+          <p id="kv-body">Open apps, search your files, do instant math or unit conversions, start a timer, or press Tab to ask your local AI—without touching the mouse.</p>
+        </div>
+        <div class="kview-tip" id="kv-tip"><strong>Tip:</strong> Ctrl + Space also works if your keyboard doesn’t have a Super key.</div>
+      </div>
+    </div>
+    <p class="center-link rv"><a href="/blog/keyboard-shortcuts.html">Read the full 10-shortcut guide →</a></p>
+  </div>
+</section>
+
+<section id="compare-os" class="band" aria-labelledby="cmp-h">
+  <div class="wrap">
+    <div class="head c rv">
+      <span class="eyebrow">How it compares</span>
+      <h2 id="cmp-h">Built for people, not accounts.</h2>
+      <p class="lead">An honest look at how DoodleOS stacks up against the operating systems you already know.</p>
+    </div>
+    <div class="cmp-wrap rv">
+      <table class="cmp">
+        <thead>
+          <tr>
+            <th>What matters day to day</th>
+            <th class="hl">DoodleOS 1.03</th>
+            <th>Windows 11</th>
+            <th>macOS</th>
+            <th>Ubuntu</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>No online account or telemetry required</td>
+            <td class="hl"><span class="cmp-y"><i class="cmp-dot y"></i>Yes, completely</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Pushes Microsoft account</span></td>
+            <td class="cmp-m"><span class="cmp-y"><i class="cmp-dot m"></i>Optional Apple ID</span></td>
+            <td class="cmp-y"><i class="cmp-dot y"></i>Yes</td>
+          </tr>
+          <tr>
+            <td>Install without a USB stick</td>
+            <td class="hl"><span class="cmp-y"><i class="cmp-dot y"></i>From Windows &amp; Linux</span></td>
+            <td class="cmp-m"><span class="cmp-y"><i class="cmp-dot m"></i>Upgrade only</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Mac hardware only</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Needs USB stick</span></td>
+          </tr>
+          <tr>
+            <td>Kernel-level offline switch per app</td>
+            <td class="hl"><span class="cmp-y"><i class="cmp-dot y"></i>Built in (bwrap)</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Firewall rules only</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Needs 3rd-party tool</span></td>
+            <td class="cmp-m"><span class="cmp-y"><i class="cmp-dot m"></i>Flatpak only</span></td>
+          </tr>
+          <tr>
+            <td>Optional 100% on-device AI (Gemma 4)</td>
+            <td class="hl"><span class="cmp-y"><i class="cmp-dot y"></i>Built in, off by default</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Cloud Copilot</span></td>
+            <td class="cmp-m"><span class="cmp-y"><i class="cmp-dot m"></i>Apple Silicon only</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Manual setup</span></td>
+          </tr>
+          <tr>
+            <td>One-click undo for system updates</td>
+            <td class="hl"><span class="cmp-y"><i class="cmp-dot y"></i>Settings &amp; boot menu</span></td>
+            <td class="cmp-m"><span class="cmp-y"><i class="cmp-dot m"></i>10-day rollback</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Needs Time Machine</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Manual</span></td>
+          </tr>
+          <tr>
+            <td>Built-in antivirus &amp; encrypted quarantine</td>
+            <td class="hl"><span class="cmp-y"><i class="cmp-dot y"></i>ClamAV + heuristics</span></td>
+            <td class="cmp-y"><i class="cmp-dot y"></i>Defender</td>
+            <td class="cmp-m"><span class="cmp-y"><i class="cmp-dot m"></i>XProtect</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Not included</span></td>
+          </tr>
+          <tr>
+            <td>Free &amp; readable source code</td>
+            <td class="hl"><span class="cmp-y"><i class="cmp-dot y"></i>Free on GitHub</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Paid &amp; closed</span></td>
+            <td class="cmp-n"><span class="cmp-y"><i class="cmp-dot n"></i>Closed</span></td>
+            <td class="cmp-y"><i class="cmp-dot y"></i>Free &amp; open</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cmp-note rv">Want to check if your PC, Mac, or MrChromebox Chromebook is ready? <a href="/hardware">Take the 20-second hardware check →</a></p>
   </div>
 </section>
 
@@ -465,7 +596,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1<button class="co
       <p class="about">A friendly, free operating system built on Debian 13.</p>
     </div>
     <div><h4>Get it</h4><ul><li><a href="#download">Download</a></li><li><a href="#install">Install guide</a></li><li><a href="/hardware">Will it work on my computer?</a></li><li><a href="/docs/changelog">What’s new</a></li><li><a href="%%FILES%%" target="_blank" rel="noopener">All downloads on GitHub</a></li></ul></div>
-    <div><h4>Learn</h4><ul><li><a href="/docs/">Documentation</a></li><li><a href="#security">Security</a></li><li><a href="#appcheck">App Check</a></li><li><a href="%%DEV%%/learn" target="_blank" rel="noopener">Learn to code</a></li><li><a href="%%DEV%%/">Developers</a></li><li><a href="%%SOURCE%%" target="_blank" rel="noopener">Source code on GitHub</a></li><li><a href="%%SOURCE%%/blob/main/LICENSE" rel="noopener">License</a></li><li><a href="/docs/links">All websites</a></li><li><a href="#faq">Questions</a></li></ul></div>
+    <div><h4>Learn</h4><ul><li><a href="/docs/">Documentation</a></li><li><a href="/blog/">Blog</a></li><li><a href="#security">Security</a></li><li><a href="#appcheck">App Check</a></li><li><a href="%%DEV%%/learn" target="_blank" rel="noopener">Learn to code</a></li><li><a href="%%DEV%%/">Developers</a></li><li><a href="%%SOURCE%%" target="_blank" rel="noopener">Source code on GitHub</a></li><li><a href="%%SOURCE%%/blob/main/LICENSE" rel="noopener">License</a></li><li><a href="/docs/links">All websites</a></li><li><a href="#faq">Questions</a></li></ul></div>
     <p class="legal">© 2026 DoodleOS. DoodleOS is built on Debian but isn’t affiliated with or endorsed by the Debian project; Debian is a registered trademark of Software in the Public Interest, Inc. Gemma is a trademark of Google LLC. Windows is a trademark of Microsoft Corporation. Fonts: Inter and Outfit, under the SIL Open Font License (<a href="fonts/OFL-Inter.txt">Inter</a>, <a href="fonts/OFL-Outfit.txt">Outfit</a>).</p>
   </div>
 </footer>
@@ -476,5 +607,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1<button class="co
 <script src="js/appcheck.js" defer></script>
 <script src="js/ai.js" defer></script>
 <script src="js/story.js" defer></script>
+<script src="js/spotlight.js" defer></script>
+<script src="js/louvre.js" defer></script>
 </body>
 </html>

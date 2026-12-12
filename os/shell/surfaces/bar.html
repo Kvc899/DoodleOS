@@ -12,12 +12,23 @@ html,body{background:transparent;overflow:hidden}
 #app{font-weight:600;font-family:var(--f-head);font-size:14px}
 .ai{width:7px;height:7px;border-radius:50%;background:var(--soft)}.ai.loaded{background:var(--y);box-shadow:0 0 0 3px rgba(245,230,54,.35)}
 #clock{font-variant-numeric:tabular-nums;font-weight:500}
+.ws{display:inline-flex;gap:3px;padding:3px;border-radius:9px;background:var(--hover);margin-left:4px}
+.ws button{min-width:20px;height:20px;border-radius:6px;font-size:11px;font-weight:600;color:var(--soft);position:relative}.ws button:hover{background:var(--chip)}
+.ws button.on{background:var(--y);color:#403A1B}.ws button.has:not(.on)::after{content:"";position:absolute;left:50%;bottom:1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+#rec{background:#b3261e;color:#fff;font-variant-numeric:tabular-nums;font-weight:600;font-size:12px}#rec:hover{background:#8f1e18}#rec .ic{width:14px;height:14px}
+#helping{background:var(--y);color:#403A1B;font-weight:600;font-size:12px}
+#focus .ic{width:15px;height:15px}
+.saver{color:light-dark(#8a6d00,#F5E636)}
 .pct{font-size:12px;font-variant-numeric:tabular-nums}
 </style></head><body>
 <div id="bar" role="menubar" aria-label="Top bar">
   <button class="b" id="logo" data-cmd="menu" aria-label="DoodleOS menu" title="DoodleOS menu"></button>
   <span class="b" id="app" aria-live="polite">Desktop</span>
+  <span class="ws hidden" id="ws" role="group" aria-label="Workspaces"></span>
   <span class="grow"></span>
+  <button class="b hidden" id="helping" title="Somebody sees your screen. Click to stop.">Sharing screen · Stop</button>
+  <button class="b hidden" id="rec" title="Stop recording"></button>
+  <button class="b hidden" id="focus" data-cmd="control-center"></button>
   <button class="b" data-cmd="spotlight" title="Ask AI or search (Super+Space)" aria-label="AI status"><span class="ai" id="ai"></span><span class="small muted" id="aitxt"></span></button>
   <button class="b" data-cmd="clipboard" title="Clipboard history (Super+V)" aria-label="Clipboard history" id="clipb"></button>
   <button class="b" data-cmd="spotlight" title="Search (Super+Space)" aria-label="Search" id="search"></button>

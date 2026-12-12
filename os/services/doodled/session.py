@@ -4,7 +4,7 @@ import os
 import signal
 import subprocess
 import time
-from xml.sax.saxutils import quoteattr
+from xml.sax.saxutils import escape, quoteattr
 
 import store
 
@@ -25,8 +25,13 @@ SHORTCUTS = [
     ("W-b", "doodlectl open-default browser", "Web browser"),
     ("W-comma", "doodle-app settings", "Settings"),
     ("W-p", "doodlectl print", "Print"),
-    ("W-S-s", "doodlectl screenshot area", "Screenshot of an area"),
+    ("W-S-s", "doodlectl capture", "Screenshot or recording (area, window or screen)"),
     ("Print", "doodlectl screenshot screen", "Screenshot of the screen"),
+    ("W-S-r", "doodlectl record", "Start or stop a screen recording"),
+    ("W-w", "doodlectl writer", "Writing helper for the selected text"),
+    ("W-S-space", "doodlectl voice", "Voice control"),
+    ("W-z", "doodlectl snap", "Window layouts"),
+    ("W-Tab", "doodlectl workspaces", "Workspaces"),
     ("W-S-a", "doodlectl ask-screen", "Ask AI about the screen"),
     ("W-d", "doodlectl show-desktop", "Show desktop"),
     ("XF86AudioRaiseVolume", "doodlectl volume up", None),
@@ -46,14 +51,46 @@ WINDOW_KEYS = [
     ("W-m", "Iconify", {}, "Minimize window"), ("W-Up", "ToggleMaximize", {}, "Maximize window"),
     ("W-Left", "SnapToEdge", {"direction": "left"}, "Window to left half"),
     ("W-Right", "SnapToEdge", {"direction": "right"}, "Window to right half"),
-    ("W-Down", "UnSnap", {}, None), ("W-f", "ToggleFullscreen", {}, "Full screen"),
+    ("W-Down", "UnSnap", {}, "Window back to its size"),
+    ("W-A-Left", "SnapToRegion", {"region": "top-left"}, "Window to top left quarter"),
+    ("W-A-Up", "SnapToRegion", {"region": "top-right"}, "Window to top right quarter"),
+    ("W-A-Down", "SnapToRegion", {"region": "bottom-left"}, "Window to bottom left quarter"),
+    ("W-A-Right", "SnapToRegion", {"region": "bottom-right"}, "Window to bottom right quarter"),
+    ("W-C-Left", "GoToDesktop", {"to": "left", "wrap": "no"}, "Workspace to the left"),
+    ("W-C-Right", "GoToDesktop", {"to": "right", "wrap": "no"}, "Workspace to the right"),
+    ("W-C-S-Left", "SendToDesktop", {"to": "left", "wrap": "no"}, "Move window one workspace left"),
+    ("W-C-S-Right", "SendToDesktop", {"to": "right", "wrap": "no"}, "Move window one workspace right"),
+    *[(f"W-{n}", "GoToDesktop", {"to": str(n)}, "Workspaces 1 to 9" if n == 1 else None) for n in range(1, 10)],
+    ("W-f", "ToggleFullscreen", {}, "Full screen"),
     ("W-plus", "ZoomIn", {}, "Zoom in (magnifier)"), ("W-minus", "ZoomOut", {}, "Zoom out"),
 ]
+
+# Places a window can snap to: Super + Z shows them, and dragging a window with Shift held drops it into one.
+REGIONS = {
+    "left": (0, 0, 50, 100), "right": (50, 0, 50, 100),
+    "top-left": (0, 0, 50, 50), "top-right": (50, 0, 50, 50), "bottom-left": (0, 50, 50, 50), "bottom-right": (50, 50, 50, 50),
+    "third-left": (0, 0, 33, 100), "third-middle": (33, 0, 34, 100), "third-right": (67, 0, 33, 100),
+    "wide-left": (0, 0, 67, 100), "wide-right": (33, 0, 67, 100), "top": (0, 0, 100, 50), "bottom": (0, 50, 100, 50), "middle": (15, 8, 70, 84),
+}
+# labwc has no way to be told what to do from outside, except keys. doodled presses these (doodle-windows, a virtual
+# keyboard) when somebody clicks a layout or moves a window to a workspace. Nobody has to know them.
+_HIDDEN = "abcdefghijklmnopqrstuvwxyz"
+HIDDEN_KEYS = {cmd: f"W-C-A-{k}" for cmd, k in zip(
+    [*(f"snap:{r}" for r in REGIONS), *(f"send:{n}" for n in range(1, 10)), "corner:start", "corner:end"], _HIDDEN)}
+
+def _hidden_xml():
+    out = []
+    for cmd, key in HIDDEN_KEYS.items():
+        kind, _, v = cmd.partition(":")
+        act = {"snap": f'name="SnapToRegion" region="{v}"', "send": f'name="SendToDesktop" to="{v}" follow="no"',
+               "corner": 'name="WarpCursor" to="window" x="0" y="0"' if v == "start" else 'name="WarpCursor" to="window" x="-1" y="-1"'}[kind]
+        out.append(f'    <keybind key="{key}"><action {act}/></keybind>')
+    return "\n".join(out)
 
 def shortcuts_list():
     names = {"W": "Super", "A": "Alt", "C": "Ctrl", "S": "Shift", "comma": ",", "Return": "Enter", "plus": "+", "minus": "−",
              "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "Print": "Print Screen"}
-    pretty = lambda k: " + ".join(names.get(x, x[:1].upper() + x[1:]) for x in k.split("-"))
+    pretty = lambda k: "Super + 1 … 9" if k == "W-1" else " + ".join(names.get(x, x[:1].upper() + x[1:]) for x in k.split("-"))
     return [{"keys": pretty(k), "what": d} for k, _, d in SHORTCUTS if d] + \
            [{"keys": pretty(k), "what": d} for k, _, _, d in WINDOW_KEYS if d]
 
@@ -71,10 +108,14 @@ def rc_xml():
     wkeys = "\n".join(f'    <keybind key="{k}"><action name="{a}"' + "".join(f' {n}="{v}"' for n, v in args.items()) + "/></keybind>"
                       for k, a, args, _ in WINDOW_KEYS)
     theme = "DoodleOS-Dark" if dark_now() else "DoodleOS-Light"
+    til = store.get("tiling")
+    count = max(1, min(int(til["workspaces"]), 9))
+    names = "".join(f"<name>{escape(str((til['names'] + [''] * 9)[i])[:24] or f'Workspace {i + 1}')}</name>" for i in range(count))
+    regions = "".join(f'<region name="{n}" x="{x}%" y="{y}%" width="{w}%" height="{h}%"/>' for n, (x, y, w, h) in REGIONS.items())
     return f"""<?xml version="1.0"?>
 <!-- Generated by DoodleOS Settings. Changes made here are overwritten. -->
 <labwc_config>
-  <core><gap>0</gap><reuseOutputMode>yes</reuseOutputMode></core>
+  <core><gap>{max(0, min(int(til["gap"]), 32))}</gap><reuseOutputMode>yes</reuseOutputMode></core>
   <placement><policy>cascade</policy></placement>
   <theme>
     <name>{theme}</name>
@@ -90,7 +131,9 @@ def rc_xml():
   <windowSwitcher show="yes" preview="yes" outlines="yes">
     <fields><field content="identifier" width="25%"/><field content="title" width="75%"/></fields>
   </windowSwitcher>
-  <snapping><range>12</range><overlay enabled="yes"/><topMaximize>yes</topMaximize></snapping>
+  <snapping><range>{12 if til["edges"] else 0}</range><overlay enabled="yes"/><topMaximize>yes</topMaximize></snapping>
+  <regions>{regions}</regions>
+  <desktops><popupTime>700</popupTime><names>{names}</names></desktops>
   <resistance><screenEdgeStrength>16</screenEdgeStrength></resistance>
   <focus><followMouse>no</followMouse><raiseOnFocus>no</raiseOnFocus></focus>
   <keyboard>
@@ -99,6 +142,7 @@ def rc_xml():
     <repeatDelay>{int(inp["repeat_delay"])}</repeatDelay>
 {keys}
 {wkeys}
+{_hidden_xml()}
   </keyboard>
   <mouse><default/></mouse>
   <libinput>

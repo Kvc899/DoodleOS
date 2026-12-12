@@ -27,6 +27,23 @@ DEFAULTS = {
     "notifications": {"dnd": False},
     "compat": {"ask_every_time": False},
     "antivirus": {"realtime": True},
+    "tiling": {"workspaces": 4, "names": [], "gap": 0, "edges": True},
+    "capture": {"mode": "area", "sound": "none", "delay": 0, "pointer": False},
+    "focus": {"active": None, "until": 0, "auto": None, "modes": [
+        {"id": "work", "name": "Work", "icon": "file", "quiet": True, "allow": [], "hide": [], "schedule": None},
+        {"id": "gaming", "name": "Gaming", "icon": "game", "quiet": True, "allow": [], "hide": [], "schedule": None}]},
+    "low_power": {"on": False, "auto": True, "at": 20},
+    "widgets": {"on": True, "items": []},
+    "weather": {"place": None, "unit": "c"},
+    "actions": {"enabled": True, "small_free": False},
+    "files_ai": {"enabled": False, "contents": True, "skip": []},
+    "writer": {"language": "English", "apps": {}},
+    "voice": {"enabled": True, "language": "auto", "model": None},
+    "backup": {"drive": None, "every": "day", "folders": ["Documents", "Pictures", "Music", "Videos", "Desktop", "Downloads"], "last": 0, "keep": 12},
+    "gaming": {"overlay": False, "auto_focus": True, "performance": True},
+    "phone": {"enabled": False, "notifications": True, "clipboard": True, "files": True},
+    "account": {"sync": {"look": True, "settings": True, "apps": True}},
+    "theme": {"accent": "yellow", "icons": "", "current": None},
     "setup_done": False,
 }
 
@@ -89,7 +106,11 @@ def unsubscribe(q):
     with _sub_lock:
         _subs.discard(q)
 
+status_soon = None      # doodled sets it: look at the system's status now instead of in a few seconds
+
 def broadcast(event):
+    if event == {"type": "status"} and status_soon:
+        status_soon()
     data = json.dumps(event)
     with _sub_lock:
         for q in list(_subs):

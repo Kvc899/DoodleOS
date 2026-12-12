@@ -1,0 +1,30 @@
+/* Dark-themed Spotlight (Cmd/Ctrl + K) for doodleos-dev — CSP style-src 'self' compliant */
+.dspot-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(242,241,230,.18);background:rgba(255,255,255,.06);color:rgba(242,241,230,.78);font:500 13.5px/1 var(--f-ui);cursor:pointer;transition:border-color .15s,color .15s,background .15s;white-space:nowrap}
+.dspot-btn:hover{border-color:var(--sun);color:var(--paper);background:rgba(255,255,255,.12)}
+.dspot-btn svg{width:14px;height:14px;flex:none}
+.dspot-btn kbd{font:600 11px/1 var(--f-ui);padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.1);border:1px solid rgba(242,241,230,.16);color:var(--cream)}
+@media (max-width:780px){.dspot-btn span,.dspot-btn kbd{display:none}.dspot-btn{width:36px;padding:0;justify-content:center}}
+
+.dspot-bg{position:fixed;inset:0;z-index:200;background:rgba(12,11,5,.68);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:none;align-items:flex-start;justify-content:center;padding:12vh 16px 24px}
+.dspot-bg.open{display:flex;animation:dspot-fade .16s ease}
+@keyframes dspot-fade{from{opacity:0}to{opacity:1}}
+@keyframes dspot-pop{from{opacity:0;transform:translateY(-8px) scale(.985)}to{opacity:1;transform:none}}
+
+.dspot-box{width:100%;max-width:620px;background:#1C1A0C;border:1px solid rgba(245,230,54,.24);border-radius:24px;box-shadow:0 32px 90px -20px rgba(0,0,0,.75);overflow:hidden;animation:dspot-pop .18s cubic-bezier(.22,1,.36,1);color:var(--paper)}
+.dspot-in{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid rgba(242,241,230,.12);background:#242110}
+.dspot-in svg{width:20px;height:20px;color:var(--sun);flex:none}
+.dspot-in input{flex:1;border:0;outline:0;background:transparent;font:500 17px/1.3 var(--f-ui);color:var(--paper);min-width:0}
+.dspot-in input::placeholder{color:rgba(242,241,230,.5)}
+.dspot-esc{font:600 11px/1 var(--f-ui);padding:4px 8px;border-radius:7px;background:rgba(255,255,255,.08);border:1px solid rgba(242,241,230,.16);color:rgba(242,241,230,.75);cursor:pointer}
+
+.dspot-list{max-height:56vh;overflow-y:auto;padding:10px}
+.dspot-grp{font:700 11.5px/1 var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:rgba(242,241,230,.48);padding:10px 12px 6px}
+.dspot-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-radius:14px;text-decoration:none;color:var(--paper);transition:background .1s}
+.dspot-item:hover,.dspot-item.on{background:rgba(245,230,54,.14);color:var(--cream)}
+.dspot-item b{display:block;font:600 15px/1.3 var(--f-ui)}
+.dspot-item small{display:block;font:400 13px/1.4 var(--f-ui);color:rgba(242,241,230,.64)}
+.dspot-badge{flex:none;font:600 11.5px/1 var(--f-ui);padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--cream)}
+.dspot-item.on .dspot-badge{background:var(--sun);color:var(--olive)}
+.dspot-empty{padding:32px 20px;text-align:center;color:rgba(242,241,230,.6);font-size:15px}
+.dspot-foot{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-top:1px solid rgba(242,241,230,.12);background:#151309;font-size:12.5px;color:rgba(242,241,230,.55)}
+.dspot-foot kbd{background:rgba(255,255,255,.08);border-color:rgba(242,241,230,.15);color:var(--cream)}

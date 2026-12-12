@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Anatomy of doodle.json: Permissions, CSP &amp; Window Chrome · DoodleOS Blog</title>
+<meta name="description" content="Everything you can declare in doodle.json—and why DoodleOS validates every field before your app ever boots.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/doodle-json-manifest.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Developers · Manifest</span>
+    <h1>The Anatomy of <code>doodle.json</code>: Permissions, CSP &amp; Window Chrome</h1>
+    <div class="art-meta"><span>8 min read</span><span>·</span><span>doodlepkg.py</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">Most package managers treat a manifest file as polite bookkeeping—a name, a version number, maybe an icon path, and a prayer that the binary behaves itself. In DoodleOS, <code>doodle.json</code> is not bookkeeping. It is the executable capability contract between your app, the person installing it, and the Linux sandbox that runs it. If a capability isn’t declared in <code>doodle.json</code>, the runtime won’t grant it—and <code>doodlepkg.py</code> checks every single field before your app ever packs or boots.</p>
+
+    <p>Let’s pull <code>doodle.json</code> apart piece by piece, from the 7-line minimum all the way to host allowlists, privacy nutrition labels, file associations, and global keyboard shortcuts.</p>
+
+    <h2>1. The smallest valid manifest vs. a real-world app</h2>
+    <p>If you are building a quiet, offline utility—say a unit converter or a local timer—you only need six required keys:</p>
+
+<pre><code>{
+  "id": "com.example.Hello",
+  "name": "Hello",
+  "version": "1.0",
+  "developer": "Ada Lovelace",
+  "icon": "icon.svg",
+  "privacy": { "collects": [], "tracking": false }
+}</code></pre>
+
+    <p>Leave out <code>"entry"</code> and DoodleOS defaults to <code>index.html</code>. Leave out <code>"categories"</code> and it lands in <code>["Utility"]</code>. Leave out <code>"permissions"</code> and your app runs completely offline with private storage, printing, and external link opening still working out of the box.</p>
+
+    <p>Now compare that with a full-featured production manifest—say, a Markdown note-taking app that syncs with an API, summarizes text on-device, opens <code>.md</code> files from Files, and registers a global quick-capture shortcut:</p>
+
+<pre><code>{
+  "id": "com.example.Notes",
+  "name": "Notes",
+  "version": "1.4.2",
+  "developer": "Ada Lovelace",
+  "description": "Fast Markdown notes with optional sync and local AI summaries.",
+  "entry": "index.html",
+  "icon": "icon.svg",
+  "categories": ["Office"],
+  "keywords": ["markdown", "writing", "journal"],
+  "window": {
+    "width": 960,
+    "height": 680,
+    "min_width": 480,
+    "min_height": 360,
+    "resizable": true,
+    "titlebar": "normal"
+  },
+  "permissions": {
+    "network": {
+      "hosts": ["api.example.com", "*.example.org"],
+      "purpose": "Sync your notes between devices"
+    },
+    "ai": "Summarize the text you paste, right on this computer",
+    "files": "Open and save Markdown files you choose"
+  },
+  "privacy": {
+    "collects": ["content"],
+    "tracking": false
+  },
+  "file_types": [
+    { "name": "Markdown", "extensions": ["md"], "mime": "text/markdown" }
+  ],
+  "shortcuts": [
+    { "id": "new-note", "keys": "Super+Shift+N", "title": "New note" },
+    { "id": "search", "keys": "Ctrl+Alt+F", "title": "Search my notes" }
+  ]
+}</code></pre>
+
+    <h2>2. Identity, versioning, icons, and hard package limits</h2>
+    <p>Every top-level metadata field has strict validation rules in <code>doodlepkg.py</code>’s <code>check_manifest()</code> so broken manifests fail fast at <code>doodle-sdk check</code> instead of producing weird UI on someone’s desktop:</p>
+
+    <ul>
+      <li><strong><code>id</code> (required, permanent):</strong> A reverse-domain identifier with at least three dot-separated segments (like <code>com.yourname.Notes</code>), using only letters, digits, and underscores, up to 100 characters. <strong>Never change it after release</strong>—DoodleOS ties updates and developer key continuity to this exact string.</li>
+      <li><strong><code>name</code> (required):</strong> 1 to 40 characters. What users see in Launchpad, the Dock, and the window titlebar.</li>
+      <li><strong><code>version</code> (required):</strong> One to four dot-separated integers, such as <code>1.0</code>, <code>2.3.1</code>, or <code>2026.4.1.0</code>.</li>
+      <li><strong><code>developer</code> (required):</strong> 1 to 60 characters—your name or studio name.</li>
+      <li><strong><code>description</code> (optional):</strong> One clear sentence shown on the install screen, up to 300 characters.</li>
+      <li><strong><code>icon</code> (required):</strong> Either a clean <code>.svg</code> or a <code>.png</code> that is at least <code>256 × 256</code> pixels.</li>
+    </ul>
+
+    <p>When you pack your folder, <code>doodlepkg.py</code> also enforces archive limits: up to <strong>1 GB</strong> for the whole app, <strong>512 MB</strong> for any single file, and <strong>20,000</strong> files total. Symbolic links are strictly forbidden (no symlink escape tricks), and common noise—hidden files, <code>.git</code>, <code>node_modules</code>, <code>__pycache__</code>, <code>.DS_Store</code>—is automatically excluded so you don’t accidentally ship your git history.</p>
+
+    <h2>3. Permissions require a human reason</h2>
+    <p>Look closely at the <code>"permissions"</code> block in the example above. Notice that <code>"files"</code> and <code>"ai"</code> aren’t booleans—they’re sentences. Every declared permission in DoodleOS requires a <strong>purpose</strong> string between 8 and 200 characters long.</p>
+
+    <p>Why? Because a checkbox that says <em>“Notes wants Clipboard”</em> trains users to click Allow without thinking. Showing <em>“Paste formatted Markdown tables from your clipboard”</em> on the install screen and in <strong>Settings › Privacy</strong> forces developers to justify every capability in plain English. There are exactly seven declarable permissions:</p>
+
+    <ul>
+      <li><strong><code>network</code>:</strong> Reach specific internet hosts. Shown before installing; does not prompt again at runtime.</li>
+      <li><strong><code>ai</code>:</strong> Talk to the on-device AI model. Asks the user the first time your app calls it.</li>
+      <li><strong><code>files</code>:</strong> Open and save user-chosen files via native portals. The user picks each file explicitly.</li>
+      <li><strong><code>camera</code></strong> and <strong><code>microphone</code>:</strong> Standard web <code>getUserMedia()</code> access, gated behind a first-use prompt.</li>
+      <li><strong><code>notifications</code>:</strong> Show desktop notifications via <code>doodle.notify()</code>. Asks first.</li>
+      <li><strong><code>clipboard</code>:</strong> Reading the clipboard (<code>doodle.clipboard.readText()</code>), or writing more than 500 characters. Reading asks first and shows a visible notice to the user each time.</li>
+    </ul>
+
+    <div class="callout">
+      <strong>What needs zero permissions</strong>
+      You don’t need to declare anything to use private storage (<code>doodle.storage</code>, up to 25 MB), print (<code>doodle.print()</code>), open a link in the user’s browser (<code>doodle.openURL()</code>), or copy up to 500 characters to the clipboard while your window is focused. Keep your permission list as short as honestly possible—users notice.
+    </div>
+
+    <h2>4. Network hosts, kernel offline mode, and compiled CSP</h2>
+    <p>The <code>"network"</code> permission is where manifest design meets kernel enforcement. Its value is an object with two keys: <code>"hosts"</code> and <code>"purpose"</code>:</p>
+
+<pre><code>"network": {
+  "hosts": ["api.example.com", "*.example.org"],
+  "purpose": "Sync your notes between devices"
+}</code></pre>
+
+    <p>A few rules that trip people up on their first try: <code>hosts</code> takes bare hostnames only—no <code>https://</code> prefix and no URL paths. Wildcard subdomains like <code>*.example.org</code> match any subdomain ending in <code>.example.org</code>. You <em>can</em> pass <code>["*"]</code> if you are building something like an RSS reader that genuinely needs to reach arbitrary servers, but DoodleOS highlights that clearly on the install dialog so users know what they are signing up for.</p>
+
+    <p>At runtime, <code>doodle-run</code> turns your manifest into two layers of enforcement:</p>
+    <ol>
+      <li><strong>No <code>"network"</code> key at all?</strong> The app launches inside an empty Linux network namespace via bubblewrap. Even if a dependency tried to open a socket or leak data via DNS, there is literally no route out.</li>
+      <li><strong>Strict Content Security Policy:</strong> Whether online or offline, <code>doodle-run</code> compiles your <code>hosts</code> list into a tight <code>Content-Security-Policy</code> response header (and matching <code>&lt;meta&gt;</code> tag). Scripts may only load from your own <code>doodle-app://</code> origin—no CDN <code>&lt;script src="https://..."&gt;</code>, no inline scripts, no <code>onclick="..."</code> attributes, and no <code>eval()</code> or <code>new Function()</code>. Network fetches (<code>fetch</code>, <code>WebSocket</code>, images) are restricted strictly to your declared hosts.</li>
+    </ol>
+
+    <h2>5. The <code>privacy</code> block: honest labels before install</h2>
+    <p>The <code>"privacy"</code> object is mandatory in every <code>doodle.json</code>, even if both values are empty/false. It has two fields: <code>"collects"</code> (an array of data categories that leave the user’s computer) and <code>"tracking"</code> (a boolean indicating whether you follow users across other apps or websites).</p>
+
+    <p>DoodleOS defines ten standardized categories for <code>"collects"</code>: <code>contact</code>, <code>location</code>, <code>contacts</code>, <code>content</code>, <code>browsing</code>, <code>identifiers</code>, <code>usage</code>, <code>diagnostics</code>, <code>purchases</code>, and <code>health</code>. If your app stores everything locally in <code>doodle.storage</code> and never transmits user data off the machine, set <code>"collects": []</code> and <code>"tracking": false</code>. And here is the best part: when your app also omits the <code>"network"</code> permission, the install screen can tell the user with mathematical certainty that nothing can leave their computer—it isn’t just a pinky promise.</p>
+
+    <h2>6. Window chrome, file types, and global shortcuts</h2>
+    <p>The last three optional sections shape how your app integrates into the DoodleOS desktop itself.</p>
+
+    <h3><code>window</code></h3>
+    <p>Control your initial and minimum dimensions within sane bounds: <code>width</code> (240–4000), <code>height</code> (200–3000), <code>min_width</code> (200–4000), and <code>min_height</code> (160–3000). Set <code>"resizable": false</code> for fixed-size utilities like a compact calculator. For the GTK4/Libadwaita header bar, <code>"titlebar": "normal"</code> gives the standard app chrome, while <code>"titlebar": "minimal"</code> gives a sleeker, quieter bar for canvas-first apps like drawing or reading tools.</p>
+
+    <h3><code>file_types</code></h3>
+    <p>Registering <code>"file_types"</code> puts your app into the desktop’s <strong>Open With</strong> menu and lets users double-click matching files to launch your app:</p>
+
+<pre><code>"file_types": [
+  { "name": "Markdown", "extensions": ["md", "markdown"], "mime": "text/markdown" }
+]</code></pre>
+
+    <p>Notice that extensions have <strong>no leading dot</strong> (<code>"md"</code>, not <code>".md"</code>). Your app receives launched files via <code>doodle.files.launched()</code> and subsequent ones via <code>doodle.on('open', ...)</code>. If you also want to save those files under a new name with a save dialog, remember to declare the <code>"files"</code> permission as well.</p>
+
+    <h3><code>shortcuts</code></h3>
+    <p>An app can register up to <strong>8 global keyboard shortcuts</strong> that work even when the app isn’t running—DoodleOS launches your app (or raises its window) and delivers the shortcut event straight to your code. Each shortcut needs an <code>id</code> (lowercase letters, digits, and dashes, starting with a letter, up to 32 chars), a human-readable <code>title</code> (up to 40 chars, shown in <strong>Settings › Keyboard</strong>), and a <code>keys</code> combo.</p>
+
+    <p>To keep apps from hijacking everyday typing, <code>keys</code> must start with <code>Super</code> or <code>Ctrl+Alt</code>, optionally add <code>Shift</code>, <code>Ctrl</code>, or <code>Alt</code>, and end with a letter, digit, or <code>F1</code>–<code>F12</code>. DoodleOS’s own system shortcuts (such as <code>Super+P</code> for print or <code>Super+Space</code> for Spotlight) are off-limits—<code>doodle-sdk check</code>, <code>pack</code>, the notary, and the installer all reject them. If two installed apps claim the same shortcut, DoodleOS asks the user which app wins, so always provide a regular button or menu item for the same action.</p>
+
+    <div class="callout">
+      <strong>Quick sanity check before you pack</strong>
+      Run <code>doodle-sdk check</code> early and often. It runs the exact same <code>check_manifest()</code>, <code>check_shortcuts()</code>, and <code>check_sources()</code> validators that <code>pack</code> and the DoodleOS notary use—so if <code>check</code> is green, you won’t hit surprises when you ship.
+    </div>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/window-doodle-api.html">Next: The window.doodle API →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

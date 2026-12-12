@@ -7,7 +7,7 @@
 
 <br>
 
-[![Version 1.02](https://img.shields.io/badge/version-1.02-F5E636?style=for-the-badge&labelColor=403A1B)](https://github.com/Kvc899/DoodleOS/releases)
+[![Version 1.04](https://img.shields.io/badge/version-1.04-F5E636?style=for-the-badge&labelColor=403A1B)](https://github.com/Kvc899/DoodleOS/releases)
 [![Intel, AMD and ARM64](https://img.shields.io/badge/runs_on-Intel_·_AMD_·_ARM64-F5E636?style=for-the-badge&labelColor=403A1B)](#-set-it-up)
 [![Built on Debian 13](https://img.shields.io/badge/built_on-Debian_13-F5E636?style=for-the-badge&labelColor=403A1B&logo=debian&logoColor=FFF8A8)](https://www.debian.org)
 [![Free for personal use](https://img.shields.io/badge/free_for-personal_use-F5E636?style=for-the-badge&labelColor=403A1B)](LICENSE)
@@ -28,11 +28,11 @@ No ads, no subscription and no account. You can keep Windows next to it, and try
 
 | Your computer | Download | Check it |
 |:--|:--|:--|
-| 💻 **PC or laptop with Intel or AMD** (most computers) | [**doodleos-1.0-amd64.iso**](https://github.com/Kvc899/DoodleOS/releases/download/v1.0/doodleos-1.0-amd64.iso) · 1.7 GB | [SHA-256](https://github.com/Kvc899/DoodleOS/releases/download/v1.0/doodleos-1.0-amd64.iso.sha256) |
-| 🍎 **ARM64 computer, or a virtual machine on an Apple-silicon Mac** | [**doodleos-1.0-arm64.iso**](https://github.com/Kvc899/DoodleOS/releases/download/v1.0/doodleos-1.0-arm64.iso) · 1.7 GB | [SHA-256](https://github.com/Kvc899/DoodleOS/releases/download/v1.0/doodleos-1.0-arm64.iso.sha256) |
+| 💻 **PC or laptop with Intel or AMD** (most computers) | [**doodleos-1.03-amd64.iso**](https://github.com/Kvc899/DoodleOS/releases/download/v1.03/doodleos-1.03-amd64.iso) · 1.7 GB | [SHA-256](https://github.com/Kvc899/DoodleOS/releases/download/v1.03/doodleos-1.03-amd64.iso.sha256) |
+| 🍎 **ARM64 computer, or a virtual machine on an Apple-silicon Mac** | [**doodleos-1.03-arm64.iso**](https://github.com/Kvc899/DoodleOS/releases/download/v1.03/doodleos-1.03-arm64.iso) · 1.7 GB | [SHA-256](https://github.com/Kvc899/DoodleOS/releases/download/v1.03/doodleos-1.03-arm64.iso.sha256) |
 
 **You need** a 64-bit computer that starts with UEFI, 4 GB of memory (8 GB for the AI) and 32 GB of disk space.
-**[Will it work on my computer?](https://doodleos.kvchub.com/hardware)** Once installed, DoodleOS updates itself to the newest version, 1.02.
+**[Will it work on my computer?](https://doodleos.kvchub.com/hardware)** Once installed, DoodleOS updates itself to the newest version, 1.04.
 
 > [!TIP]
 > On Windows or Linux you don't need to download anything here, and you don't need a USB stick. One line does it all: see below.
@@ -379,6 +379,25 @@ So this is source you can read and build, but not "open source" in the official 
 
 ## 🆕 Changelog
 
+### DoodleOS 1.04
+
+12 December 2026
+
+* **Fixed:** App Store downloads. `flatpak` now runs in a pseudo-terminal so install progress percentages stream live instead of staying stuck at 0%.
+* **Fixed:** Flathub user remote setup now checks for errors instead of silently continuing, and the App Store shows a clear message if an install request fails instead of spinning forever.
+* **Fixed:** full `flatpak` error lines are preserved when an install fails.
+
+### DoodleOS 1.03
+
+12 December 2026
+
+* **Fixed:** Wi-Fi. The program that joins Wi-Fi networks was missing, so no computer could connect. The downloads are new too, with Wi-Fi working from the start.
+* **Fixed:** the names above the apps in the Dock aren't cut off any more.
+* **New:** **Settings › Wi-Fi › Shared folders** opens a folder on another computer. Its IP address is enough.
+* The list of networks fills in by itself, and DoodleOS says so clearly when a Wi-Fi password is wrong.
+
+**Did you install from the 1.0 download?** That computer needs the internet once to get this update. Plug in a network cable, or connect an Android phone by USB and turn on USB tethering. Then open **Settings › Software Update**.
+
 ### DoodleOS 1.02
 
 12 December 2026
@@ -386,35 +405,6 @@ So this is source you can read and build, but not "open source" in the official 
 * **New:** apps made for DoodleOS can print, even without internet access. An app never sees which printers you have.
 * **New for developers:** `doodle.print()`.
 * Dark apps print in their light look, so the paper stays white.
-
-### DoodleOS 1.01
-
-12 December 2026
-
-* **New:** press **Super + P** to print what's in front of you.
-* **New:** **Settings › Printers**, with a test page and the list of what's waiting. Most printers appear by themselves.
-* **New:** apps can have their own keyboard shortcuts, which work even when the app is closed. DoodleOS's own shortcuts are protected, and if two apps want the same one, you decide.
-* DoodleOS asks for a restart after an update that needs one.
-
-### DoodleOS 1.0
-
-11 December 2026
-
-The first version that everybody can download, for Intel, AMD and ARM64 computers.
-
-* The desktop: top bar, Dock, Spotlight, Launchpad, Control Center, clipboard history, light and dark.
-* The App Store, with thousands of apps from Flathub.
-* Windows programs through Wine, in a sandbox.
-* Doodle Antivirus, App Check, a firewall and disk encryption.
-* An optional AI that runs on your own computer.
-* Installing from Windows or Linux without a USB stick, next to your old system or instead of it.
-* Updates that you can undo.
-
-Two small updates to 1.0 followed within a day:
-
-* The wallpaper looks right in dark mode.
-* Doodle Signatures opened: developers can have an app scanned and signed for free.
-* The antivirus says when its virus list hasn't arrived yet, and checks your files again once it has.
 
 [See every change](os/docs/CHANGELOG.md)
 

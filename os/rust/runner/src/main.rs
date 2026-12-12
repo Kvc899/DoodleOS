@@ -11,6 +11,9 @@
 //!     from the other end of the socket (Flatpak id, DoodleOS SDK app id, or program), and the person is asked
 //!     once per app (doodled shows the prompt). Flatpak apps reach it with --filesystem=xdg-run/doodle-ai.
 //!
+//! /v1/embeddings goes to a second, much smaller model (file search by meaning, services/doodled/filesearch.py), which
+//! runs on the processor, listens on doodled port + 4 and goes away a minute after the last request.
+//!
 //! llama-server listens on doodled port + 2 with the session token, for this program only. It parses model
 //! files and pictures, so it runs in a Landlock sandbox: it can read the system and the models, use the GPU,
 //! and listen on its port; it can't read the person's files or connect anywhere.
@@ -34,6 +37,7 @@ struct Model {
 }
 
 struct Runner {
+    embedder: Option<Arc<Runner>>, // the chat runner has one; the embedder itself doesn't
     token: String,
     doodled: u16,
     backend: u16,
@@ -121,6 +125,16 @@ fn want() -> Result<(PathBuf, Option<PathBuf>), String> {
     Ok((model, vision))
 }
 
+/// The small model that turns text into numbers, downloaded when file search by meaning is turned on.
+fn want_embedder() -> Result<(PathBuf, Option<PathBuf>), String> {
+    let dir = paths::data().join("models").join("search");
+    std::fs::read_dir(&dir)
+        .ok()
+        .and_then(|d| d.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "gguf") && p.is_file()))
+        .map(|p| (p, None))
+        .ok_or_else(|| "The model for file search isn't downloaded. Turn it on in Settings → File Search.".to_string())
+}
+
 impl Runner {
     fn healthy(&self) -> bool {
         let Ok(mut s) = TcpStream::connect_timeout(&([127, 0, 0, 1], self.backend).into(), Duration::from_secs(1)) else {
@@ -170,7 +184,8 @@ impl Runner {
     }
 
     fn ensure_loaded(&self) -> Result<(), String> {
-        let target = want()?;
+        let embed = self.embedder.is_none();
+        let target = if embed { want_embedder()? } else { want()? };
         {
             let mut m = self.model.lock().unwrap();
             let running = m.child.as_mut().map(|c| matches!(c.try_wait(), Ok(None))).unwrap_or(false);
@@ -180,9 +195,14 @@ impl Runner {
             stop(&mut m);
             let mut cmd = Command::new(server_bin());
             cmd.arg("-m").arg(&target.0)
-                .args(["--host", "127.0.0.1", "--port", &self.backend.to_string(), "-c", &ctx_size()])
-                .args(["-ngl", &std::env::var("DOODLE_NGL").unwrap_or_else(|_| "999".into())])
-                .args(["--parallel", "1", "--jinja", "--api-key", &self.token, "--no-webui"]);
+                .args(["--host", "127.0.0.1", "--port", &self.backend.to_string(), "--api-key", &self.token, "--no-webui"]);
+            if embed {
+                // Eight texts of up to 512 tokens at a time, on half of the processor so the desktop stays quick.
+                let threads = std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(1, 8)).unwrap_or(2).to_string();
+                cmd.args(["--embedding", "-ngl", "0", "-c", "4096", "-b", "4096", "-ub", "4096", "--parallel", "8", "-t", &threads, "-tb", &threads]);
+            } else {
+                cmd.args(["-c", &ctx_size(), "-ngl", &std::env::var("DOODLE_NGL").unwrap_or_else(|_| "999".into()), "--parallel", "1", "--jinja"]);
+            }
             if let Some(v) = &target.1 {
                 cmd.arg("--mmproj").arg(v);
             }
@@ -228,7 +248,7 @@ impl Runner {
     fn idle_watch(self: Arc<Self>) {
         loop {
             std::thread::sleep(Duration::from_secs(5));
-            let idle = settings("ai").get("idle_unload").and_then(|v| v.as_u64()).unwrap_or(120);
+            let idle = if self.embedder.is_none() { 60 } else { settings("ai").get("idle_unload").and_then(|v| v.as_u64()).unwrap_or(120) };
             if self.active.load(Ordering::SeqCst) == 0 && now().saturating_sub(self.last.load(Ordering::SeqCst)) > idle {
                 let mut m = self.model.lock().unwrap();
                 if m.child.is_some() {
@@ -302,16 +322,18 @@ impl Runner {
                 let _ = http::respond(w, 200, "application/json", serde_json::json!({"object": "list", "data": data}).to_string().as_bytes());
             }
             ("POST", p @ ("/v1/chat/completions" | "/v1/completions" | "/v1/embeddings")) => {
-                self.active.fetch_add(1, Ordering::SeqCst);
+                // Apps ask the model the person chose; only DoodleOS's own search uses the small one.
+                let who = if p == "/v1/embeddings" && !is_app_door { self.embedder.as_deref().unwrap_or(self) } else { self };
+                who.active.fetch_add(1, Ordering::SeqCst);
                 let res = {
-                    let _turn = self.slot.lock().unwrap();
-                    self.ensure_loaded().and_then(|_| self.proxy(p, &req.body, w).map_err(|e| format!("The AI stopped unexpectedly ({e}).")))
+                    let _turn = who.slot.lock().unwrap();
+                    who.ensure_loaded().and_then(|_| who.proxy(p, &req.body, w).map_err(|e| format!("The AI stopped unexpectedly ({e}).")))
                 };
                 if let Err(msg) = res {
                     let _ = http::error(w, 503, &msg);
                 }
-                self.active.fetch_sub(1, Ordering::SeqCst);
-                self.last.store(now(), Ordering::SeqCst);
+                who.active.fetch_sub(1, Ordering::SeqCst);
+                who.last.store(now(), Ordering::SeqCst);
             }
             _ => {
                 let _ = http::error(w, 404, "not found");
@@ -410,7 +432,23 @@ fn main() {
     }
     let run = paths::runtime().join("doodle");
     let (doodled, token) = wait_for_doodled(&run);
+    let embedder = Arc::new(Runner {
+        embedder: None,
+        token: token.clone(),
+        doodled,
+        backend: doodled + 4,
+        run: run.clone(),
+        model: Mutex::new(Model { child: None, loaded: None }),
+        slot: Mutex::new(()),
+        active: AtomicUsize::new(0),
+        last: AtomicU64::new(now()),
+    });
+    {
+        let e = embedder.clone();
+        std::thread::spawn(move || e.idle_watch());
+    }
     let runner = Arc::new(Runner {
+        embedder: Some(embedder),
         token,
         doodled,
         backend: doodled + 2,
@@ -448,6 +486,9 @@ fn main() {
                 libc::sigwait(&set, &mut sig);
             }
             stop(&mut r.model.lock().unwrap());
+            if let Some(e) = &r.embedder {
+                stop(&mut e.model.lock().unwrap());
+            }
             std::process::exit(0);
         });
     }

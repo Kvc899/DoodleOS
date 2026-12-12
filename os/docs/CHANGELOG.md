@@ -2,6 +2,25 @@
 
 What changed in each version, with the newest first. An installed DoodleOS gets updates by itself, or from **Settings › Software Update**.
 
+## DoodleOS 1.04
+
+12 December 2026
+
+* **Fixed:** App Store downloads. `flatpak` now runs in a pseudo-terminal so install progress percentages stream live instead of staying stuck at 0%.
+* **Fixed:** Flathub user remote setup now checks for errors instead of silently continuing, and the App Store shows a clear message if an install request fails instead of spinning forever.
+* **Fixed:** full `flatpak` error lines are preserved when an install fails.
+
+## DoodleOS 1.03
+
+12 December 2026
+
+* **Fixed:** Wi-Fi. The program that joins Wi-Fi networks was missing, so no computer could connect. The downloads are new too, with Wi-Fi working from the start.
+* **Fixed:** the names above the apps in the Dock aren't cut off any more.
+* **New:** **Settings › Wi-Fi › Shared folders** opens a folder on another computer. Its IP address is enough.
+* The list of networks fills in by itself, and DoodleOS says so clearly when a Wi-Fi password is wrong.
+
+**Did you install from the 1.0 download?** That computer needs the internet once to get this update. Plug in a network cable, or connect an Android phone by USB and turn on USB tethering. Then open **Settings › Software Update**.
+
 ## DoodleOS 1.02
 
 12 December 2026

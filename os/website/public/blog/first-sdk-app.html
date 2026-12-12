@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Building Your First App with the DoodleOS SDK · DoodleOS Blog</title>
+<meta name="description" content="From doodle.json and live-reloading with doodle-run --dev to Ed25519-signed .doodle packages.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/first-sdk-app.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Developers · SDK 1.03</span>
+    <h1>Building Your First App with the DoodleOS SDK</h1>
+    <div class="art-meta"><span>8 min read</span><span>·</span><span>SDK 1.0.3</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">If you have ever tried to ship a small Linux desktop app, you know the two classic traps: either you spend a weekend wrestling with native toolkit bindings and distro packaging, or you bundle a 180 MB copy of Chromium just to render a to-do list. The DoodleOS SDK takes a third path. Your app is plain HTML, CSS, and ES-module JavaScript, rendered by the system’s own WebKitGTK 6.0 runtime inside a real sandbox, and distributed as a single Ed25519-signed <code>.doodle</code> file.</p>
+
+    <p>Better yet, you don’t even need to be sitting in front of a DoodleOS machine to write one. You can scaffold, live-reload, lint, sign, pack, and notarize a <code>.doodle</code> app from Linux, macOS, or Windows, with no developer account, no annual fee, and no root password. Let’s walk through building a real app from scratch—and talk honestly about the sharp edges you’ll want to know before you ship.</p>
+
+    <h2>1. Installing <code>doodle-sdk</code> (no <code>sudo</code>, no account)</h2>
+    <p>If you are already on DoodleOS, stop here: <code>doodle-sdk</code> is preinstalled and waiting in your terminal (<code>Super + T</code>). On macOS, Windows, or another Linux distribution, installation is a single command that drops the CLI into your user directory—no administrator prompt required:</p>
+
+<pre><code># macOS and Linux
+curl -fsSL https://doodleos-dev.kvchub.com/sdk/install.sh | sh
+
+# Windows (PowerShell)
+irm https://doodleos-dev.kvchub.com/sdk/install.ps1 | iex</code></pre>
+
+    <p>The only prerequisite is Python 3.9 or newer, and the installer will tell you how to grab it if it isn’t on your <code>PATH</code>. Close and reopen your terminal, then run <code>doodle-sdk --version</code> to confirm everything wired up cleanly. Running the same install line later updates the SDK in place, and passing <code>--uninstall</code> (or <code>-Uninstall</code> on PowerShell) removes it cleanly without leaving stray files in <code>/usr/local</code>.</p>
+
+    <p>Every subcommand—<code>new</code>, <code>check</code>, <code>keygen</code>, <code>pack</code>, <code>info</code>, and <code>notarize</code>—behaves identically across all three operating systems. The only command that differs is <code>doodle-sdk run</code>: on DoodleOS it launches your app inside its real GTK4/WebKitGTK window and bubblewrap sandbox via <code>doodle-run</code>, whereas on macOS, Windows, and other Linux distros it spins up a local browser preview that mirrors the runtime. We’ll dig into that preview in a moment.</p>
+
+    <h2>2. Scaffolding the app folder</h2>
+    <p>Let’s create a small, useful app—a persistent to-do list that can also ask the on-device AI to break big tasks into smaller steps. Start with <code>doodle-sdk new</code>:</p>
+
+<pre><code>doodle-sdk new todo --name "My To-Do" --id com.yourname.Todo --developer "Ada Lovelace"
+cd todo
+doodle-sdk run</code></pre>
+
+    <p>Notice that once you <code>cd</code> into the app folder, <code>doodle-sdk run</code>, <code>check</code>, and <code>pack</code> don’t need a directory argument—they operate on the current working directory, and <code>pack</code> always writes the resulting <code>.doodle</code> file <em>next to</em> your project folder rather than inside it (so you never accidentally pack a previous build into your next one).</p>
+
+    <p>If you want to start with an AI-wired skeleton instead of a blank starter, pass <code>--template ai</code>. Either way, the generated folder is refreshingly small—no <code>webpack.config.js</code>, no 400 MB <code>node_modules</code> tree:</p>
+
+<pre><code>todo/
+  doodle.json     # manifest: identity, permissions, privacy, window chrome
+  index.html      # entry document
+  app.js          # your logic (loaded as an ES module)
+  style.css       # app-specific styles layered over /_doodle/ui.css
+  icon.svg        # vector icon (or a 256×256+ .png)</code></pre>
+
+    <p>Think of <code>doodle.json</code> as your app’s ID card and capability contract. Open it up and you’ll see your reverse-DNS <code>id</code>, display <code>name</code>, <code>version</code>, <code>developer</code>, <code>icon</code>, and a <code>privacy</code> block. One rule to burn into memory right now: <strong>your <code>id</code> can never change after you publish</strong>. DoodleOS matches updates by <code>id</code> (paired with your signing key), so pick something you can live with—at least three dot-separated segments like <code>com.yourname.Todo</code>.</p>
+
+    <h2>3. Writing the UI and logic (and respecting the CSP)</h2>
+    <p>DoodleOS ships a built-in UI kit at <code>/_doodle/ui.css</code> and a tiny helper module at <code>/_doodle/ui.js</code>. You aren’t forced to use them, but linking <code>/_doodle/ui.css</code> immediately gives you the system fonts, spacing, buttons (<code>btn</code>, <code>btn primary</code>), inputs (<code>field</code>), grouped lists (<code>group</code>, <code>item</code>, <code>lbl</code>, <code>muted</code>), and automatic dark-mode and large-text support. Here’s a clean <code>index.html</code> for our to-do app:</p>
+
+<pre><code>&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;My To-Do&lt;/title&gt;
+  &lt;link rel="stylesheet" href="/_doodle/ui.css"&gt;
+  &lt;link rel="stylesheet" href="style.css"&gt;
+  &lt;script type="module" src="app.js"&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;main&gt;
+    &lt;h1&gt;My To-Do&lt;/h1&gt;
+    &lt;form id="form"&gt;
+      &lt;input class="field" id="text" placeholder="What do you need to do?"&gt;
+      &lt;button class="btn primary"&gt;Add&lt;/button&gt;
+    &lt;/form&gt;
+    &lt;button class="btn" id="steps"&gt;Break it into steps&lt;/button&gt;
+    &lt;div class="group" id="list"&gt;&lt;/div&gt;
+  &lt;/main&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+    <div class="callout">
+      <strong>Gotcha: inline scripts and <code>onclick="..."</code> are blocked on purpose</strong>
+      DoodleOS loads every app with a strict Content Security Policy. Inline <code>&lt;script&gt;</code> blocks, HTML event attributes like <code>onclick="..."</code>, <code>eval()</code>, <code>new Function()</code>, and remote scripts loaded from CDNs will all be refused at runtime. Keep your JavaScript in local ES modules and bundle any third-party libraries right inside your app folder.
+    </div>
+
+    <p>In <code>style.css</code>, we only need a handful of layout rules because <code>/_doodle/ui.css</code> already handles colors, surfaces, borders, and typography across light and dark themes:</p>
+
+<pre><code>main { max-width: 520px; margin: 0 auto; padding: 32px 24px; }
+form { display: flex; gap: 8px; margin: 20px 0 12px; }
+#text { flex: 1; }
+.done { text-decoration: line-through; opacity: 0.5; }
+#list { margin-top: 20px; }</code></pre>
+
+    <p>Now let’s write <code>app.js</code>. Because <code>window.doodle</code> is injected by the runtime before your module executes, you never have to import it—just use <code>doodle</code> directly. We’ll pull <code>$</code> from <code>/_doodle/ui.js</code> (it’s a shorthand for <code>document.querySelector</code>, alongside <code>esc</code> for HTML escaping and <code>ic</code> for icons), persist the list in private app storage with <code>doodle.storage</code>, and keep the window title synced with how many items remain:</p>
+
+<pre><code>import { $ } from '/_doodle/ui.js';
+
+const todos = await doodle.storage.get('todos', []);
+
+function draw() {
+  $('#list').replaceChildren(...todos.map((todo, idx) =&gt; {
+    const row = document.createElement('label');
+    row.className = 'item';
+
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = todo.done;
+    box.onchange = () =&gt; { todo.done = box.checked; save(); };
+
+    const words = document.createElement('span');
+    words.className = todo.done ? 'lbl done' : 'lbl';
+    words.textContent = todo.text;
+
+    const remove = document.createElement('button');
+    remove.className = 'btn';
+    remove.textContent = 'Delete';
+    remove.onclick = () =&gt; { todos.splice(idx, 1); save(); };
+
+    row.append(box, words, remove);
+    return row;
+  }));
+
+  const remaining = todos.filter(t =&gt; !t.done).length;
+  doodle.window.setTitle(remaining ? `${remaining} left — My To-Do` : 'All done — My To-Do');
+}
+
+function save() {
+  doodle.storage.set('todos', todos);
+  draw();
+}
+
+$('#form').onsubmit = event =&gt; {
+  event.preventDefault();
+  const text = $('#text').value.trim();
+  if (!text) return;
+  todos.unshift({ text, done: false });
+  $('#text').value = '';
+  save();
+};
+
+draw();</code></pre>
+
+    <p>Notice a couple of nice details here. First, <code>doodle.storage</code> requires <em>no</em> permission in <code>doodle.json</code>: every app gets up to 25 MB of private JSON storage that stays on disk until the user removes the app. Second, we built DOM nodes with <code>textContent</code> rather than concatenating HTML strings—a good habit under a strict CSP, and if you ever do build HTML snippets, <code>esc()</code> from <code>/_doodle/ui.js</code> is right there. Third, because this app hasn’t declared <code>"network"</code> in <code>doodle.json</code>, DoodleOS runs it inside an offline Linux network namespace. Not “promises not to phone home”—physically cannot open a socket.</p>
+
+    <h2>4. Live-reloading: real sandbox vs. browser preview</h2>
+    <p>Leave <code>doodle-sdk run</code> open while you edit. Every time you hit save in VS Code or DoodleOS’s Text Editor, the view reloads automatically with your changes.</p>
+
+    <h3>On DoodleOS: <code>doodle-run --dev</code></h3>
+    <p>On DoodleOS itself, <code>doodle-sdk run</code> delegates to <code>doodle-run --dev</code>. Your app opens in a real GTK4 / Libadwaita window backed by WebKitGTK 6.0, with Web Inspector enabled so you can inspect the DOM, check console errors, and watch network requests. <code>doodle.app.dev</code> is set to <code>true</code> so you can guard debug helpers if you need to. You can also pass <code>doodle-sdk run --browser</code> on DoodleOS if you want to compare against the browser preview.</p>
+
+    <h3>On macOS, Windows, and other Linux distros</h3>
+    <p>Outside DoodleOS, <code>doodle-sdk run</code> starts a loopback-only server (bound strictly to your own computer) and opens a DoodleOS-styled window frame in your browser. It loads the same <code>/_doodle/ui.css</code> kit, exposes the same <code>window.doodle</code> API, enforces the same CSP and permission prompts, and adds a handy toolbar for toggling dark mode, large text, triggering your manifest’s keyboard shortcuts, and resetting storage to test a fresh install. Any violation that DoodleOS would reject shows up right in the preview banner.</p>
+
+    <p>Just keep one caveat in mind: your local Chrome, Firefox, or Safari is <em>not</em> WebKitGTK 6.0, and the browser preview is <em>not</em> the bubblewrap sandbox. Before you ship a public release, always open your package once on real DoodleOS—a virtual machine works fine—to catch subtle WebKit layout or CSS differences.</p>
+
+    <h2>5. Wiring in the on-device AI in ten lines</h2>
+    <p>One of the perks of building for DoodleOS is that you don’t need to manage API keys, billing tiers, or cloud proxies just to add an AI feature. DoodleOS runs a local model on the user’s machine, and your app talks to it through <code>doodle.ai</code>. Nothing you send leaves the computer, and your app can never see another app’s conversations.</p>
+
+    <p>First, declare the permission in <code>doodle.json</code> with a plain-English purpose string—that exact sentence is what the user reads the first time your app asks to use the AI:</p>
+
+<pre><code>"permissions": {
+  "ai": "Break a big task into three smaller steps on this computer"
+}</code></pre>
+
+    <p>Next, wire up the button in <code>app.js</code>. Always wrap AI calls in <code>try / catch</code>: the user might decline the permission, or they might not have downloaded a local model in <strong>Settings › AI</strong> yet. A good DoodleOS app degrades gracefully instead of crashing:</p>
+
+<pre><code>$('#steps').onclick = async () =&gt; {
+  const job = $('#text').value.trim();
+  if (!job) return;
+  $('#steps').disabled = true;
+  try {
+    const answer = await doodle.ai.ask(
+      `Break this into 3 short steps, one on each line, and nothing else: ${job}`
+    );
+    for (const line of answer.split('\n')) {
+      const clean = line.replace(/^[-*\d.)\s]+/, '').trim();
+      if (clean) todos.unshift({ text: clean, done: false });
+    }
+    $('#text').value = '';
+    save();
+  } catch (err) {
+    console.warn('AI unavailable:', err.message);
+  } finally {
+    $('#steps').disabled = false;
+  }
+};</code></pre>
+
+    <p>In the browser preview on macOS or Windows, <code>doodle.ai.ask()</code> returns a sample response by default so you can verify your UI flow without setting up a model. If you already run Ollama or another local OpenAI-compatible server, you can point the preview straight at it:</p>
+
+<pre><code>doodle-sdk run --ai http://localhost:11434/v1 --ai-model gemma3</code></pre>
+
+    <h2>6. Checking, signing, and packing your <code>.doodle</code> file</h2>
+    <p>When your app feels solid, run the three-command release pipeline. You don’t need a build server or a separate signing script—<code>pack</code> handles integrity hashing and Ed25519 signing in one pass:</p>
+
+<pre><code>doodle-sdk check
+doodle-sdk keygen
+doodle-sdk pack</code></pre>
+
+    <p>Here is what each step actually does under the hood:</p>
+    <ul>
+      <li><strong><code>doodle-sdk check</code></strong> validates <code>doodle.json</code>, checks that your icon meets size requirements, scans your HTML and JS for CSP violations (inline handlers, <code>eval</code>, remote scripts), and flags any reserved keyboard shortcuts.</li>
+      <li><strong><code>doodle-sdk keygen</code></strong> creates an Ed25519 keypair in <code>~/.config/doodle/developer/</code>. You only ever run this once. Your private key never leaves your computer; users see its short fingerprint (like <code>77A2 8EBE 89BC 62AA</code>) at install time.</li>
+      <li><strong><code>doodle-sdk pack</code></strong> walks your app folder (automatically skipping <code>.git</code>, <code>node_modules</code>, <code>__pycache__</code>, and hidden files), writes every file’s SHA-256 digest and byte size into <code>META-INF/CONTENTS</code>, signs that manifest with your Ed25519 key into <code>META-INF/SIGNATURE</code>, and emits <code>com.yourname.Todo-1.0.doodle</code> next to your project folder.</li>
+    </ul>
+
+    <div class="callout">
+      <strong>Back up <code>~/.config/doodle/developer/</code> right now</strong>
+      DoodleOS enforces strict developer key continuity: once a user installs version <code>1.0</code> of <code>com.yourname.Todo</code>, future updates are refused unless they are signed by the exact same Ed25519 key. Lose your key and you cannot ship updates to existing users. Copy that folder to an encrypted drive or USB stick before you share your first build.
+    </div>
+
+    <p>Before handing the file to anyone, run <code>doodle-sdk info ../com.yourname.Todo-1.0.doodle</code> to inspect the exact summary your users will see on the install screen—including <code>signature OK, all N files accounted for</code>. If the public notary is open, run <code>doodle-sdk notarize ../com.yourname.Todo-1.0.doodle</code> to staple a free, offline-verifiable <strong>Doodle Signature</strong> ticket inside the archive so users can open your app immediately without the extra one-time approval step in Settings. And remember: your apps are yours, and you’re free to distribute or sell them however you like.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/webkit-gtk4.html">Next: Why WebKit + GTK4 →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

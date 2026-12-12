@@ -97,10 +97,14 @@ KEY_NAMES = {"space": "space", "enter": "Return", "return": "Return", "tab": "Ta
 RESERVED_SHORTCUTS = {
     "W-space": "Search", "C-space": "Search", "W-a": "All apps", "F4": "All apps", "W-v": "Clipboard history", "W-c": "Control Center",
     "W-l": "Lock screen", "W-e": "Files", "W-t": "Terminal", "W-Return": "Terminal", "W-b": "Web browser", "W-comma": "Settings",
-    "W-p": "Print", "W-S-s": "Screenshot of an area", "Print": "Screenshot of the screen", "W-S-a": "Ask AI about the screen",
+    "W-p": "Print", "W-S-s": "Screenshot or recording", "Print": "Screenshot of the screen", "W-S-a": "Ask AI about the screen",
     "W-d": "Show desktop", "A-Tab": "Switch windows", "A-S-Tab": "Switch windows", "A-F4": "Close window", "W-q": "Close window",
     "W-m": "Minimize window", "W-Up": "Maximize window", "W-Left": "Window to left half", "W-Right": "Window to right half",
     "W-Down": "Window back to its size", "W-f": "Full screen", "W-plus": "Zoom in", "W-minus": "Zoom out",
+    "W-S-r": "Screen recording", "W-w": "Writing helper", "W-S-space": "Voice control", "W-z": "Window layouts", "W-Tab": "Workspaces",
+    **{f"W-A-{d}": "Window to a quarter" for d in ("Left", "Up", "Down", "Right")},
+    **{f"W-C-{d}": "Next workspace" for d in ("Left", "Right")}, **{f"W-C-S-{d}": "Move window to another workspace" for d in ("Left", "Right")},
+    **{f"W-{n}": "Workspaces" for n in range(1, 10)},
     **{f"C-A-F{n}": "Text consoles" for n in range(1, 13)}, "C-A-Delete": "Restart", "C-A-BackSpace": "Log out",
 }
 

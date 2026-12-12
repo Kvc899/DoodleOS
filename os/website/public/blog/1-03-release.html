@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoodleOS 1.03: What’s New &amp; How to Upgrade · DoodleOS Blog</title>
+<meta name="description" content="Wi-Fi fixed from the first boot, Dock polish, shared network folders, built-in printing, and fresh 1.03 images for Intel, AMD, and ARM64.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/1-03-release.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Everyone · Release 1.03</span>
+    <h1>DoodleOS 1.03: What’s New &amp; How to Upgrade</h1>
+    <div class="art-meta"><span>7 min read</span><span>·</span><span>12 December 2026</span><span>·</span><span>amd64 &amp; arm64</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">DoodleOS 1.03 is out, and let’s start with the elephant in the room: Wi-Fi works now. If you grabbed our very first 1.0 image yesterday, booted up a laptop, and stared at a network list that refused to connect to anything, that was on us. Here is what went wrong, what else landed in a busy forty-eight hours of releases, and how to get onto 1.03 cleanly.</p>
+
+    <h2>The honest story behind the Wi-Fi fix</h2>
+    <p>Shipping a brand-new operating system is a humbling business. You can test an image inside virtual machines for weeks, watch every installer screen glide past, verify the antivirus and the sandbox and the local AI, and still miss something painfully obvious the moment the ISO touches a real laptop on a kitchen table.</p>
+    <p>In DoodleOS 1.0, the underlying program responsible for actually joining Wi-Fi networks was missing from the system image. The desktop UI was there, the toggle was there, and wired Ethernet worked fine, which is why virtual-machine testing never flinched. On a real laptop with no cable plugged in, though, no computer could join a wireless network. That is a rough first impression, and we wanted it fixed immediately rather than swept under a polite release note.</p>
+    <p>In 1.03, Wi-Fi is fixed both as an in-place update and inside freshly built installation images. We also took the chance to sand down two paper cuts while we were in the network stack: the list of nearby Wi-Fi networks now populates on its own without needing a manual nudge, and if you mistype a network password, DoodleOS tells you plainly that the password was wrong instead of leaving you guessing whether the router died.</p>
+
+    <div class="callout">
+      <strong>Installed from the original 1.0 download?</strong>
+      Because 1.0 cannot join Wi-Fi on its own, that machine needs an internet connection once to pull down 1.03. Plug in an Ethernet cable—or connect an Android phone over USB and turn on <em>USB tethering</em>—then open <strong>Settings › Software Update</strong> and install the update. After that restart, Wi-Fi works normally.
+    </div>
+
+    <h2>Shared folders and Dock polish</h2>
+    <p>Once you are online, 1.03 adds a small feature that people who juggle more than one computer at home or work ask for almost immediately: <strong>Settings › Wi-Fi › Shared folders</strong>. If you have a NAS sitting in a closet, a desktop under your desk with a drive full of family photos, or a coworker’s shared directory on the local network, you do not need to memorize mount flags or edit configuration files. Open Shared folders, type the other computer’s IP address, and DoodleOS connects straight to it.</p>
+    <p>We also fixed an annoying visual snag in the Dock. Previously, the floating app labels that appear above icons when you hover over them could get clipped at the edges, especially on longer app names. Those labels now have proper breathing room and never get chopped off mid-word. It is a tiny detail, sure, but you look at your Dock a hundred times a day, and little scuffs like that add up.</p>
+
+    <h2>Catching up on 1.01 and 1.02: printing and global shortcuts</h2>
+    <p>Because DoodleOS 1.0, 1.01, 1.02, and 1.03 all shipped across December 11 and 12, most people upgrading today are actually jumping across several releases at once. Even if you only check the version number, there is a surprising amount of practical desktop work packed into those two intermediate updates.</p>
+
+    <h3>Printing that respects both your privacy and your ink</h3>
+    <p>DoodleOS 1.01 introduced first-class printing across the system. Press <kbd>Super</kbd> + <kbd>P</kbd> whenever you want to print whatever is in front of you, or open <strong>Settings › Printers</strong> to print a test page and check the queue of jobs waiting to come out. Most modern network and USB printers show up automatically without hunting for vendor driver discs.</p>
+    <p>Then 1.02 extended printing to native <code>.doodle</code> apps—with a twist that sums up how we think about desktop security. Apps made for DoodleOS can now call <code>doodle.print()</code> even when they have zero internet access, and they never get to see the list of printers installed on your computer. The operating system handles the print dialog on your behalf. Better still, if you are using a dark-themed app and hit print, DoodleOS switches it to its light look on the way to the printer so you do not accidentally dump half a cartridge of black ink turning a sheet of paper into charcoal.</p>
+
+    <h3>App shortcuts that play by the rules</h3>
+    <p>Version 1.01 also gave apps the ability to register their own keyboard shortcuts, including ones that work even when the app is closed. On most operating systems, global shortcuts turn into a quiet turf war where newly installed apps silently hijack keys you rely on. In DoodleOS, the system’s own shortcuts are protected, and if two apps try to claim the same key combination, DoodleOS pauses and lets you decide who gets it.</p>
+    <p>Rounding out the early post-1.0 fixes: dark mode wallpapers now render properly instead of looking washed out, Doodle Signatures opened so developers can have apps scanned and signed for free, and Doodle Antivirus now tells you explicitly if its virus definitions have not downloaded yet and automatically re-scans your files the moment they arrive.</p>
+
+    <h2>Fresh 1.03 downloads, public source, and SDK 1.0.2</h2>
+    <p>If you are doing a fresh install today, you do not need to install 1.0 and patch it. Both installation images have been rebuilt from scratch and published to GitHub Releases alongside their <code>.sha256</code> checksums:</p>
+    <ul>
+      <li><code>doodleos-1.03-amd64.iso</code> for Intel and AMD PCs and laptops (with or without Secure Boot).</li>
+      <li><code>doodleos-1.03-arm64.iso</code> for standard UEFI ARM64 hardware—Snapdragon laptops, Ampere workstations, and virtual machines on Apple-silicon Macs via UTM, Parallels, or VMware Fusion.</li>
+    </ul>
+    <p>If you use our no-USB installer scripts (<code>from-windows.ps1</code> on Windows or <code>from-linux.sh</code> on Linux), you do not need to change a thing; both scripts automatically fetch and verify 1.03 for your processor.</p>
+    <p>Behind the scenes, this release also marks a bigger milestone for anyone curious about how the system is put together: the full source code is public, all downloads now live on GitHub, and building a complete ISO from the public source works all the way through to the finish line (previously, a build from scratch stumbled right near the end). Alongside the OS, we published this documentation, the beginner’s coding guide, the hardware compatibility page, and <strong>SDK 1.0.2</strong> for macOS, Windows, and Linux—complete with browser preview, printing and shortcut support, shortcut validation in <code>check</code>, and GitHub issue reporting.</p>
+
+    <h2>How DoodleOS version numbers and updates work</h2>
+    <p>One quick note on the numbering, because it surprises people the first time they see it: DoodleOS always uses two digits after the decimal point. After <code>1.02</code> comes <code>1.03</code>; after <code>1.09</code> comes <code>1.10</code>. You do not need to track every minor bump manually, either. Once DoodleOS is installed, it pulls updates on its own, or you can trigger a check whenever you like in <strong>Settings › Software Update</strong>. When an update needs a reboot to finish, DoodleOS tells you plainly instead of ambushing you mid-sentence.</p>
+
+    <div class="callout">
+      <strong>Updates you can actually undo</strong>
+      Before applying any update, DoodleOS saves a snapshot of the system. If something ever feels off after upgrading, open <strong>Settings › Software Update › Undo last update</strong> and restart. Even if a computer refuses to boot at all, press <kbd>Esc</kbd> a few times (or hold <kbd>Shift</kbd>) during start-up and pick <strong>Undo last update</strong> from the boot menu. Your personal files and settings in your home folder are never touched either way.
+    </div>
+
+    <h2>How to upgrade or start fresh</h2>
+    <p>If you are already on DoodleOS 1.01 or 1.02, you are thirty seconds away from 1.03: open <strong>Settings › Software Update</strong>, click <strong>Check now</strong>, and restart when prompted. No USB stick, no wiping your drive, no reinstalling apps.</p>
+    <p>If you are brand new to DoodleOS, head to the <a href="/#download">Download section</a> on the home page to grab the 1.03 installer for your machine, check your laptop on the <a href="/hardware">Hardware page</a>, or read every line of what changed in the <a href="/docs/changelog">full changelog</a>. And if you hit a snag—especially on unusual Wi-Fi cards or laptops—please tell us on GitHub so 1.04 can be even better.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/switching-without-usb.html">Next: Switching Without a USB Stick →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

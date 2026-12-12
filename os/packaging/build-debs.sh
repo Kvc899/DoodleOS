@@ -102,6 +102,17 @@ import sys; sys.path.insert(0, '$OS/services/doodled')
 import session
 open('$D/etc/xdg/labwc/rc.xml', 'w').write(session.rc_xml())
 open('$D/etc/xdg/labwc/environment', 'w').write(session.environment())"
+# The sound "Check this computer" plays: two soft notes.
+mkdir -p "$D/usr/share/doodle/sounds"
+python3 - "$D/usr/share/doodle/sounds/test.wav" <<'PY'
+import math, struct, sys, wave
+w = wave.open(sys.argv[1], "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100); out = bytearray()
+for i in range(int(44100 * 1.3)):
+    t = i / 44100
+    v = sum(math.sin(2 * math.pi * f * (t - s)) * min(1, (t - s) * 80) * math.exp(-3.5 * (t - s)) for f, s in ((523.25, 0), (783.99, 0.28)) if t >= s)
+    out += struct.pack("<hh", *(int(9000 * v),) * 2)
+w.writeframes(bytes(out)); w.close()
+PY
 find "$D" -name __pycache__ -prune -exec rm -rf {} + ; find "$D" -name '*.pyc' -delete
 # What the system calls itself (About, boot menu). ID stays debian so apps and install scripts that
 # check for Debian keep working; DoodleOS is the variant (the os-release way to say "based on").
@@ -130,10 +141,11 @@ Priority: optional
 Depends: doodleos-core, cups, cups-client, cups-filters, avahi-daemon, ipp-usb, system-config-printer, nftables, unattended-upgrades, apparmor, systemd-timesyncd, python3, python3-cryptography, gir1.2-soup-3.0, python3-gi, python3-gi-cairo, python3-cairo, python3-pywayland, python3-cffi-backend, gir1.2-gtk-4.0, gir1.2-webkit-6.0, gir1.2-adw-1,
  gir1.2-gtk4layershell-1.0, libgtk4-layer-shell0, labwc, xwayland, greetd, cage, mako-notifier, gtklock, swayidle, wlopm, wlsunset,
  wl-clipboard, libxkbcommon0, grim, slurp, libnotify-bin, wlr-randr, brightnessctl, playerctl, mate-polkit, pkexec, polkitd, xdg-desktop-portal-wlr,
- xdg-desktop-portal-gtk, network-manager, bluez, pipewire, pipewire-pulse, wireplumber, libspa-0.2-bluetooth, power-profiles-daemon,
+ xdg-desktop-portal-gtk, network-manager, wpasupplicant, wireless-regdb, bluez, pipewire, pipewire-pulse, wireplumber, libspa-0.2-bluetooth, power-profiles-daemon,
  packagekit, packagekit-tools, flatpak, bubblewrap, btrfs-progs, fonts-inter, adwaita-icon-theme, dbus-user-session, libglib2.0-bin,
- desktop-file-utils, xdg-utils, systemd-zram-generator, plymouth, plymouth-themes, libgl1-mesa-dri, libegl-mesa0, libglx-mesa0, mesa-vulkan-drivers
-Recommends: wtype, nautilus, gnome-text-editor, loupe, showtime, papers, file-roller, gnome-disk-utility, gnome-calculator, foot,
+ desktop-file-utils, xdg-utils, systemd-zram-generator, plymouth, plymouth-themes, libgl1-mesa-dri, libegl-mesa0, libglx-mesa0, mesa-vulkan-drivers,
+ wf-recorder, pulseaudio-utils, pipewire-bin, pciutils, mesa-utils, udisks2, poppler-utils, python3-numpy, restic, efibootmgr, wtype
+Recommends: nautilus, gnome-text-editor, loupe, showtime, papers, file-roller, gnome-disk-utility, gnome-calculator, foot,
  chromium, chromium-l10n, gnome-snapshot, baobab, fonts-noto-core, fonts-noto-color-emoji, fonts-noto-cjk,
  gstreamer1.0-plugins-good, gstreamer1.0-libav, firmware-linux-free
 Description: DoodleOS desktop
@@ -208,6 +220,7 @@ echo "/etc/greetd/config.toml" > "$D/DEBIAN/conffiles"
 # "Undo last update": the early-boot part goes into the initramfs, the menu entry into grub.cfg
 printf 'activate-noawait update-initramfs\n' > "$D/DEBIAN/triggers"
 chmod 755 "$D/DEBIAN/preinst" "$D/DEBIAN/postinst" "$D/DEBIAN/postrm"
+find "$D" \( -name '._*' -o -name .DS_Store -o -name __pycache__ \) -prune -exec rm -rf {} +   # a Mac's leftovers
 dpkg-deb --root-owner-group -Zxz --build "$D" "$OUT/doodleos-desktop_${VERSION}_all.deb" >/dev/null
 
 # ------------------------------------------------------------------ doodleos-live
@@ -262,5 +275,6 @@ Depends: doodleos-desktop (= $VERSION), live-boot, live-config, live-config-syst
 Description: DoodleOS live session and installer
  Runs DoodleOS from a USB stick and installs it. Removed by the installer.
 EOF
+find "$L" \( -name '._*' -o -name .DS_Store -o -name __pycache__ \) -prune -exec rm -rf {} +   # a Mac's leftovers
 dpkg-deb --root-owner-group -Zxz --build "$L" "$OUT/doodleos-live_${VERSION}_all.deb" >/dev/null
 ls -la "$OUT"/*.deb

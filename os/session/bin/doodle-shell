@@ -64,12 +64,17 @@ def api(path):
     with urllib.request.urlopen(req, timeout=5) as r:
         return json.load(r)
 
+def dock_room(d):
+    """How tall the dock's strip is: an app's icon grows and lifts under the pointer and has its name above it. Anything
+    less cuts the name off. Clicks beside and above the dock still go to the windows below (its input region)."""
+    return int(int(d.get("size", 52)) * 1.15) + 70
+
 class Surface:
     """One layer-shell window holding one page."""
     first_view = None
 
-    def __init__(self, app, name, layer, anchors, monitor=None, height=None, exclusive=0, keyboard=LS.KeyboardMode.NONE, visible=True):
-        self.name, self.win = name, Gtk.Window(application=app)
+    def __init__(self, app, name, layer, anchors, monitor=None, height=None, exclusive=0, keyboard=LS.KeyboardMode.NONE, visible=True, query=""):
+        self.name, self.query, self.win = name, query, Gtk.Window(application=app)
         self.win.set_decorated(False)
         self.win.add_css_class("doodle-surface")
         LS.init_for_window(self.win)
@@ -87,7 +92,7 @@ class Surface:
         self.view = make_view()
         self.view.get_user_content_manager().connect("script-message-received::doodle", self.on_message)
         self.win.set_child(self.view)
-        self.view.load_uri(f"{BASE}/auth?t={TOKEN}&next=/surfaces/{name}.html")
+        self.view.load_uri(f"{BASE}/auth?t={TOKEN}&next={urllib.request.quote(f'/surfaces/{name}.html{query}', safe='/')}")
         self.win.set_visible(visible)
 
     def on_message(self, _ucm, value):
@@ -100,7 +105,7 @@ class Surface:
             global PORT, TOKEN, BASE
             PORT, TOKEN = wait_for_doodled()
             BASE = f"http://127.0.0.1:{PORT}"
-            self.view.load_uri(f"{BASE}/auth?t={TOKEN}&next=/surfaces/{self.name}.html")
+            self.view.load_uri(f"{BASE}/auth?t={TOKEN}&next={urllib.request.quote(f'/surfaces/{self.name}.html{self.query}', safe='/')}")
         elif t == "input":
             self.set_input(msg.get("rects") or [])
         elif t == "overlay" and self.name == "overlay":
@@ -109,10 +114,23 @@ class Surface:
             self.win.set_visible(show)
             if show:
                 self.view.grab_focus()
+                GLib.idle_add(self.tell_monitor)
         elif t == "exclusive":
             LS.set_exclusive_zone(self.win, int(msg.get("px", 0)))
         elif t == "height":
             self.win.set_default_size(1, int(msg["px"]))
+
+    def tell_monitor(self, tries=8):
+        """Where this surface's screen is in the whole desktop, so the capture toolbar can turn a drag into an area."""
+        surf = self.win.get_surface()
+        m = Gdk.Display.get_default().get_monitor_at_surface(surf) if surf else None
+        if not m and tries:
+            GLib.timeout_add(30, lambda: self.tell_monitor(tries - 1))
+        elif m:
+            g = m.get_geometry()
+            info = {"x": g.x, "y": g.y, "w": g.width, "h": g.height, "name": m.get_connector()}
+            self.view.evaluate_javascript(f"window.doodleMonitor = {json.dumps(info)}", -1, None, None, None, None, None)
+        return False
 
     def set_input(self, rects):
         """Clicks outside these rectangles go through to the windows below (used by the dock)."""
@@ -192,7 +210,8 @@ class Shell(Gtk.Application):
         for k, m in keys.items():
             if k not in self.per_monitor:
                 self.per_monitor[k] = [
-                    Surface(self, "background", LS.Layer.BACKGROUND, [E.TOP, E.BOTTOM, E.LEFT, E.RIGHT], monitor=m, exclusive=-1),
+                    Surface(self, "background", LS.Layer.BACKGROUND, [E.TOP, E.BOTTOM, E.LEFT, E.RIGHT], monitor=m, exclusive=-1,
+                            keyboard=LS.KeyboardMode.ON_DEMAND, query="?widgets=1" if m is mons[0] else ""),
                     Surface(self, "bar", LS.Layer.TOP, [E.TOP, E.LEFT, E.RIGHT], monitor=m, height=BAR_H, exclusive=BAR_H)]
         if mons and (not self.dock or self.dock_monitor not in mons):
             if self.dock:
@@ -209,12 +228,12 @@ class Shell(Gtk.Application):
             return {"size": 52, "autohide": False}
 
     def dock_height(self):
-        return int(self.dock_settings().get("size", 52)) + 44          # icon + padding + room for tooltips
+        return dock_room(self.dock_settings())
 
     def apply_dock(self):
         d = self.dock_settings()
         if self.dock:
-            self.dock.win.set_default_size(1, int(d.get("size", 52)) + 44)
+            self.dock.win.set_default_size(1, dock_room(d))
             LS.set_exclusive_zone(self.dock.win, 0 if d.get("autohide") else int(d.get("size", 52)) + 22)
         return False
 

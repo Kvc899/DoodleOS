@@ -421,6 +421,34 @@ fn main() {
             "off" => auto_updates(false),
             _ => die("auto-updates on|off"),
         },
+        "charge-limit" => {
+            // Some laptops can stop charging at 80%: the kernel has a file per battery for it. Kept for the next start too.
+            let v = match arg(&a, 1) {
+                "80" => "80",
+                "100" => "100",
+                _ => die("charge-limit 80|100"),
+            };
+            let mut found = false;
+            for e in std::fs::read_dir("/sys/class/power_supply").into_iter().flatten().flatten() {
+                let f = e.path().join("charge_control_end_threshold");
+                if e.file_name().to_string_lossy().starts_with("BAT") && f.exists() {
+                    if let Err(err) = std::fs::write(&f, v) {
+                        die(&format!("The battery didn't take it: {err}"));
+                    }
+                    found = true;
+                }
+            }
+            if !found {
+                die("This battery can't do that.");
+            }
+            let _ = std::fs::create_dir_all("/etc/tmpfiles.d");
+            let keep = "/etc/tmpfiles.d/doodleos-charge.conf";
+            let _ = if v == "80" {
+                std::fs::write(keep, "# Settings > Battery & Power > Stop charging at 80%\nw- /sys/class/power_supply/BAT*/charge_control_end_threshold - - - - 80\n")
+            } else {
+                std::fs::remove_file(keep)
+            };
+        }
         "av-update" => {
             // freshclam checks every few hours by itself; this asks it to check now.
             run("systemctl", &["restart", "clamav-freshclam.service"]);

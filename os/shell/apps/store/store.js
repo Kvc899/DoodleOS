@@ -84,9 +84,25 @@ async function route() {
 
 view.addEventListener('click', e => {
   const t = e.target.closest('[data-get],[data-open],[data-remove],[data-cat],[data-app]'); if (!t) return;
-  if (t.dataset.get) { e.stopPropagation(); jobs[t.dataset.get] = { state: 'running', pct: 0, action: 'install' }; refresh(t.dataset.get); api('store/install', { id: t.dataset.get }); return; }
+  if (t.dataset.get) {
+    e.stopPropagation();
+    const id = t.dataset.get;
+    jobs[id] = { state: 'running', pct: 0, action: 'install' };
+    refresh(id);
+    api('store/install', { id }).catch(err => { delete jobs[id]; refresh(id); alert(`Couldn’t install the app: ${err.message}`); });
+    return;
+  }
   if (t.dataset.open) { e.stopPropagation(); api('store/open', { id: t.dataset.open }); return; }
-  if (t.dataset.remove) { e.stopPropagation(); if (confirm('Remove this app? Its settings and files stay, in case you get it again.')) { jobs[t.dataset.remove] = { state: 'running', pct: 0, action: 'uninstall' }; refresh(t.dataset.remove); api('store/remove', { id: t.dataset.remove }); } return; }
+  if (t.dataset.remove) {
+    e.stopPropagation();
+    const id = t.dataset.remove;
+    if (confirm('Remove this app? Its settings and files stay, in case you get it again.')) {
+      jobs[id] = { state: 'running', pct: 0, action: 'uninstall' };
+      refresh(id);
+      api('store/remove', { id }).catch(err => { delete jobs[id]; refresh(id); alert(`Couldn’t remove the app: ${err.message}`); });
+    }
+    return;
+  }
   if (t.dataset.cat) location.hash = 'cat/' + t.dataset.cat;
   else if (t.dataset.app) location.hash = 'app/' + t.dataset.app;
 });

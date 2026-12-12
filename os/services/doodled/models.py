@@ -38,6 +38,13 @@ CATALOG = [
      "model": ("unsloth/gemma-4-31B-it-GGUF", "gemma-4-31B-it-IQ4_XS.gguf", 16_370_000_000),
      "vision": ("unsloth/gemma-4-31B-it-GGUF", "mmproj-BF16.gguf", 1_200_000_000)},
 ]
+# Small models for other things than talking, downloaded when the person turns the feature on (file search, voice).
+EXTRAS = [
+    {"id": "search", "name": "File search", "model": ("bartowski/granite-embedding-107m-multilingual-GGUF", "granite-embedding-107m-multilingual-Q8_0.gguf", 121_020_096)},
+    {"id": "voice", "name": "Voice", "model": ("ggerganov/whisper.cpp", "ggml-base-q5_1.bin", 59_707_625)},
+    {"id": "voice-better", "name": "Voice, more exact", "model": ("ggerganov/whisper.cpp", "ggml-small-q5_1.bin", 190_085_487)},
+]
+on_ready = []       # told the id of every model that has arrived
 _jobs = {}          # id -> {"done":bytes, "total":bytes, "state":"downloading|verifying|error|done", "error":..}
 _cancel = set()
 _lock = threading.Lock()
@@ -69,6 +76,19 @@ _RETRY_WAITS = (5, 15, 30, 60, 120, 300)
 
 def installed(m):
     return _path(m, "model").is_file()
+
+def _find(mid):
+    return next((x for x in CATALOG + EXTRAS if x["id"] == mid), None)
+
+def _bytes(m):
+    return sum(m[p][2] for p in ("model", "vision") if p in m)
+
+def extra(mid):
+    """{id, size, installed, path, job} of one of the small models."""
+    m = _find(mid)
+    job = _jobs.get(mid)
+    ok = installed(m) or (store.DEV and (job or {}).get("state") == "done")
+    return {"id": mid, "size": _bytes(m), "installed": ok, "path": str(_path(m, "model")) if ok else None, "job": dict(job) if job and job["state"] != "done" else None}
 
 def state():
     active = store.get("ai").get("model")
@@ -144,7 +164,7 @@ def _fetch(mid, repo, name, dest, done_before, total):
 
 def _download(m, activate):
     mid = m["id"]
-    total = m["model"][2] + m["vision"][2]
+    total = _bytes(m)
     _jobs[mid] = {"done": 0, "total": total, "state": "downloading", "error": None}
     try:
         _wanted(m).parent.mkdir(parents=True, exist_ok=True)
@@ -153,7 +173,7 @@ def _download(m, activate):
         pass
     try:
         got = 0
-        for part in ("model", "vision"):
+        for part in (p for p in ("model", "vision") if p in m):
             repo, name, _ = m[part]
             dest = _path(m, part)
             if dest.is_file():
@@ -172,7 +192,9 @@ def _download(m, activate):
                         time.sleep(1)
         _jobs[mid].update(state="done", done=total)
         _wanted(m).unlink(missing_ok=True)
-        if activate or not store.get("ai").get("model"):
+        for fn in on_ready:
+            fn(mid)
+        if m in CATALOG and (activate or not store.get("ai").get("model")):
             choose(mid)
     except InterruptedError:
         _jobs[mid].update(state="cancelled")
@@ -185,7 +207,7 @@ def _download(m, activate):
         store.broadcast({"type": "models"})
 
 def download(mid, activate=False):
-    m = next((x for x in CATALOG if x["id"] == mid), None)
+    m = _find(mid)
     if not m:
         raise KeyError(mid)
     with _lock:
@@ -204,7 +226,7 @@ def resume_unfinished():
     """Downloads cut short by a restart, a log-out or a long outage carry on by themselves."""
     if store.DEV:
         return
-    for m in CATALOG:
+    for m in CATALOG + EXTRAS:
         w = _wanted(m)
         if w.exists():
             try:
@@ -214,12 +236,13 @@ def resume_unfinished():
             download(m["id"], activate)
 
 def delete(mid):
-    m = next((x for x in CATALOG if x["id"] == mid), None)
+    m = _find(mid)
     if not m:
         raise KeyError(mid)
     cancel(mid)
-    for part in ("model", "vision"):
-        for p in (_path(m, part), _path(m, part).with_suffix(".gguf.part")):
+    for part in (p for p in ("model", "vision") if p in m):
+        f = _path(m, part)
+        for p in (f, f.with_suffix(f.suffix + ".part")):
             p.unlink(missing_ok=True)
     _wanted(m).unlink(missing_ok=True)
     _jobs.pop(mid, None)
@@ -237,7 +260,7 @@ def choose(mid):
 
 def _fake_download(m, activate):
     """Development only: pretend to download so the UI can be previewed."""
-    mid, total = m["id"], m["model"][2] + m["vision"][2]
+    mid, total = m["id"], _bytes(m)
     _jobs[mid] = {"done": 0, "total": total, "state": "downloading", "error": None}
     for i in range(1, 41):
         if mid in _cancel:
@@ -252,7 +275,7 @@ def _fake_download(m, activate):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(b"dev")
         _jobs[mid]["state"] = "done"
-        if activate or not store.get("ai").get("model"):
+        if m in CATALOG and (activate or not store.get("ai").get("model")):
             choose(mid)
     store.broadcast({"type": "model", "id": mid, "job": dict(_jobs[mid])})
     store.broadcast({"type": "models"})

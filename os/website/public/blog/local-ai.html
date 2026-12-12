@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private, Local AI Built Into the OS · DoodleOS Blog</title>
+<meta name="description" content="Optional on-device Gemma 4 models in DoodleOS: how to pick one for your RAM, use it in Spotlight, screenshots, and clipboard, and turn it completely off anytime.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/local-ai.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Everyone · Local AI</span>
+    <h1>Private, Local AI Built Into the OS</h1>
+    <div class="art-meta"><span>8 min read</span><span>·</span><span>100% on-device</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">Right now, “AI built into your operating system” usually means a glowing button you didn’t ask for, a cloud account you have to sign into, and a quiet nag whenever you try to turn it off. DoodleOS takes the opposite stance: our built-in AI is completely optional, runs locally on your own hardware using open-weight Gemma 4 models, works on an airplane with Wi-Fi turned off, and costs zero bytes of memory if you leave it switched off.</p>
+
+    <h2>Off until you want it—and genuinely gone if you remove it</h2>
+    <p>During your one-minute first-boot setup, DoodleOS asks if you want to download a local AI model. Right next to the models is a plain button that says <strong>Not now</strong>. Click it, and nothing downloads, nothing runs in the background, and nothing nags you later. Setup works completely offline and completely without AI.</p>
+    <p>Whenever you feel curious—a week later, or a year later—open <strong>Settings › AI</strong> and pick a model. If you try it and decide it isn’t for you, flip <strong>Settings › AI › Built-in AI</strong> off. Your Spotlight search, calculator, unit conversions, and timers keep working as usual. Want the disk space back too? Click the trash button next to the model to delete the weights completely. No registry hacks, no zombie background processes.</p>
+
+    <h2>Picking the right Gemma 4 model for your computer</h2>
+    <p>Every built-in model in DoodleOS is a member of Google’s <strong>Gemma 4</strong> family, released under the permissive Apache 2.0 license and downloaded directly from Hugging Face. When you open <strong>Settings › AI</strong>, DoodleOS looks at how much RAM your computer has and labels one model <strong>Recommended</strong> (or <em>Best for this computer</em> during first setup) so you do not have to guess. Here is the full lineup:</p>
+    <ul>
+      <li><strong>Gemma 4 E2B</strong> (2.8 GB download · 6 GB RAM): Built for smaller laptops and older machines. It is the fastest of the bunch and great for quick grammar fixes, short summaries, and everyday questions.</li>
+      <li><strong>Gemma 4 E4B</strong> (4.6 GB download · 8 GB RAM): The sweet spot for most laptops. Noticeably sharper reasoning than E2B while staying snappy on everyday hardware.</li>
+      <li><strong>Gemma 4 12B</strong> (7.0 GB download · 16 GB RAM): A clear step up in answer quality for longer writing, code explanations, and trickier questions.</li>
+      <li><strong>Gemma 4 26B-A4B</strong> (13.6 GB download · 24 GB RAM): Big-model quality that stays surprisingly quick, ideal if you have a roomy 24 GB machine.</li>
+      <li><strong>Gemma 4 31B</strong> (16.4 GB download · 32 GB RAM): The most capable model in the lineup—though to be candid, you will want a dedicated graphics card for it to feel genuinely responsive.</li>
+    </ul>
+    <p>Downloads are resilient by design: if your Wi-Fi drops halfway through a 7 GB download, or you close your laptop lid and restart later, DoodleOS picks up right where it left off and verifies the file’s integrity before using it. You can even keep more than one model installed—say, E2B for battery-saving travel days and 12B at your desk—and switch between them with a single click on <strong>Use</strong>.</p>
+
+    <h2>Three places where local AI actually saves you time</h2>
+    <p>We did not want a separate chat window bolted onto the side of your screen that you forget exists. Instead, the local AI shows up quietly in three places where you already work.</p>
+
+    <h3>1. Right inside Spotlight</h3>
+    <p>Press <kbd>Super</kbd> + <kbd>Space</kbd>, type a question—anything from “how do I split a PDF into individual pages?” to “rewrite this sentence so it sounds warmer”—and press <kbd>Tab</kbd>. The answer streams right inside Spotlight. Need to refine it? Keep typing to ask a follow-up question in the same thread, then copy the answer when it looks right. No browser tab, no login wall, no chat history sitting on somebody else’s server.</p>
+
+    <h3>2. Ask about anything on your screen</h3>
+    <p>Ever stared at a cryptic error message, a dense chart in a PDF, or a foreign-language menu in a screenshot and wished you could just point at it and ask “what does this mean?” Press <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd>, drag a box around that part of your screen, and type your question. To use this, turn on <strong>Settings › AI › Understand pictures and screenshots</strong>, which downloads a small extra vision component. Because the image is analyzed on your own machine, you can even ask questions about bank statements, medical forms, or private work drafts without uploading a screenshot to the cloud.</p>
+
+    <h3>3. One-click polish in Clipboard History</h3>
+    <p>Press <kbd>Super</kbd> + <kbd>V</kbd> to open your clipboard history. Whenever local AI is switched on, every copied text snippet gets three handy buttons right alongside it: <strong>summarize</strong> it, <strong>fix its spelling</strong>, or <strong>translate it to English</strong>. Copy a rambling five-paragraph email, hit <kbd>Super</kbd> + <kbd>V</kbd>, summarize it in seconds, and paste the clean version wherever you need it.</p>
+
+    <h2>How it handles memory—and the honest tradeoffs</h2>
+    <p>Running an AI model locally is not magic, and we would rather tell you the real tradeoffs up front than pretend a 4.6 GB file on a laptop behaves like a warehouse full of datacenter GPUs.</p>
+    <ul>
+      <li><strong>The first reply after a pause takes a moment:</strong> Because DoodleOS refuses to hog your RAM all day, the model goes to sleep when you are not using it. The first question after a break takes a few extra seconds while the model wakes back up; follow-up questions right after that are much quicker.</li>
+      <li><strong>Auto-sleep frees every megabyte:</strong> In <strong>Settings › AI</strong>, you control <strong>Free memory when idle after</strong>—1, 2, 5, or 15 minutes. Once that timer ticks down, the model unloads completely and returns all its memory to your browser and apps. Glance at the <strong>AI dot</strong> in the top bar anytime to see whether the model is running, asleep (zero memory used), or turned off.</li>
+      <li><strong>It can still be wrong:</strong> Local models are genuinely useful for drafting, summarizing, translating, brainstorming, and explaining concepts, and they never leak your data. They can still hallucinate facts, mix up dates, or sound confident while being mistaken. Always double-check anything high-stakes—health, money, or legal questions—with a source you actually trust.</li>
+    </ul>
+
+    <div class="callout">
+      <strong>Apps cannot use your AI behind your back</strong>
+      Other apps installed on DoodleOS can ask to use the same local AI—so a notes app or a writing tool can offer local summaries without shipping its own multi-gigabyte model. The first time an app asks, DoodleOS stops and asks your permission. Even if you say yes, that app can never see your Spotlight chats or conversations from other apps. You can review or revoke per-app access anytime in <strong>Settings › Privacy &amp; Security</strong>, or turn off <strong>Settings › AI › Let apps use the AI</strong> to block all apps at once.
+    </div>
+
+    <h2>A calmer way to live with AI on your computer</h2>
+    <p>The best part of having a local model built into the OS isn’t a flashy benchmark score—it is the quiet change in how you relate to it. You stop wondering whether pasting a rough journal entry or a draft contract into a prompt is a privacy mistake. You stop hitting usage limits or subscription paywalls. You can turn it on when it helps, put it to sleep in a minute when you need every gigabyte of RAM for a video editor, or delete it with one click if you want a completely traditional desktop.</p>
+    <p>To check every setting, model size, and privacy switch, read the <a href="/docs/guide/ai">AI guide</a> in the documentation—or press <kbd>Super</kbd> + <kbd>,</kbd>, click <strong>AI</strong>, and try it for yourself.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/existing-apps.html">Next: Opening Existing Apps →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

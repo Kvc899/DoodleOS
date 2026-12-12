@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -318,6 +319,30 @@ class InstallerPlanTests(unittest.TestCase):
                     self.plan(layout="us;x"), self.plan(encrypt=True, passphrase="short"), self.plan(full="A:B")):
             with self.assertRaises(self.m.Fail):
                 self.m.validate(bad)
+
+class NetworkTest(unittest.TestCase):
+    def test_share_address(self):
+        import system
+        for typed, uri in (("192.168.1.20", "smb://192.168.1.20/"), ("\\\\PC\\My Share", "smb://PC/My%20Share"), ("smb://nas.local", "smb://nas.local/"),
+                           ("ssh://me@10.0.0.2", "sftp://me@10.0.0.2/"), (" nas/Photos ", "smb://nas/Photos")):
+            self.assertEqual(system.share_uri(typed), uri)
+        for bad in ("", "two words", "javascript://x", "file:///etc"):
+            with self.assertRaises(system.Fail):
+                system.share_uri(bad)
+
+    def test_wrong_wifi_password_is_not_kept(self):
+        import system
+        calls, saved = [], []
+        def sh(*a, **k):
+            calls.append(a)
+            if "connect" in a:
+                saved.append("Home")
+                raise system.Fail("Error: Connection activation failed: (7) Secrets were required, but not provided.")
+            return ""
+        with mock.patch.object(system, "sh", sh), mock.patch.object(system, "wifi_saved", lambda: list(saved)), mock.patch.object(system, "wifi_get", lambda: {"networks": [{"ssid": "Home"}]}):
+            with self.assertRaisesRegex(system.Fail, "password"):
+                system.wifi_connect("Home", "wrong")
+        self.assertIn(("nmcli", "con", "delete", "id", "Home"), calls)
 
 if __name__ == "__main__":
     unittest.main()

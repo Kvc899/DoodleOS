@@ -27,6 +27,8 @@ Installing next to another system needs about 26 GB of **unpartitioned** space. 
 
 ## Wi-Fi doesn't work
 
+**Did you install from the 1.0 download?** Wi-Fi can't connect there: a program was missing. DoodleOS 1.03 fixes it. Get online once with a network cable, or connect an Android phone by USB and turn on USB tethering. Then open **Settings › Software Update**. You can also install again from the new download.
+
 1. Open **Settings › Wi-Fi**. Is it switched on? Some laptops also have a key or a switch for it.
 2. If it says *No Wi-Fi hardware found*, get online another way: a network cable, or your phone with USB tethering.
 3. Install all updates and restart.

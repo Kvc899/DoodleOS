@@ -42,14 +42,32 @@
   });
 
   // copy buttons
+  async function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(text); return true; } catch {}
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.className = 'skip';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
+    ta.remove();
+    return ok;
+  }
   $$('.copy').forEach(b => {
     const label = b.getAttribute('aria-label');
+    const origSvg = b.innerHTML;
+    const checkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
     b.addEventListener('click', async () => {
       const src = $('#' + b.dataset.copy);
+      if (!src) return;
       const text = [...src.childNodes].filter(n => n.nodeType === 3 || n.tagName !== 'BUTTON').map(n => n.textContent).join('').trim();
-      try { await navigator.clipboard.writeText(text); } catch { return; }
-      b.classList.add('done'); b.setAttribute('aria-label', 'Copied');
-      setTimeout(() => { b.classList.remove('done'); b.setAttribute('aria-label', label); }, 1600);
+      if (!(await copyText(text))) return;
+      b.classList.add('done'); b.innerHTML = checkSvg; b.setAttribute('aria-label', 'Copied');
+      setTimeout(() => { b.classList.remove('done'); b.innerHTML = origSvg; b.setAttribute('aria-label', label); }, 1600);
     });
   });
 

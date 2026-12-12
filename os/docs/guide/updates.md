@@ -35,7 +35,7 @@ In a [terminal](terminal.md):
 dpkg-query -W doodleos-desktop
 ```
 
-It prints something like `1.02.202612121130`: the version, and when it was built.
+It prints something like `1.03.202612121600`: the version, and when it was built.
 
 ## How it stays safe
 

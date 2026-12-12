@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When Something Feels Off: A Calm Troubleshooting Guide · DoodleOS Blog</title>
+<meta name="description" content="Quick, plain-English fixes for Wi-Fi, Bluetooth, audio, and misbehaving apps.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/troubleshooting-guide.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Everyone · Help</span>
+    <h1>When Something Feels Off: A Calm Troubleshooting Guide</h1>
+    <div class="art-meta"><span>9 min read</span><span>·</span><span>Quick fixes</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">Every computer has an off day. A monitor steals your audio over HDMI, a hotel Wi-Fi sign-in page refuses to pop up, or an app suddenly acts like it’s offline because you flipped its internet switch off two months ago and forgot. Before you spiral down a rabbit hole of ten-year-old forum posts, take a breath—most hiccups on DoodleOS have a plain-English fix that takes under a minute.</p>
+
+    <p>This guide walks through the real issues people actually run into, in the exact order worth trying. No jargon, no magic incantations, and honest answers about hardware edge cases when they come up.</p>
+
+    <h2>Wi-Fi won’t connect (or vanished completely)</h2>
+    <p>First, an honest heads-up if you installed from the original <strong>DoodleOS 1.0</strong> download: there was a missing helper in 1.0 that prevented Wi-Fi from connecting. <strong>DoodleOS 1.03</strong> fixed it completely. If you’re on 1.0, get online just once—plug in an Ethernet cable, or plug an Android phone in via USB and switch on <em>USB tethering</em>—then open <strong>Settings › Software Update</strong> and install updates. (You can also just reinstall from the current download.)</p>
+
+    <p>If you’re already up to date and Wi-Fi is still acting up, walk down this checklist:</p>
+
+    <ol>
+      <li><strong>Check the switches:</strong> Open <strong>Settings › Wi-Fi</strong> (or Control Center with <kbd>Super</kbd> + <kbd>C</kbd>) and make sure Wi-Fi is switched on. Don’t forget that many laptops have a physical airplane-mode key or side switch that turns the radio off at the hardware level.</li>
+      <li><strong>“No Wi-Fi hardware found”:</strong> Your wireless chip likely needs a newer kernel firmware package. Get online once with an Ethernet cable or phone USB tethering, install all updates in <strong>Settings › Software Update</strong>, and restart.</li>
+      <li><strong>Connected, but no internet:</strong> Click the trash icon next to the network to forget it, then join it fresh. If you’re at a hotel, café, or airport, open any regular website in your browser to trigger the captive sign-in page.</li>
+      <li><strong>Still no luck?</strong> Check your wireless card on the <a href="/hardware">DoodleOS hardware page</a>. A tiny subset of very obscure Wi-Fi chips lack Linux drivers; if yours is one of them, a cheap Linux-compatible USB Wi-Fi adapter is an easy, painless workaround.</li>
+    </ol>
+
+    <h2>No sound—or sound coming from the wrong place</h2>
+    <p>Nine times out of ten, “my audio broke” turns out to be a display or dock quietly hijacking the audio output. Plug in an HDMI monitor or a USB-C hub, and the system often routes sound to the monitor’s speakers (even if the monitor doesn’t actually have speakers!).</p>
+
+    <p>Open <strong>Settings › Sound</strong> (press <kbd>Super</kbd> + <kbd>,</kbd> and type <em>“sound”</em>). Check three things right away: pick your actual speakers or headset from the output list, confirm <em>Mute</em> isn’t toggled on, and if you had wired headphones plugged in earlier, unplug and re-seat them. The same page lets you verify your microphone input if someone on a call can’t hear you.</p>
+
+    <h2>An app won’t open—or says it’s offline</h2>
+    <p>DoodleOS takes security seriously, which means when an app refuses to open or can’t reach the internet, it’s often a deliberate protection doing its job rather than a bug. Match the symptom to the right fix:</p>
+
+    <ul>
+      <li><strong>“Can’t be opened yet”:</strong> That’s <strong>App Check</strong> holding a program whose maker couldn’t be verified automatically. If you trust where it came from, go to <strong>Settings › Privacy &amp; Security › App Check</strong> and click <strong>Open Anyway</strong>.</li>
+      <li><strong>“Wasn’t opened”:</strong> <strong>Doodle Antivirus</strong> flagged something inside the file and moved it to encrypted quarantine so it can’t run. Open <strong>Settings › Virus Protection</strong>. In almost every case, <strong>Erase for Good</strong> is the safest choice; only click <strong>Open Anyway</strong> if you are genuinely certain it’s a false positive.</li>
+      <li><strong>An app says “No internet” while your browser works fine:</strong> You probably turned off its network permission—or it’s a <code>.doodle</code> app that never declared internet access in the first place. Open <strong>Settings › Privacy &amp; Security</strong>, find the app under <strong>Apps made for DoodleOS</strong> or <strong>Programs you allowed</strong>, and check its internet switch.</li>
+      <li><strong>A Windows <code>.exe</code> launches, then nothing appears:</strong> Open <strong>Settings › Privacy &amp; Security › Programs you allowed</strong>, hit <strong>Reset</strong> for that program, launch it again, and this time turn on <em>The older display system (X11)</em>. Some older Windows apps won’t draw a window on pure Wayland without it.</li>
+      <li><strong>An App Store app crashes immediately:</strong> Check <strong>Settings › Software Update</strong> first; if it’s already current, open the App Store, remove the app, and reinstall it. Your settings stay intact.</li>
+    </ul>
+
+    <h2>The computer suddenly feels sluggish</h2>
+    <p>DoodleOS is lightweight by design, so if fans are spinning up and everything feels sticky, three culprits account for nearly every case:</p>
+
+    <ol>
+      <li><strong>An AI model that’s too big for your RAM:</strong> Running a large Gemma 4 model locally on a machine with modest memory will crowd out everything else. Open <strong>Settings › AI</strong> and switch to a smaller model—or turn the AI off temporarily when you’re doing heavy work.</li>
+      <li><strong>A nearly full disk:</strong> When storage gets down to the last couple of gigabytes, every operating system slows to a crawl. Open <strong>Settings › Storage</strong> and hit <strong>Scan</strong> to see what’s eating space, then empty the Trash, clear app caches, and click <strong>Remove unused app parts</strong> to sweep away leftover runtimes from uninstalled apps.</li>
+      <li><strong>Laptop power mode:</strong> If your laptop is stuck in <em>Battery saver</em>, performance is intentionally throttled. Open <strong>Settings › Battery &amp; Power</strong> and switch to <em>Balanced</em> or <em>Performance</em>.</li>
+    </ol>
+
+    <h2>The built-in AI isn’t answering</h2>
+    <p>Because the AI runs entirely on your own hardware, you don’t have to guess whether some distant cloud server is down. DoodleOS tells you straight up what’s missing:</p>
+
+    <ul>
+      <li><strong>“No AI model is installed yet”:</strong> Click <strong>Choose a model</strong> in <strong>Settings › AI</strong> and download a Gemma 4 size that fits your computer’s memory.</li>
+      <li><strong>“AI is turned off”:</strong> Flip the switch back on in <strong>Settings › AI</strong>.</li>
+      <li><strong>“The AI service is not running”:</strong> Log out and log back in—or give the computer a quick restart—to wake the local service back up.</li>
+    </ul>
+
+    <p>Also keep in mind that the model loads on your first request and goes back to sleep after a few idle minutes to free up RAM, so the very first reply after a quiet stretch naturally takes a few extra seconds.</p>
+
+    <h2>Startup, USB sticks, and black screens</h2>
+    <p>If your computer won’t boot from the DoodleOS USB stick during installation, try these steps in order: tap your PC’s boot-menu key right at power-on (usually <kbd>F12</kbd>, <kbd>F11</kbd>, <kbd>F9</kbd>, or <kbd>Esc</kbd>); rewrite the USB stick (in Rufus on Windows, choose <em>DD mode</em>) and try a different USB port; verify your download against the published SHA-256 checksum; and check your firmware settings (<kbd>F2</kbd> or <kbd>Del</kbd> at power-on) to allow the <em>Microsoft third-party UEFI CA</em> or turn Secure Boot off. Note that DoodleOS requires UEFI—very old PCs that only support Legacy/BIOS mode can’t boot it. And if you’re dual-booting next to Windows and the installer says there isn’t enough room, it needs about <strong>26 GB of unpartitioned space</strong> (shrink <code>C:</code> in Windows Disk Management, or let the Windows installer helper handle it).</p>
+
+    <p>What if DoodleOS is already installed and the screen stays black after power-on? First, give it a full minute—the very first boot after an install takes longer while setup finishes. Next, try another video cable or plug into your computer’s built-in display port if you have one. If the black screen started right after a system update, restart, tap <kbd>Esc</kbd> a few times, and select <strong>Undo last update</strong> to roll back cleanly. And be aware that <strong>NVIDIA</strong> graphics cards are the most likely to be fussy: DoodleOS includes the open-source <code>nouveau</code> driver rather than NVIDIA’s proprietary driver, so check the <a href="/hardware">hardware page</a> if you have a dedicated NVIDIA GPU.</p>
+
+    <h2>Printers, missing files, and forgotten passwords</h2>
+    <ul>
+      <li><strong>Printer isn’t showing up:</strong> Make sure the printer is powered on and connected to the same Wi-Fi network as your computer, or connect it with a USB cable. Most printers appear in <strong>Settings › Printers</strong> within a minute; if yours doesn’t, click <strong>Add a printer</strong> there.</li>
+      <li><strong>A file disappeared:</strong> Check <strong>Files › Trash</strong> first—and then check <strong>Settings › Virus Protection</strong>. If Doodle Antivirus spotted something suspicious in a newly downloaded file, it quietly moved it into quarantine.</li>
+      <li><strong>Forgot your password:</strong> If another administrator account exists on the computer, they can reset your login password in <strong>Settings › Users</strong>. However, if you turned on <strong>disk encryption</strong> when installing and forgot the disk unlock password, nobody can recover it—there is no backdoor, and the only way back in is reinstalling (which erases the disk).</li>
+    </ul>
+
+    <div class="callout">
+      <strong>Still stuck? Here’s how to get fast, helpful answers</strong>
+      Open an issue on <a href="%%SOURCE%%/issues" target="_blank" rel="noopener">GitHub</a> (or browse the <a href="/docs/troubleshooting">full Troubleshooting docs</a>). Include three things: what you did, what you expected, and what actually happened; your computer info from <strong>Settings › About</strong>; and your exact version from running <code>dpkg-query -W doodleos-desktop</code> in Terminal. A quick screenshot (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd>) helps enormously—just make sure to leave out passwords, email addresses, or anything private, since GitHub issues are public.
+    </div>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/doodle-json-manifest.html">Next: Anatomy of doodle.json (Dev) →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

@@ -10,6 +10,12 @@ A cable works by itself: plug it in.
 
 **No Wi-Fi hardware found?** See [Wi-Fi doesn't work](troubleshooting.md#wi-fi-doesnt-work).
 
+## Shared folders
+
+Open folders on a Windows PC, a Mac or a NAS in **Settings › Wi-Fi › Shared folders**. Type the other computer's IP address or name, such as `192.168.1.20`, and press **Connect**. The folder opens in Files, which asks for that computer's user name and password.
+
+You can also do it in Files, under **Network**, but there you need the full address: `smb://192.168.1.20`. With only the number, its Connect button stays grey.
+
 ## Bluetooth
 
 1. Put the device in pairing mode. Usually you hold its button until a light blinks.

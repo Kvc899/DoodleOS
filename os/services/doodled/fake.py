@@ -19,7 +19,7 @@ S = {
     "display": {"outputs": [{"name": "eDP-1", "label": "Built-in display", "enabled": True, "scale": 1.5, "transform": "normal", "x": 0, "y": 0, "builtin": True,
                              "modes": [{"w": 2560, "h": 1600, "hz": 60.0, "current": True, "preferred": True}, {"w": 1920, "h": 1200, "hz": 60.0, "current": False, "preferred": False}]}],
                 "brightness": 70, "night_light": False, "night_temp": 4000},
-    "power": {"batteries": [{"pct": 83, "status": "Discharging", "health": 94}], "profile": "balanced",
+    "power": {"batteries": [{"pct": 83, "status": "Discharging", "health": 94, "cycles": 112, "minutes": 312, "watts": 7.4, "limit": 100, "model": None}], "profile": "balanced",
               "profiles": ["power-saver", "balanced", "performance"]},
     "time": {"timezone": "Europe/Istanbul", "ntp": True, "synced": True,
              "zones": ["America/New_York", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Europe/Istanbul", "Asia/Tokyo", "Australia/Sydney", "UTC"]},
@@ -34,7 +34,7 @@ S = {
                               {"name": "Caches", "bytes": 0.9e9}, {"name": "Downloads", "bytes": 0.6e9}], "scanning": False},
     "updates": {"job": {"state": "done", "result": {"system": [{"name": "firefox-esr", "version": "140.6", "kind": "security"}], "apps": ["org.gimp.GIMP"], "count": 2}},
                 "install": None, "last_check": None, "undo": {"name": "2026-12-01_101500-before-update", "when": 1764584100}, "undo_job": None},
-    "about": {"name": "Alex's Laptop", "os": "DoodleOS 1.01", "version": "1.01", "kernel": "6.12.48", "arch": "x86_64",
+    "about": {"name": "Alex's Laptop", "os": "DoodleOS 2.0", "version": "2.0", "kernel": "6.12.48", "arch": "x86_64",
               "cpu": "AMD Ryzen 7 7840U", "cores": 16, "memory": 16e9, "model": "ThinkPad T14", "gpu": "AMD Radeon 780M"},
     "printers": {"printers": [{"id": "Office_Printer", "name": "Office Printer", "added": False, "chosen": True}, {"id": "Old_Laser", "name": "Old Laser", "added": True, "chosen": False}], "jobs": [], "ready": True, "manager": True},
     "defaults": {"current": {"browser": "chromium.desktop", "files": "org.gnome.Nautilus.desktop", "text": "org.gnome.TextEditor.desktop"},
@@ -64,6 +64,8 @@ def act(section, a, x):
     s = S.get(section)
     if section == "wifi":
         if a == "toggle": s["on"] = bool(x.get("on"))
+        if a == "open_share":
+            import system; system.share_uri(x.get("address", ""), x.get("kind", "smb"))
         if a == "connect":
             for n in s["networks"]:
                 n["connected"] = n["ssid"] == x["ssid"]

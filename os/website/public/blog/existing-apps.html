@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opening Your Existing Linux, Windows &amp; Mac Apps · DoodleOS Blog</title>
+<meta name="description" content="Double-click an .exe, AppImage, .deb, or Flatpak and let DoodleOS detect, translate, and sandbox it.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/existing-apps.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Everyone · Apps</span>
+    <h1>Opening Your Existing Linux, Windows &amp; Mac Apps</h1>
+    <div class="art-meta"><span>8 min read</span><span>·</span><span>doodle-open</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">Switching operating systems is rarely about the operating system itself. It’s about that one weird tax program from 2019, the vector editor you’ve spent five years building muscle memory in, or the small utility a colleague emailed you as a zip file. If moving to DoodleOS meant leaving all of that at the door, you’d probably keep dual-booting forever—or never switch at all.</p>
+
+    <p>That’s why DoodleOS takes a pragmatic view of software. Yes, we have our own app format (<code>.doodle</code>) and a built-in App Store backed by Flathub. But in the real world, software arrives in half a dozen different wrappers, and you shouldn’t need a computer science degree just to double-click a file you downloaded from a website. Underneath the desktop, DoodleOS uses a smart launcher called <code>doodle-open</code> to inspect what you’re opening, check it for safety, and put it in the right sandbox automatically.</p>
+
+    <h2>Start with the App Store (it saves you headaches)</h2>
+    <p>Before we get into double-clicking installers from the web, let’s get the honest recommendation out of the way: whenever an app exists in the DoodleOS App Store, grab it there first. The App Store pulls thousands of native Linux applications from <a href="https://flathub.org" target="_blank" rel="noopener">Flathub</a>—everything from Firefox, Obsidian, and LibreOffice to GIMP, Blender, VLC, Spotify, and Discord.</p>
+
+    <p>Why does that matter? Three reasons. First, every App Store app runs inside a Flatpak sandbox by default, separated from the rest of your system. Second, it appears in Launchpad (<kbd>Super</kbd> + <kbd>A</kbd>) and Spotlight (<kbd>Super</kbd> + <kbd>Space</kbd>) the moment it finishes installing, and it opens straight away without extra prompts. Third, updates are handled in one place alongside the rest of your computer in <strong>Settings › Software Update</strong>, instead of twenty different apps nagging you with their own pop-up updaters.</p>
+
+    <p>Removing an App Store app is just as tidy: open the App Store, switch to <strong>Installed</strong>, and press <strong>Remove</strong>. DoodleOS leaves your personal settings and saved files behind in case you decide to reinstall it later. If you’re reclaiming disk space and want to sweep out shared runtimes that no installed app needs anymore, head to <strong>Settings › Storage › Remove unused app parts</strong>.</p>
+
+    <h2>One double-click, six different formats</h2>
+    <p>Of course, not everything lives on Flathub. Sometimes a developer only offers a download button on their homepage, or a hardware maker gives you a Windows installer on a support page. Here is what actually happens when you double-click each kind of program file in DoodleOS:</p>
+
+    <ul>
+      <li><strong><code>.doodle</code> (Apps made for DoodleOS):</strong> A single signed file built with the DoodleOS SDK. Before it installs, DoodleOS shows you who made it (and whether that identity can be verified), every permission it asks for along with the developer’s plain-English reason, what data it says it collects, and any global keyboard shortcuts it wants to register. An app that doesn’t ask for internet access can’t touch the network at all—enforced by the Linux kernel, not a pinky promise.</li>
+      <li><strong><code>.flatpak</code> and <code>.flatpakref</code>:</strong> Flatpak bundles and reference files from outside the App Store. DoodleOS asks for confirmation and installs them cleanly into the same sandboxed environment as App Store apps.</li>
+      <li><strong><code>.deb</code> (Debian packages):</strong> Because DoodleOS is built on <strong>Debian 13 (“trixie”)</strong>, standard Debian packages work natively. Double-click the file and DoodleOS asks before installing it—or, if you prefer the terminal, run <code>sudo apt install ./your-app.deb</code>. Just make sure you download the build for <strong>Debian 13</strong> (and the right processor architecture, <code>amd64</code> for Intel/AMD PCs or <code>arm64</code> for ARM machines).</li>
+      <li><strong><code>.AppImage</code> and standalone Linux binaries:</strong> Portable Linux apps that don’t need an installer. Instead of letting a random downloaded binary run wild with full access to your home folder, DoodleOS scans it with Doodle Antivirus, holds it at <strong>App Check</strong> until you approve it, and then runs it inside an isolated <code>bubblewrap</code> sandbox.</li>
+      <li><strong><code>.exe</code> and <code>.msi</code> (Windows programs):</strong> Scanned, checked, and run through Wine—the Windows compatibility translator—inside its own sandboxed environment with per-program permission toggles.</li>
+      <li><strong><code>.app</code> (Mac programs):</strong> Experimental support. Let’s be completely upfront here: most graphical Mac apps with windows will not work on Linux today, because macOS’s UI frameworks are tightly tied to Apple’s OS. Simple command-line tools occasionally run, but if you’re coming from a Mac, you’ll have a much better time finding the Linux version in the App Store or running the Windows build if one exists.</li>
+    </ul>
+
+    <h2>How Windows <code>.exe</code> files actually work here</h2>
+    <p>A lot of Linux distributions leave you to figure out Wine on your own—hunting down prefixes, wrestling with terminal commands, and wondering why a small utility suddenly has read access to your entire home directory. DoodleOS tries to make this feel boring in the best way possible.</p>
+
+    <p>You don’t carry Wine around on your disk if you never use it. The very first time you double-click a Windows <code>.exe</code> or <code>.msi</code>, DoodleOS notices what it is and offers to download the Windows translator from Debian’s servers. Once Wine is ready, DoodleOS doesn’t just blindly launch the program—it asks you what that specific program is allowed to touch:</p>
+
+    <ul>
+      <li><strong>Your Documents folder (On by default):</strong> Leave this on if the program needs to open or save your files. Turn it off for a standalone tool that has no business peeking at your documents.</li>
+      <li><strong>The internet (Off by default):</strong> Turn this on only if the program actually needs to sign in, sync, or download updates. Plenty of older Windows utilities work happily offline, and keeping the switch off guarantees they stay quiet.</li>
+      <li><strong>Microphone and camera (Off by default):</strong> Only enable this for voice chat, recording, or video tools.</li>
+      <li><strong>The older display system, X11 (Off by default):</strong> DoodleOS is a Wayland desktop. Most Windows apps translate fine without legacy X11 access, so this stays off unless a program launches and shows no window at all.</li>
+    </ul>
+
+    <p>Changed your mind later? You’re never locked into your first answer. Open <strong>Settings › Privacy &amp; Security › Programs you allowed</strong> to inspect or change what a Windows program can use, or hit <strong>Reset</strong> so DoodleOS asks you fresh the next time you open it. If you want to download Wine in advance, remove it to save space, or tell DoodleOS to ask every single time you launch a foreign program, you’ll find those switches in <strong>Settings › Windows &amp; Mac Apps</strong>.</p>
+
+    <div class="callout">
+      <strong>An honest note on Windows compatibility</strong>
+      Wine is remarkably capable, and thousands of everyday utilities, creative tools, and older desktop apps run smoothly. That said, not every Windows program works. Software that installs its own Windows kernel drivers—like certain hardware flashing tools, proprietary VPN clients, or specialized audio-interface suites—usually won’t run through Wine. Always check the App Store first; you’d be surprised how many big-name apps already ship a native Linux version.
+    </div>
+
+    <h2>What about PC games?</h2>
+    <p>If you want to play Windows games, don’t double-click game installers through standalone Wine. Instead, open the App Store and install <strong>Steam</strong>. Steam includes <strong>Proton</strong>, Valve’s heavily tuned compatibility layer for Windows games, and it handles graphics translation, controller mapping, and per-game tweaks automatically. A huge chunk of the modern Steam library—from indie favorites to big single-player RPGs—runs right out of the box.</p>
+
+    <p>The one glaring exception on Linux is competitive multiplayer games that rely on Windows kernel-level anti-cheat—titles like <strong>Fortnite</strong> and <strong>Valorant</strong>. Those anti-cheat systems intentionally block Linux at the driver level, and there isn’t a safe workaround. In fact, if you search for Fortnite or Valorant in DoodleOS Spotlight, it won’t waste your time: it tells you straight up that the game can’t run natively and points you toward cloud gaming in your browser instead.</p>
+
+    <h2>Meeting App Check: “Can’t be opened yet”</h2>
+    <p>The first time you download an <code>.AppImage</code>, a <code>.exe</code>, or an unsigned <code>.doodle</code> file from a random website and double-click it, DoodleOS will pause and tell you the program <em>“Can’t be opened yet.”</em> That isn’t an error or a crash—it’s <strong>App Check</strong> doing its job.</p>
+
+    <p>Here is the rule DoodleOS follows. Apps from the App Store, <code>.doodle</code> apps carrying a verified <strong>Doodle Signature</strong> (notarized after passing automated security and YARA checks), and apps signed by a developer that you, your school, or your company explicitly trust open right away. Everything else gets scanned by Doodle Antivirus first (using ClamAV’s 3.6+ million signatures plus DoodleOS’s own heuristics for tricks like an executable disguised as a PDF), and then waits for your deliberate okay.</p>
+
+    <p>If you know where the file came from and you trust it, approving it takes ten seconds:</p>
+
+    <ol>
+      <li>Open <strong>Settings › Privacy &amp; Security</strong> (or press <kbd>Super</kbd> + <kbd>,</kbd> and search <em>“app check”</em>).</li>
+      <li>Find the program listed under <strong>App Check</strong>.</li>
+      <li>Click <strong>Open Anyway</strong>.</li>
+    </ol>
+
+    <p>DoodleOS remembers your decision for <em>that exact file</em>. If the file changes by even a single byte later—say, you download a new version or something tampers with it—DoodleOS asks again. (For signed <code>.doodle</code> apps, updates signed with the same developer’s Ed25519 key open smoothly once you’ve approved them.) And if a file ever triggers the antivirus instead of App Check, DoodleOS quarantines it in encrypted form so it can’t be run by accident, and lets you permanently delete it in <strong>Settings › Virus Protection</strong>.</p>
+
+    <h2>Making your favorite apps the default</h2>
+    <p>Once you’ve installed your preferred browser, PDF reader, or media player—whether it came from Flathub, a Debian 13 <code>.deb</code>, or a <code>.doodle</code> package—you’ll want links and files to open in it automatically. Head to <strong>Settings › Default Apps</strong>. From one clean screen, you can choose what handles web links, email, folders, text files, pictures, videos, music, and PDFs. DoodleOS ships with Chromium out of the box, for example, but the moment you install Firefox or another browser, it shows up right next to Chromium in <strong>Settings › Default Apps › Browser</strong>.</p>
+
+    <div class="callout">
+      <strong>A quick tip for Linux app developers</strong>
+      DoodleOS runs ordinary Linux desktop apps on Wayland across both <code>x86_64</code> and <code>aarch64</code>. If you’re shipping an Electron or Chromium-based app, pass <code>--ozone-platform=wayland</code> (or <code>--ozone-platform-hint=auto</code>) so it renders razor-sharp on scaled displays instead of blurring through XWayland, and match your Wayland <code>app_id</code> to your <code>.desktop</code> file name so the Dock tracks your windows properly.
+    </div>
+
+    <h2>The best app is the one that lets you get work done</h2>
+    <p>An operating system shouldn’t lecture you about software purity when you just need to open a spreadsheet or run a tool your office depends on. By combining Flathub’s native catalog, Debian 13’s package ecosystem, on-demand Wine translation, and automatic sandboxing under one double-click, DoodleOS lets you bring your existing toolkit with you—while quietly raising the safety floor underneath every single program you run.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/capability-sandbox.html">Next: Capability Sandbox (Dev) →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blog · DoodleOS</title>
+<meta name="description" content="Stories, plain-English guides, and developer deep dives for DoodleOS.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/">
+<meta property="og:title" content="Blog · DoodleOS">
+<meta property="og:description" content="Stories, plain-English guides, and developer deep dives for DoodleOS.">
+<meta property="og:image" content="%%SITE%%/img/og.jpg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="DoodleOS home"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a>
+    <nav aria-label="Site">
+      <a href="/#spotlight">Features</a>
+      <a href="/#security">Security</a>
+      <a href="/#ai">AI</a>
+      <a href="/#install">Install</a>
+      <a href="/docs/">Docs</a>
+      <a href="/blog/" aria-current="true">Blog</a>
+      <a href="%%DEV%%/" class="ext">Developers</a>
+    </nav>
+    <a class="gh" href="%%SOURCE%%" target="_blank" rel="noopener" aria-label="DoodleOS on GitHub" title="DoodleOS on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+    <a class="btn sun small" href="/#download">Download</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="blog-hero">
+    <div class="wrap">
+      <span class="eyebrow">DoodleOS Journal</span>
+      <h1>Stories, guides &amp; deep dives</h1>
+      <p class="lead">Plain-English guides for everyday people, alongside architecture and SDK notes for developers building on DoodleOS.</p>
+      <div class="blog-tabs" role="tablist" aria-label="Filter articles">
+        <button class="blog-tab on" data-filter="all" role="tab" aria-selected="true">All articles</button>
+        <button class="blog-tab" data-filter="everyone" role="tab" aria-selected="false">For Everyone</button>
+        <button class="blog-tab" data-filter="dev" role="tab" aria-selected="false">For Developers</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <a class="feat" href="/blog/1-03-release.html" data-group="everyone">
+      <div>
+        <span class="pill">Featured · Release 1.03</span>
+        <h2>DoodleOS 1.03: What’s New &amp; How to Upgrade</h2>
+        <p>Fresh installation images for Intel, AMD, and ARM64, smoother automatic updates, and SDK 1.0.3—ready to download or update in place.</p>
+        <span class="btn ghost small">Read the release notes →</span>
+      </div>
+      <div class="feat-side">
+        <div class="stat"><span>Current release</span><strong>1.03</strong></div>
+        <div class="stat"><span>Architectures</span><strong>amd64 &amp; arm64</strong></div>
+        <div class="stat"><span>Base system</span><strong>Debian 13</strong></div>
+        <div class="stat"><span>USB stick required?</span><strong>No</strong></div>
+      </div>
+    </a>
+  </div>
+
+  <section class="blog-sec" id="everyone" data-group="everyone">
+    <div class="wrap">
+      <div class="blog-sec-head">
+        <h2>For Everyone</h2>
+        <p>Getting started, staying safe, and making your computer feel effortless.</p>
+      </div>
+      <div class="blog-grid">
+        <a class="bcard" href="/blog/switching-without-usb.html">
+          <span class="tag">Getting Started</span>
+          <h3>Switching from Windows or macOS Without a USB Stick</h3>
+          <p>How DoodleOS installs straight from your current desktop—no flashing tools, no BIOS guesswork, and clear choices for keeping your files.</p>
+          <div class="meta"><span>8 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard" href="/blog/staying-safe.html">
+          <span class="tag">Privacy &amp; Safety</span>
+          <h3>How DoodleOS Keeps You Safe Without Slowing Down Your PC</h3>
+          <p>Why traditional antivirus slows down your machine, and how sandboxes, Doodle Antivirus, and App Check stop trouble before it starts.</p>
+          <div class="meta"><span>8 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard" href="/blog/getting-around.html">
+          <span class="tag">Tips</span>
+          <h3>Spotlight Search, Dock &amp; Settings: Getting Around in 2 Minutes</h3>
+          <p>Super + Space to find any app, file, or setting—plus Clipboard History, Control Center, and Appearance themes across every app.</p>
+          <div class="meta"><span>8 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard" href="/blog/local-ai.html">
+          <span class="tag">Local AI</span>
+          <h3>Private, Local AI Built Into the OS</h3>
+          <p>Gemma 4 running on your own hardware—Spotlight Q&amp;A, screen questions, clipboard writing tools, and automatic RAM unloading.</p>
+          <div class="meta"><span>8 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard" href="/blog/existing-apps.html">
+          <span class="tag">Apps</span>
+          <h3>Opening Your Existing Linux, Windows &amp; Mac Apps</h3>
+          <p>Double-click an .exe, AppImage, .deb, or Flatpak and let DoodleOS detect, translate, and sandbox it automatically.</p>
+          <div class="meta"><span>8 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard" href="/blog/keyboard-shortcuts.html">
+          <span class="tag">Tips</span>
+          <h3>Master DoodleOS with 10 Keyboard Shortcuts</h3>
+          <p>Move faster without memorizing a manual—Spotlight, half-screen snapping, printing, clipboard history, and quick screenshots.</p>
+          <div class="meta"><span>7 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard" href="/blog/updates-and-rollbacks.html">
+          <span class="tag">Reliability</span>
+          <h3>Updates You Can Actually Undo</h3>
+          <p>Why DoodleOS updates never hijack your reboot—and how you can roll back at boot if anything ever feels off.</p>
+          <div class="meta"><span>7 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard" href="/blog/troubleshooting-guide.html">
+          <span class="tag">Help</span>
+          <h3>When Something Feels Off: A Calm Troubleshooting Guide</h3>
+          <p>Quick, plain-English fixes for Wi-Fi, Bluetooth, audio output, printers, and apps that say “No internet”.</p>
+          <div class="meta"><span>9 min read</span><span>Read →</span></div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="blog-sec" id="developers" data-group="dev">
+    <div class="wrap">
+      <div class="blog-sec-head">
+        <h2>For Developers</h2>
+        <p>Sandboxing internals, IPC design, and building apps with the DoodleOS SDK.</p>
+      </div>
+      <div class="blog-grid">
+        <a class="bcard dev" href="/blog/capability-sandbox.html">
+          <span class="tag">Security</span>
+          <h3>Inside DoodleOS’s Capability Sandbox (bwrap + doodled)</h3>
+          <p>How WebKit bubblewrap, kernel network namespaces, and doodled’s Unix socket permission prompts isolate untrusted app code.</p>
+          <div class="meta"><span>9 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard dev" href="/blog/first-sdk-app.html">
+          <span class="tag">SDK 1.03</span>
+          <h3>Building Your First App with the DoodleOS SDK</h3>
+          <p>From doodle.json and live-reloading with doodle-run --dev to Ed25519-signed .doodle packages with per-file SHA-256 verification.</p>
+          <div class="meta"><span>8 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard dev" href="/blog/webkit-gtk4.html">
+          <span class="tag">Architecture</span>
+          <h3>Why DoodleOS Uses WebKit + GTK4/Libadwaita</h3>
+          <p>The engineering tradeoffs behind doodle-app://, strict CSP injection, native dialogs, and bridge.js.</p>
+          <div class="meta"><span>8 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard dev" href="/blog/doodle-json-manifest.html">
+          <span class="tag">Manifest</span>
+          <h3>The Anatomy of doodle.json: Permissions, CSP &amp; Window Chrome</h3>
+          <p>Everything you can declare in doodle.json—and why DoodleOS validates every field before your app boots.</p>
+          <div class="meta"><span>8 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard dev" href="/blog/window-doodle-api.html">
+          <span class="tag">API</span>
+          <h3>Talking to the OS: Files, Clipboard, AI &amp; Print via window.doodle</h3>
+          <p>A practical tour of window.doodle—the async JavaScript bridge to native files, storage, look, print, and local AI.</p>
+          <div class="meta"><span>9 min read</span><span>Read →</span></div>
+        </a>
+        <a class="bcard dev" href="/blog/signing-and-notarizing.html">
+          <span class="tag">Distribution</span>
+          <h3>Ed25519 Signing, Key Continuity &amp; Shipping .doodle Packages</h3>
+          <p>How DoodleOS verifies every .doodle archive, prevents zip-slip, and protects users from key-swap attacks.</p>
+          <div class="meta"><span>8 min read</span><span>Read →</span></div>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a>
+      <p class="about">A friendly, free operating system built on Debian 13.</p>
+    </div>
+    <div><h4>Get it</h4><ul><li><a href="/#download">Download</a></li><li><a href="/docs/install">Install guide</a></li><li><a href="/hardware">Will it work on my computer?</a></li><li><a href="/docs/changelog">What’s new</a></li></ul></div>
+    <div><h4>Learn</h4><ul><li><a href="/docs/">Documentation</a></li><li><a href="/blog/">Blog</a></li><li><a href="%%DEV%%/">Developers</a></li><li><a href="%%SOURCE%%" target="_blank" rel="noopener">Source code on GitHub</a></li></ul></div>
+  </div>
+</footer>
+<script>
+document.querySelectorAll('.blog-tab').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.blog-tab').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-selected','false')});
+    btn.classList.add('on');btn.setAttribute('aria-selected','true');
+    const f=btn.dataset.filter;
+    document.querySelectorAll('[data-group]').forEach(el=>{
+      el.classList.toggle('is-hidden', f!=='all' && el.dataset.group!==f);
+    });
+  });
+});
+</script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Updates You Can Actually Undo · DoodleOS Blog</title>
+<meta name="description" content="Why DoodleOS updates never hijack your reboot—and how you can roll back if anything feels off.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/updates-and-rollbacks.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Everyone · Reliability</span>
+    <h1>Updates You Can Actually Undo</h1>
+    <div class="art-meta"><span>7 min read</span><span>·</span><span>Zero-stress updates</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">Almost everyone has a horror story about a software update. Maybe you were five minutes away from a presentation when your laptop decided <em>right now</em> was the moment to spend twenty minutes spinning at “37% complete—do not turn off your PC.” Or maybe you clicked “Update” on a Sunday night, rebooted on Monday morning, and suddenly your Wi-Fi or external monitor refused to wake up.</p>
+
+    <p>That kind of anxiety is why so many people click “Remind me tomorrow” for six months straight—which is terrible for security, and honestly completely understandable. If updating your computer feels like pulling a slot-machine lever with no undo button, of course you’re going to put it off. DoodleOS is built around a simpler idea: updates should stay out of your way while you’re working, cover your whole system in one place, and always give you a clean way back if something ever misbehaves on your specific hardware.</p>
+
+    <h2>One button for everything, on your schedule</h2>
+    <p>On a lot of desktops, staying up to date is a scavenger hunt. One window updates the operating system, another tool updates your browser, a third updates your creative apps, and half a dozen programs pop up their own nag banners whenever you open them.</p>
+
+    <p>In DoodleOS, open <strong>Settings › Software Update</strong> (or press <kbd>Super</kbd> + <kbd>,</kbd> and type <em>“update”</em>). Press <strong>Check now</strong>, and if anything is ready, press <strong>Update now</strong>. That single page handles three things together:</p>
+
+    <ul>
+      <li><strong>DoodleOS itself:</strong> The desktop shell, Settings, Spotlight, built-in tools, and security improvements.</li>
+      <li><strong>Debian 13 (“trixie”):</strong> The underlying Linux kernel, hardware firmware, libraries, and system packages.</li>
+      <li><strong>Your App Store apps:</strong> All the Flatpak applications you installed from Flathub.</li>
+    </ul>
+
+    <p>When an update needs a restart to finish swapping in core system pieces, DoodleOS tells you plainly and waits for you. It won’t hijack your screen in the middle of a call or force a reboot while you’re stepping away for lunch. And once DoodleOS is installed on your computer, you never need to download a fresh ISO file to get a newer release—the ISO is strictly for installing on a new machine, while installed computers receive every improvement through Software Update.</p>
+
+    <h2>Automatic security fixes—quietly, with a safety net</h2>
+    <p>Waiting for you to remember to click a button is fine for new features, but critical security patches shouldn’t sit around for weeks. By default, DoodleOS installs security fixes and DoodleOS’s own updates automatically in the background, usually within a day of release.</p>
+
+    <p>Crucially, automatic updates follow the exact same safety rules as manual ones: <strong>before</strong> applying an update, DoodleOS saves a copy of your working system. If you prefer to review every single update by hand—say, on a metered cellular connection or a dedicated audio workstation you never want changing unexpectedly—you can turn automatic updates off in <strong>Settings › Privacy &amp; Security</strong>.</p>
+
+    <div class="callout">
+      <strong>Built on Debian 13 (“trixie”)</strong>
+      Underneath DoodleOS’s friendly shell sits Debian 13, one of the most battle-tested Linux foundations in the world. That means you get timely security patches without the constant “rolling release” churn that breaks workflows every Tuesday morning.
+    </div>
+
+    <h2>How “Undo last update” works (in two different scenarios)</h2>
+    <p>Realistically, no operating system vendor on Earth can test every single update against every laptop motherboard, Wi-Fi chipset, USB dock, and monitor ever manufactured. Even with careful testing, a new kernel driver or graphics library can occasionally disagree with one particular machine. The difference is what happens next.</p>
+
+    <p>Because DoodleOS takes a snapshot of the system before each update, you have two ways to roll back—depending on how bad the hiccup is.</p>
+
+    <h3>Scenario A: Your computer starts up, but something feels off</h3>
+    <p>Maybe Bluetooth headphones started crackling after yesterday’s update, or an app you rely on suddenly behaves strangely. You don’t need to dig through forums or run recovery commands:</p>
+
+    <ol>
+      <li>Open <strong>Settings › Software Update</strong>.</li>
+      <li>Under <strong>Undo last update</strong>, press <strong>Undo…</strong></li>
+      <li>Restart your computer when prompted.</li>
+    </ol>
+
+    <p>When it comes back up, you’re right back on the exact system state that worked yesterday.</p>
+
+    <h3>Scenario B: Your computer won’t start up properly (black screen or boot failure)</h3>
+    <p>This is the nightmare scenario on most operating systems—the one that usually ends with hunting for a second computer and a spare USB stick. In DoodleOS, the rollback option lives in the boot menu itself, before the desktop even loads:</p>
+
+    <ol>
+      <li>Turn your computer on and tap <kbd>Esc</kbd> a few times right away (or hold <kbd>Shift</kbd> as it powers up).</li>
+      <li>In the boot menu that appears, choose <strong>Undo last update</strong>.</li>
+    </ol>
+
+    <p>Your computer boots straight back into the pre-update system snapshot, so you can get your work done now and report the hardware quirk when you have a free moment.</p>
+
+    <h2>What rollback keeps—and what it doesn’t</h2>
+    <p>It’s worth being crystal clear about what “Undo last update” touches, because misunderstanding this can surprise people on any snapshot-based system.</p>
+
+    <p><strong>Your personal files and settings in your home folder stay exactly as they are.</strong> That document you wrote this morning, the photos you copied off your camera an hour ago, your browser bookmarks, and your desktop preferences are untouched by a rollback. You won’t lose your work just because you undid a system update.</p>
+
+    <p><strong>System changes and apps installed since the update are undone.</strong> Because the system itself is restored to its pre-update state, anything that changed in the system directories after that snapshot rolls back along with the update. And just as importantly: rolling back brings back the <em>system</em>, not a file you accidentally deleted from your Documents folder last week. It’s a safety net for updates, not a replacement for keeping backups of irreplaceable personal files on an external drive.</p>
+
+    <h2>How DoodleOS proves an update is genuinely from us</h2>
+    <p>Automatic updates are a huge target for attackers: if someone could tamper with an update server or intercept your hotel Wi-Fi and slip malicious code into an update package, they could compromise thousands of laptops at once.</p>
+
+    <p>DoodleOS closes that door with cryptographic signatures. Every update published at <code>https://doodleos-updates.kvchub.com/</code> is signed with DoodleOS’s signing key. Before your computer installs anything, it verifies that signature locally. If even a single byte was altered—or if someone managed to hijack the server or your network connection—your computer flatly refuses the update.</p>
+
+    <p>The same philosophy carries all the way down to apps made with the DoodleOS SDK. Every <code>.doodle</code> package is signed with its developer’s Ed25519 key, and when an update arrives for that app, DoodleOS checks that the new version was signed by the <em>exact same developer key</em> as the copy already on your disk. Nobody can publish a fake “update” to someone else’s app. And if a developer’s app ever turns out to be malicious after the fact, DoodleOS ships a signed revocation list alongside system updates so revoked apps stop opening automatically.</p>
+
+    <h2>Checking which version you’re running</h2>
+    <p>If you ever read the changelog to see whether a fix has reached your machine—or you’re opening a GitHub issue to report a bug—it takes one quick command to check your exact DoodleOS build. Press <kbd>Super</kbd> + <kbd>T</kbd> to open the Terminal and run:</p>
+
+<pre><code>dpkg-query -W doodleos-desktop</code></pre>
+
+    <p>You’ll get back a tidy version string that looks like <code>1.03.202612121600</code>—showing both the release number (<code>1.03</code>) and the exact timestamp when that build was assembled. Pair that with the hardware summary in <strong>Settings › About</strong>, and anyone helping you will know immediately what you’re running.</p>
+
+    <h2>Boring updates are the best updates</h2>
+    <p>You shouldn’t have to brace yourself every time your computer asks to update. Between Debian 13’s steady base, cryptographic verification from end to end, automatic pre-update snapshots, and a boot-menu undo button that works even if the desktop won’t load, DoodleOS treats reliability as a feature you can actually lean on. Keep automatic security fixes switched on, click <strong>Update now</strong> when it’s convenient, and get back to whatever you actually opened your laptop to do.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/troubleshooting-guide.html">Next: Calm Troubleshooting Guide →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

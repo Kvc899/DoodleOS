@@ -39,5 +39,5 @@ There's no account, no subscription and no advertising.
 
 ## Versions
 
-The **ISO** you download is **1.0**. Once it's installed, DoodleOS updates itself to the newest version. The number after the dot has two digits: after
+The **ISO** you download is **1.03**. Once it's installed, DoodleOS updates itself to the newest version. The number after the dot has two digits: after
 1.02 comes 1.03, and after 1.09 comes 1.10.

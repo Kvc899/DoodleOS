@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How DoodleOS Keeps You Safe Without Slowing Down Your PC · DoodleOS Blog</title>
+<meta name="description" content="Sandboxes by default, Doodle Antivirus, App Check, disk encryption, and a plain-English list of every single thing DoodleOS sends over the internet.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/staying-safe.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Everyone · Privacy &amp; Safety</span>
+    <h1>How DoodleOS Keeps You Safe Without Slowing Down Your PC</h1>
+    <div class="art-meta"><span>8 min read</span><span>·</span><span>Built-in protection</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">Most desktop operating systems still run on a forty-year-old honor system. Download a random Markdown editor or a free PDF merger, double-click it, and it quietly inherits the same rights you have: it can read your Documents folder, snoop on your clipboard, inspect other apps, and phone home whenever it feels like it. Then you install a heavy antivirus suite that spins up your laptop fans to try to catch bad behavior after the door is already wide open.</p>
+
+    <h2>Seven quiet layers switched on from day one</h2>
+    <p>DoodleOS flips that order around. Instead of trusting every program until it gets caught doing something awful, we built protection into the floor of the operating system—quietly, without pop-up subscriptions, and without bogging down older laptops. Before you change a single setting, seven layers are already working for you:</p>
+    <ul>
+      <li><strong>A firewall:</strong> Blocks unsolicited incoming connections to your computer automatically, whether you are on home Wi-Fi or a coffee-shop hotspot.</li>
+      <li><strong>Sandboxes for apps:</strong> Apps from the App Store, native <code>.doodle</code> apps, and Windows programs running through Wine are isolated from your personal files and from each other.</li>
+      <li><strong>Doodle Antivirus:</strong> Watches new files the moment they land on your machine and scans apps as they are installed.</li>
+      <li><strong>App Check:</strong> Pauses programs whose maker cannot be verified until you explicitly decide to let them run.</li>
+      <li><strong>Automatic security fixes:</strong> Security updates install on their own—and only after DoodleOS saves a rollback copy of the system.</li>
+      <li><strong>AppArmor and a hardened kernel:</strong> Even core system services are boxed in, limiting the blast radius if a background daemon ever has a bug.</li>
+      <li><strong>Per-network Wi-Fi addresses:</strong> DoodleOS uses a fresh network address for each Wi-Fi network you join, making it much harder for routers and public hotspots to follow your laptop from place to place.</li>
+    </ul>
+    <p>Add optional <strong>disk encryption</strong> at install time and <strong>Secure Boot</strong> support on Intel and AMD PCs, and you get a desktop that behaves more like a modern phone under the hood while still letting you own your computer.</p>
+
+    <h2>Sandboxes: why isolation beats chasing malware</h2>
+    <p>Think of a sandbox like giving a plumber a key to the kitchen instead of handing over the deed to the house. If you open a photo editor, it only sees the specific photo you opened or saved—it cannot wander through your tax folders or read your browser cookies. If a native <code>.doodle</code> app does not ask for internet access (or if you revoke it), the Linux kernel cuts its network off completely. Offline means genuinely offline, not “the app pinky-promised not to call home.”</p>
+    <p>Even Windows programs run through Wine live inside a sandbox on DoodleOS. That matters because older <code>.exe</code> utilities from the internet are still one of the easiest ways for sloppy or malicious software to make a mess of a personal computer. Keeping them fenced off means you can run the occasional Windows tool without betting your whole home folder on it.</p>
+
+    <h2>Doodle Antivirus: two engines, encrypted quarantine</h2>
+    <p>Sandboxes are great, but people still download email attachments, zip archives from coworkers, and installers from the web. That is where <strong>Doodle Antivirus</strong> steps in. Rather than scanning your entire hard drive on a noisy schedule every afternoon, it watches the places where trouble actually shows up: <code>Downloads</code>, <code>Desktop</code>, <code>Documents</code>, and the folders programs use to start themselves automatically—plus every app you install.</p>
+    <p>Under the hood, it combines two engines:</p>
+    <ol>
+      <li><strong>ClamAV</strong>, backed by more than 3.6 million known malware signatures.</li>
+      <li><strong>DoodleOS’s own checks</strong>, which catch tricks like an executable program disguising itself as a PDF document.</li>
+    </ol>
+    <p>The signature list downloads automatically the first time you go online. Until it arrives, DoodleOS tells you plainly that the virus list is still pending, relies on its own built-in checks in the meantime, and re-scans your files automatically once the definitions land.</p>
+    <p>If Doodle Antivirus flags a file, it does not just leave it sitting in your Downloads folder with a scary red toast. It moves the file into <strong>quarantine</strong> and encrypts it there so it cannot be executed or opened by accident. You can review anything in quarantine inside <strong>Settings › Virus Protection</strong> and make the call yourself:</p>
+    <ul>
+      <li><strong>Erase for Good:</strong> Permanently destroys the file. In almost every case, this is the right button to click.</li>
+      <li><strong>Open Anyway:</strong> Restores the file and opens it. Only touch this if you know the file’s origin and are certain it is a false alarm.</li>
+    </ul>
+    <p>Want peace of mind after plugging in an old external drive or copying files from a previous PC? Click <strong>Scan now</strong> in <strong>Settings › Virus Protection</strong> to sweep your whole home folder in the background while you keep working.</p>
+
+    <h2>App Check and Doodle Signatures: an honest distinction</h2>
+    <p>On macOS, Gatekeeper stops unrecognized apps at the door. DoodleOS has its own equivalent called <strong>App Check</strong>, and its rules are intentionally easy to remember. Three kinds of apps open straight away without nagging you:</p>
+    <ul>
+      <li>Apps installed from the <strong>App Store</strong> (Flathub).</li>
+      <li>Native <code>.doodle</code> apps carrying a <strong>Doodle Signature</strong>, meaning our signing server has scanned and cryptographically signed them (for free for developers).</li>
+      <li>Apps from developers explicitly trusted by you, your school, or your company.</li>
+    </ul>
+    <p>Anything else gets scanned first, and then waits politely in <strong>Settings › Privacy &amp; Security</strong> until you click <strong>Open Anyway</strong>. And if an update ever claims to belong to an app you already have installed, but was signed by a different key, DoodleOS blocks it immediately.</p>
+
+    <div class="callout">
+      <strong>What a Doodle Signature does—and does not—mean</strong>
+      A Doodle Signature proves that an app was scanned and nothing harmful was found, and that it hasn’t been tampered with since. It does <em>not</em> guarantee that an app is well-made, polite, or honest about its business model. Good judgment still matters whenever you download software from outside the App Store.
+    </div>
+
+    <h2>Disk encryption: the one decision you make up front</h2>
+    <p>If DoodleOS is going on a laptop that ever leaves your house, turn on <strong>Encrypt the disk</strong> during installation. You type a passphrase every time the computer powers on (by default your account password, unless you choose a separate one), and without it your drive is unreadable gibberish—even if someone unscrews the back of the laptop and pulls the SSD out.</p>
+    <p>Two honest warnings before you check that box:</p>
+    <ul>
+      <li><strong>You cannot turn it on later</strong> without reinstalling the OS. Decide when you install.</li>
+      <li><strong>If you forget the password, your files are gone.</strong> There is no backdoor, no “forgot password” email, and no DoodleOS support desk that can unlock your drive. Write the passphrase down somewhere safe off the computer.</li>
+    </ul>
+
+    <h2>What DoodleOS actually sends over the internet</h2>
+    <p>A lot of operating systems promise “privacy” right above a 40-page telemetry policy. We would rather just hand you the complete list of network connections DoodleOS makes. There is no DoodleOS account, no advertising ID, and no system tracking. Here is everything that actually talks to the internet:</p>
+    <ul>
+      <li><strong>Software updates:</strong> DoodleOS’s update server and Debian’s package servers.</li>
+      <li><strong>The App Store:</strong> Flathub, to browse and download apps.</li>
+      <li><strong>Virus definitions:</strong> ClamAV’s servers.</li>
+      <li><strong>AI models (only if you choose one):</strong> Hugging Face, to download the model weights.</li>
+      <li><strong>The Windows translator (first time only):</strong> Debian’s servers, to fetch Wine.</li>
+      <li><strong>“Search the web” in Spotlight:</strong> Your browser, using DuckDuckGo.</li>
+      <li><strong>The system clock:</strong> A standard network time server.</li>
+    </ul>
+    <p>What you type in Spotlight, what you ask the local AI, what you copy to your clipboard, and which apps you open all stay on your computer. Even app signatures are verified offline. (Of course, websites you visit and third-party apps you install have their own privacy rules—and our own websites are served through Cloudflare, which counts basic page visits.)</p>
+
+    <h2>Five habits that beat any security tool</h2>
+    <p>No operating system can protect you from everything on its own, so we end our <a href="/docs/guide/security">Security and privacy guide</a> with five practical habits worth keeping:</p>
+    <ol>
+      <li>Install apps from the <strong>App Store</strong> whenever possible.</li>
+      <li>Leave automatic security fixes turned on.</li>
+      <li><strong>Back up your personal files</strong> to another drive. Undoing an update rolls back the <em>system</em>, not documents you accidentally deleted.</li>
+      <li>Turn on disk encryption on any laptop you carry around.</li>
+      <li>Pause and be skeptical whenever a random file you weren’t expecting asks you to click <strong>Open Anyway</strong>.</li>
+    </ol>
+    <p>And if you are a security researcher who spots a real flaw in DoodleOS, please do not post exploit details in public first—open an issue on our <a href="https://github.com/Kvc899/DoodleOS/issues">GitHub repository</a> letting us know you found a security problem and where, without the sensitive details, so we can coordinate a private handoff and fix it for everyone.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/getting-around.html">Next: Getting Around in 2 Minutes →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

@@ -91,6 +91,9 @@ gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1
 avahi-daemon libnss-mdns cups cups-client cups-filters ipp-usb system-config-printer
 unzip zip 7zip nano less bash-completion sudo locales console-setup keyboard-configuration tzdata curl
 
+# Wi-Fi: NetworkManager can't join any network without wpasupplicant, and only recommends it (the 1.0 ISOs lacked it)
+network-manager wpasupplicant
+
 # Fonts for every language
 fonts-inter fonts-noto-core fonts-noto-color-emoji fonts-noto-cjk
 
@@ -174,6 +177,10 @@ chmod 755 config/hooks/normal/9100-doodleos-menu.hook.binary
 lb build 2>&1 | tee build.log | grep -E "^(P:|E:)|error" || true
 ISO=$(ls -t "$W"/*.iso 2>/dev/null | head -n1)
 [ -n "$ISO" ] || { echo "build failed: see $W/build.log"; tail -40 build.log; exit 1; }
+# What the computer can't do without, but which nothing else pulls in. An ISO without them isn't handed out.
+for p in wpasupplicant network-manager wireless-regdb firmware-iwlwifi firmware-realtek firmware-mediatek firmware-atheros firmware-brcm80211; do
+  grep -qE "^$p(:[a-z0-9]+)?[[:space:]]" binary/live/filesystem.packages || { echo "the ISO lacks $p: Wi-Fi wouldn't work"; exit 1; }
+done
 mkdir -p "$OUT"
 mv "$ISO" "$OUT/doodleos-$REL-$ARCH.iso"
 ( cd "$OUT" && sha256sum "doodleos-$REL-$ARCH.iso" > "doodleos-$REL-$ARCH.iso.sha256" )

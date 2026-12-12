@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 import session
@@ -63,6 +64,10 @@ def job(name, fn):
     return {"started": True}
 
 # ---------------------------------------------------------------- Wi-Fi & network
+def wifi_saved():
+    return [nm_split(l)[0] for l in quiet("nmcli", "-t", "-f", "NAME,TYPE", "con", "show").splitlines()
+            if len(nm_split(l)) > 1 and nm_split(l)[1] == "802-11-wireless"]
+
 def wifi_get():
     on = quiet("nmcli", "-t", "-f", "WIFI", "radio").strip() == "enabled"
     nets, seen = [], set()
@@ -72,8 +77,7 @@ def wifi_get():
             continue
         seen.add(p[1])
         nets.append({"ssid": p[1], "signal": int(p[2] or 0), "secure": bool(p[3] and p[3] != "--"), "connected": p[0] == "*"})
-    saved = [nm_split(l)[0] for l in quiet("nmcli", "-t", "-f", "NAME,TYPE", "con", "show").splitlines()
-             if len(nm_split(l)) > 1 and nm_split(l)[1] == "802-11-wireless"]
+    saved = wifi_saved()
     for n in nets:
         n["saved"] = n["ssid"] in saved
     other = []
@@ -85,18 +89,64 @@ def wifi_get():
     return {"available": has_wifi, "on": on, "networks": sorted(nets, key=lambda n: (-n["connected"], -n["signal"])),
             "connections": other, "online": quiet("nmcli", "-t", "networking", "connectivity").strip() == "full"}
 
+def wifi_scan():
+    """Look for networks now and wait for the answer (`nmcli dev wifi rescan` returns before the list is there)."""
+    quiet("nmcli", "-t", "-f", "SSID", "dev", "wifi", "list", "--rescan", "yes", timeout=25)
+
+def wifi_connect(ssid, password="", hidden=False):
+    ssid = ssid.strip() if hidden else ssid
+    if not ssid:
+        raise Fail("Type the network’s name first.")
+    if not any(n["ssid"] == ssid for n in wifi_get()["networks"]):
+        wifi_scan()                                       # it may have come into range since the last look
+    was_saved = ssid in wifi_saved()
+    if was_saved and not password:
+        args = ["nmcli", "--wait", "40", "con", "up", "id", ssid]
+    else:
+        args = ["nmcli", "--wait", "40", "dev", "wifi", "connect", ssid] + (["password", password] if password else []) + (["hidden", "yes"] if hidden else [])
+    try:
+        sh(*args, timeout=50)
+    except Fail as e:
+        why = str(e)
+        if not was_saved and ssid in wifi_saved():
+            quiet("nmcli", "con", "delete", "id", ssid)   # don't keep a network that never worked
+        if "ecrets were required" in why or "property is invalid" in why or "802-11-wireless-security" in why:
+            raise Fail("That password didn’t work. Check it and try again.")
+        if "No network with SSID" in why:
+            raise Fail(f"Can’t find “{ssid}”. Move closer to the router and try again.")
+        if "could not be found" in why:                   # WPA3 routers say this for a wrong password too
+            raise Fail(f"Couldn’t join “{ssid}”. Check the password, or move closer to the router.")
+        if "IP configuration" in why:
+            raise Fail(f"Joined “{ssid}”, but the router gave no address. Restart the router and try again.")
+        raise Fail(re.sub(r"^Error: ", "", why))
+
+SHARE_KINDS = ("smb", "sftp", "ftp")
+
+def share_uri(address, kind="smb"):
+    """'192.168.1.20', 'nas.local/Photos' or '\\\\PC\\Share' -> the address Files understands (smb://…)."""
+    a = address.strip().replace("\\", "/")
+    m = re.match(r"([a-z]+)://(.*)", a, re.I)
+    if m:
+        kind, a = m.group(1).lower().replace("ssh", "sftp"), m.group(2)
+    a = a.lstrip("/")
+    if kind not in SHARE_KINDS + ("ftps", "dav", "davs", "nfs") or not re.match(r"([^\s/@]+@)?(\[[0-9a-fA-F:.]+\]|[\w.-]+)(:\d{1,5})?(/|$)", a) or any(ord(c) < 32 for c in a):
+        raise Fail("That doesn’t look like an address. Try something like 192.168.1.20 or nas.local.")
+    host, _, path = a.partition("/")
+    return f"{kind}://{host}/{urllib.parse.quote(path, safe='/%')}"
+
 def wifi_act(a, x):
     if a == "toggle":
         sh("nmcli", "radio", "wifi", "on" if x.get("on") else "off")
     elif a == "scan":
-        quiet("nmcli", "dev", "wifi", "rescan", timeout=20)
+        wifi_scan()
     elif a == "connect":
-        args = ["nmcli", "--wait", "25", "dev", "wifi", "connect", x["ssid"]]
-        if x.get("password"):
-            args += ["password", x["password"]]
-        if x.get("hidden"):
-            args += ["hidden", "yes"]
-        sh(*args, timeout=30)
+        wifi_connect(x["ssid"], x.get("password") or "", bool(x.get("hidden")))
+    elif a == "open_share":      # a shared folder on another computer or a NAS, opened in Files
+        uri = share_uri(x.get("address", ""), x.get("kind", "smb"))
+        try:
+            subprocess.Popen(["nautilus", "--new-window", uri], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except FileNotFoundError:
+            raise Fail("The Files app is not installed")
     elif a == "disconnect":
         sh("nmcli", "con", "down", "id", x["ssid"])
     elif a == "forget":
@@ -238,12 +288,8 @@ def display_act(a, x):
 
 # ---------------------------------------------------------------- Battery & power
 def power_get():
-    bats = []
-    for b in glob.glob("/sys/class/power_supply/BAT*"):
-        rd = lambda f: open(f"{b}/{f}").read().strip() if os.path.exists(f"{b}/{f}") else None
-        bats.append({"pct": int(rd("capacity") or 0), "status": rd("status") or "Unknown",
-                     "health": (round(100 * int(rd("energy_full") or rd("charge_full") or 0) /
-                                     max(int(rd("energy_full_design") or rd("charge_full_design") or 1), 1)) if (rd("energy_full") or rd("charge_full")) else None)})
+    import energy
+    bats = energy.batteries()
     prof = quiet("powerprofilesctl", "get").strip() or None
     profiles = re.findall(r"^\*?\s*([\w-]+):$", quiet("powerprofilesctl", "list"), re.M)
     return {"batteries": bats, "profile": prof, "profiles": profiles, **store.get("power")}

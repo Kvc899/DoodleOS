@@ -12,6 +12,7 @@ What's in Settings, page by page. Open it with `Super + ,`. The search box at th
 | Networks | Join, disconnect from or forget a network |
 | Other network… | Joins a hidden network by its name |
 | Other connections | Cables and other connections that are in use |
+| Shared folders | Opens a folder on a Windows PC, a Mac or a NAS by its IP address or name |
 
 ### Bluetooth
 

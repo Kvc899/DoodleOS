@@ -80,6 +80,23 @@ def route(text, app_names=()):
     if re.search(r"\blight mode\b", s):
         return {"action": "theme", "value": "light", "text": "Light mode on."}
 
+    do = lambda name, text, **args: {"action": "do", "name": name, "args": args, "text": text}
+    if re.fullmatch(r"(?:please\s+)?(?:take|make)\s+a\s+(?:screenshot|picture of (?:the|my) screen)(?:\s+of\s+(?:the|my)\s+screen)?|screenshot", s):
+        return do("take_screenshot", "Take a screenshot.", what="screen")
+    m = re.fullmatch(r"(start|stop|end)\s+(?:the\s+|a\s+)?(?:screen\s+)?recording|record\s+(?:the|my)\s+screen", s)
+    if m:
+        start = (m.group(1) or "start") == "start"
+        return do("screen_recording", "Start recording the screen." if start else "Stop the recording.", what="start" if start else "stop")
+    m = re.fullmatch(r"(?:turn\s+)?(on|off)?\s*(?:the\s+)?(do not disturb|low[ -]power(?: mode)?|night light)\s*(on|off)?", s)
+    if m and (m.group(1) or m.group(3)):
+        on, what = (m.group(1) or m.group(3)) == "on", re.sub(r"[ -]", "_", m.group(2).replace(" mode", ""))
+        return do("set_switch", f"{m.group(2).capitalize()} {'on' if on else 'off'}.", what=what, on=on)
+    m = re.fullmatch(r"(play|pause|next|previous|skip)(?:\s+(?:the\s+)?(?:music|song|track|video))?", s)
+    if m and s not in ("next", "previous"):
+        return do("media", m.group(1).capitalize() + ".", what={"skip": "next"}.get(m.group(1), m.group(1)))
+    if re.fullmatch(r"(?:lock|lock (?:the |my )?(?:screen|computer))", s):
+        return do("power", "Lock the screen.", what="lock")
+
     m = re.search(r"timer (?:for )?(\d+)\s*(s|sec|secs|seconds?|m|min|mins|minutes?)\b", s)
     if m:
         n = int(m.group(1))

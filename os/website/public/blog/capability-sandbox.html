@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inside DoodleOS’s Capability Sandbox · DoodleOS Blog</title>
+<meta name="description" content="How WebKit bubblewrap, kernel network namespaces, and doodled isolate untrusted app code.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/capability-sandbox.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Developers · Security</span>
+    <h1>Inside DoodleOS’s Capability Sandbox (<code>bwrap</code> + <code>doodled</code>)</h1>
+    <div class="art-meta"><span>9 min read</span><span>·</span><span>Architecture</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">Traditional desktop operating systems still run on an awkward 1970s assumption: if you double-click a calculator, it inherits your entire user account. That means a tiny utility can quietly read your SSH keys, scrape your browser cookies, and phone home to a server you’ve never heard of. DoodleOS’s SDK runtime starts from the opposite premise: every third-party app is untrusted until the user explicitly hands it a capability—and no single boundary should ever be asked to carry the whole load alone.</p>
+
+    <p>When someone launches a <code>.doodle</code> app from Spotlight or Launchpad, it isn’t executed directly as an arbitrary binary. Instead, DoodleOS runs <code>doodle-run &lt;app_id&gt;</code>, a Python host built on GTK 4, libadwaita, and WebKitGTK 6.0. Under the hood, <code>doodle-run</code> stacks five distinct isolation layers—WebKit’s own bubblewrap + seccomp sandbox, a custom URI scheme with strict CSP headers, Linux kernel network namespaces via <code>bwrap</code>, a handle-based capability bridge (<code>window.doodle</code>), and kernel-verified Unix socket IPC with <code>doodled</code>. Let’s trace a single app launch from process start to privileged API call.</p>
+
+    <h2>The architecture at a glance</h2>
+    <p>A running DoodleOS SDK app is split across three trust domains, each with strictly narrower reach than the next:</p>
+
+<pre><code>┌──────────────────────────────┐
+│  App Code (WebKit WebProc)   │  Untrusted: bubblewrap + seccomp, strict CSP,
+│  HTML / CSS / ES Modules     │  doodle-app://&lt;id&gt;/, no filesystem or sockets
+└──────────────┬───────────────┘
+               │ window.doodle (bridge.js → script-message-with-reply)
+               ▼
+┌──────────────────────────────┐
+│  doodle-run --host &lt;app_id&gt;  │  Host process: checks doodle.json declarations,
+│  (inside bwrap if offline)   │  enforces quotas/handles; no network if offline
+└──────────────┬───────────────┘
+               │ $XDG_RUNTIME_DIR/doodle/apps.sock (JSON lines)
+               ▼
+┌──────────────────────────────┐
+│  doodled (system service)    │  Verifies caller via SO_PEERCRED + SO_PEERPIDFD,
+│                              │  reads installed doodle.json, prompts user
+└──────────────────────────────┘</code></pre>
+
+    <p>Notice the deliberate separation of duties. The WebKit web process executes the developer’s JavaScript, so we assume it could be compromised by a bug or intentionally hostile. The <code>doodle-run</code> host mediates every capability request, never trusting paths or claims coming out of JavaScript. And <code>doodled</code> doesn’t even trust the host to self-report which app it is—it verifies the host’s identity through the kernel before answering a single socket request.</p>
+
+    <h2>Layer 1: WebKitGTK’s bubblewrap + seccomp sandbox</h2>
+    <p>All app HTML, CSS, and JavaScript run inside WebKitGTK 6.0’s web process. WebKitGTK locks that web process inside its own <code>bubblewrap</code> sandbox paired with a strict <code>seccomp</code> system-call filter: the web process cannot browse your home directory, talk to hardware devices, or spawn other programs.</p>
+
+    <p>On top of WebKit’s process sandbox, <code>doodle-run</code> strips down <code>WebKit.Settings</code> and <code>WebKit.NetworkSession</code> to close off the ambient web APIs that normally leak data or surprise users:</p>
+
+    <ul>
+      <li><strong>No ambient surveillance or pop-ups:</strong> <code>enable_webrtc</code>, <code>javascript_can_open_windows_automatically</code>, <code>javascript_can_access_clipboard</code>, <code>allow_modal_dialogs</code>, <code>allow_file_access_from_file_urls</code>, <code>allow_universal_access_from_file_urls</code>, and <code>enable_encrypted_media</code> are all explicitly set to <code>False</code>.</li>
+      <li><strong>Media gated by manifest:</strong> <code>enable_media_stream</code> is only turned on if <code>"camera"</code> or <code>"microphone"</code> appears in <code>doodle.json</code>—and even then, <code>WebKit.UserMediaPermissionRequest</code> goes through <code>doodled</code> for user consent before the stream opens.</li>
+      <li><strong>Strict transport &amp; isolated storage:</strong> Each app gets its own <code>WebKit.NetworkSession</code> storing web data under <code>~/.local/share/doodle/app-data/&lt;id&gt;/</code> (mode <code>0o700</code>) and caches under <code>~/.cache/doodle/app-cache/&lt;id&gt;</code>, with Intelligent Tracking Prevention enabled and <code>TLSErrorsPolicy.FAIL</code>.</li>
+      <li><strong>No silent downloads:</strong> Any <code>download-started</code> signal on the network session is immediately canceled, and unsupported MIME responses are ignored. Files only leave an app through an explicit user-confirmed <code>doodle.files.save()</code> dialog.</li>
+    </ul>
+
+    <h2>Layer 2: <code>doodle-app://</code> and non-negotiable CSP headers</h2>
+    <p>Apps are never served from <code>file://</code> or a localhost port that another process could hit. Instead, <code>doodle-run</code> registers a secure, CORS-enabled custom URI scheme: <code>doodle-app://&lt;app_id&gt;/</code>. Every request is checked for method (<code>GET</code> or <code>HEAD</code> only), matching host (<code>u.netloc == self.app_id</code>), and safe relative path—resolving symlinks with <code>os.path.realpath</code> and rejecting anything that escapes the app’s root directory (except the read-only system UI kit under <code>/_doodle/</code>).</p>
+
+    <p>Every response carries a strict set of security headers—<code>X-Content-Type-Options: nosniff</code>, <code>Referrer-Policy: no-referrer</code>, <code>Cross-Origin-Opener-Policy: same-origin</code>, and a <code>Content-Security-Policy</code> generated directly from <code>doodle.json</code> (and also injected as a <code>&lt;meta&gt;</code> tag into HTML documents). Here is what that policy looks like for an app that declares <code>"hosts": ["api.example.com"]</code>:</p>
+
+<pre><code>default-src 'self' doodle-app://com.example.Notes;
+script-src 'self' doodle-app://com.example.Notes 'wasm-unsafe-eval';
+style-src 'self' doodle-app://com.example.Notes 'unsafe-inline';
+img-src 'self' doodle-app://com.example.Notes data: blob: https://api.example.com wss://api.example.com;
+connect-src 'self' doodle-app://com.example.Notes https://api.example.com wss://api.example.com;
+object-src 'none';
+frame-ancestors 'none'</code></pre>
+
+    <p>Notice what this eliminates in one stroke: no remote scripts from a CDN (so an app’s behavior can’t silently mutate after notarization), no inline <code>&lt;script&gt;</code> tags or <code>onclick="..."</code> handlers, no <code>eval()</code> or <code>new Function()</code> (WebAssembly is permitted via <code>'wasm-unsafe-eval'</code>), and zero plaintext HTTP—declared hosts are automatically restricted to <code>https://</code> and <code>wss://</code>.</p>
+
+    <h2>Layer 3: Kernel network namespaces (fail-closed offline)</h2>
+    <p>Content Security Policy is great, but CSP is enforced by the browser engine. What if a zero-day in WebKit let malicious code bypass CSP, or what if a user wants a mathematical guarantee that their offline journal app cannot send a single packet anywhere?</p>
+
+    <p>When an app omits <code>"network"</code> from <code>doodle.json</code>—<em>or</em> when the user toggles internet access off in <strong>Settings › Privacy &amp; Security</strong>—<code>doodle-run</code> doesn’t just tweak a header. Before starting the GTK host process, it re-execs itself inside a Linux network namespace using bubblewrap:</p>
+
+<pre><code>bwrap --dev-bind / / --unshare-net --new-session -- \
+  python3 /usr/bin/doodle-run --host com.example.Notes</code></pre>
+
+    <p>Inside <code>--unshare-net</code>, the Linux kernel gives the entire process tree—both the Python host and WebKit’s subprocesses—an isolated network stack with no external interfaces and no routes. Even a full remote-code-execution exploit inside the web process hits a kernel wall. And <code>--new-session</code> creates a fresh session so a sandboxed process can’t abuse <code>TIOCSTI</code> to inject fake keystrokes into the parent terminal if it was launched from a shell.</p>
+
+    <div class="callout">
+      <strong>Fail-closed by design</strong>
+      Before launching an offline app, <code>doodle-run</code> runs a quick probe (<code>bwrap --dev-bind / / --unshare-net -- true</code>). If bubblewrap isn’t available or fails for any reason, <code>doodle-run</code> refuses to start the app and notifies the user instead of silently falling back to an unsandboxed launch. An app promised to be offline never runs with a network.
+    </div>
+
+    <p>Wait—if an offline app has no network namespace access at all, how can it open a web link the user clicks, or print to a Wi-Fi printer? Both actions cross out of the namespace cleanly: <code>open_url()</code> hands the URL (rate-limited to 3 opens per 10 seconds, and only on a real user gesture) to <code>doodled</code> over the Unix socket so the user’s browser opens it outside the sandbox, and <code>doodle.print()</code> delegates to the desktop print portal outside the app’s namespace—meaning an offline app can print to a network printer without ever learning which printers exist on your LAN.</p>
+
+    <h2>Layer 4: Capability-based IPC via <code>window.doodle</code></h2>
+    <p>To give web apps real desktop superpowers without punching holes in the sandbox, <code>doodle-run</code> injects <code>bridge.js</code> at <code>WebKit.UserScriptInjectionTime.START</code> in the <code>TOP_FRAME</code> only. The script freezes <code>window.doodle</code> and funnels every API call across WebKit’s asynchronous <code>script-message-with-reply</code> channel as a JSON payload.</p>
+
+    <p>On the Python side, <code>doodle-run</code> enforces strict capability boundaries on every method:</p>
+
+    <ul>
+      <li><strong>Manifest-first checks:</strong> Calling an undeclared capability immediately throws a <code>DoodleError</code> telling the developer to declare it in <code>doodle.json</code>. Undeclared permissions can never even trigger a prompt.</li>
+      <li><strong>Opaque file handles, never raw paths:</strong> With <code>"files"</code>, the web process never passes arbitrary filesystem paths. When the user picks a file in the system chooser (or double-clicks a file to open it with the app), the host mints an opaque handle and stores the real path in memory. Reads are capped at <code>64 MiB</code> (<code>MAX_READ</code>), and writes only succeed against handles the user explicitly handed to the app.</li>
+      <li><strong>Bounded private storage &amp; clipboard:</strong> <code>doodle.storage</code> is isolated per app and capped at <code>25 MiB</code> (<code>MAX_STORAGE</code>). Any app can write up to <code>500</code> characters to the clipboard while its window is in front (so a “Copy” button works without nagging), while reading the clipboard requires the explicit <code>"clipboard"</code> permission and user approval.</li>
+      <li><strong>Window-focus guards:</strong> Pointer lock, printing, and clipboard writes check <code>in_front()</code>—a background window can’t silently hijack your mouse, spam print dialogs, or overwrite your clipboard.</li>
+    </ul>
+
+    <h2>Layer 5: Unspoofable peer identity on <code>apps.sock</code></h2>
+    <p>Here is a subtle security trap that bites a lot of desktop IPC designs: if an app host connects to a system daemon over a Unix socket and says <em>“Hi, I’m <code>com.example.Notes</code>, may I use the camera?”</em>, what stops a rogue process from lying about its app ID?</p>
+
+    <p><code>doodled</code> listens on <code>$XDG_RUNTIME_DIR/doodle/apps.sock</code> and never accepts a caller’s self-reported identity. When a connection arrives, <code>doodled/sdk.py</code> asks the Linux kernel who is on the other end of the socket using <code>SO_PEERCRED</code> (to get the PID and UID) <strong>and</strong> <code>SO_PEERPIDFD</code> (Linux 6.5+, with a fallback to <code>os.pidfd_open</code>). It then inspects <code>/proc/&lt;pid&gt;/exe</code> and <code>/proc/&lt;pid&gt;/cmdline</code> to verify the peer is genuinely <code>python3 /usr/bin/doodle-run --host &lt;app_id&gt;</code>.</p>
+
+    <p>Then comes the crucial detail: <em>after</em> reading <code>/proc</code>, <code>doodled</code> calls <code>signal.pidfd_send_signal(pidfd, 0)</code>. Why? To defeat PID-recycling race conditions. If the original process exited and a different process grabbed its PID in the microseconds between connect and reading <code>/proc</code>, the pidfd check fails and <code>doodled</code> drops the request. Once verified, <code>doodled</code> loads that app’s installed <code>doodle.json</code> directly from disk, checks the persisted user grant, and—if the state is <code>"prompt"</code>—shows the system permission dialog complete with the developer’s declared <code>purpose</code> string.</p>
+
+    <h2>Honest tradeoffs: what the sandbox does (and doesn’t) stop</h2>
+    <p>No security architecture is magic, and it’s worth being upfront about the boundaries. This sandbox stops a compromised or sloppy app from reading arbitrary files, secretly calling home without network permission, spoofing another app’s identity, loading unverified remote JavaScript, or silently hijacking your camera, mic, or local Gemma 4 AI.</p>
+
+    <p>What it <em>cannot</em> stop is a malicious app that you intentionally grant <code>"network"</code> access to exfiltrating data that you yourself typed into it or opened inside it. That’s why the technical sandbox is paired with human-readable guardrails: Ed25519 package signing so updates can’t be forged, optional Doodle Signature notarization (static checks plus ~3,000 YARA rules), pre-install privacy labels, and per-app kill switches in <strong>Settings › Privacy &amp; Security</strong>. Security works best when the kernel enforces the hard lines and the user actually understands the choices they’re making.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="/blog/first-sdk-app.html">Next: Building Your First SDK App →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

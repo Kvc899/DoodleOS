@@ -2,6 +2,11 @@
 """Talk to the desktop from a keyboard shortcut or a terminal.
 
   doodlectl spotlight | launchpad | clipboard | control-center | menu | show-desktop
+  doodlectl capture                    the screenshot and recording toolbar
+  doodlectl record                     start or stop a screen recording
+  doodlectl snap | workspaces          layouts for the window in front; the workspaces
+  doodlectl writer | voice             the writing helper for selected text; voice control
+  doodlectl focus NAME|off             turn a focus mode on or off
   doodlectl ask-screen                 select part of the screen and ask the AI about it
   doodlectl screenshot area|screen     save a screenshot to Pictures/Screenshots
   doodlectl open-default files|terminal|browser
@@ -39,7 +44,7 @@ def call(path, body=None, stream=False):
         sys.exit(f"doodlectl: {e}")
     return r if stream else json.load(r)
 
-SHELL = {"spotlight", "launchpad", "clipboard", "control-center", "menu", "show-desktop"}
+SHELL = {"spotlight", "launchpad", "clipboard", "control-center", "menu", "show-desktop", "capture", "snap", "workspaces", "voice"}
 
 def _out(*cmd):
     try:
@@ -96,6 +101,17 @@ def main(argv):
         r = call("screenshot", {"mode": rest[0] if rest else "area"})
         if r.get("path"):
             print(r["path"])
+    elif cmd == "record":
+        call("capture/toggle", {})
+    elif cmd == "writer":
+        call("writer/open", {})
+    elif cmd == "focus":
+        want = " ".join(rest).lower()
+        modes = call("sys/focus")["modes"]
+        m = next((m for m in modes if want in (m["id"], m["name"].lower())), None)
+        if not m and want != "off":
+            sys.exit("doodlectl: focus modes: " + ", ".join(m["name"] for m in modes) + ", off")
+        call("sys/focus", {"action": "on", "id": m["id"]} if m else {"action": "off"})
     elif cmd == "open-default":
         call("open-default", {"kind": rest[0] if rest else "files"})
     elif cmd == "print":

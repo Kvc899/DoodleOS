@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why DoodleOS Uses WebKit + GTK4/Libadwaita · DoodleOS Blog</title>
+<meta name="description" content="The engineering tradeoffs behind doodle-app://, strict CSP injection, native dialogs, and bridge.js.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/blog/webkit-gtk4.html">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/blog/blog.css">
+<link rel="stylesheet" href="/spotlight.css">
+</head>
+<body>
+<div class="blog-prog" id="prog" aria-hidden="true"></div>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a><nav aria-label="Site"><a href="/docs/">Docs</a><a href="/blog/" aria-current="true">Blog</a><a href="/hardware">Hardware</a><a href="%%DEV%%/" class="ext">Developers</a></nav><a class="btn sun small" href="/#download">Download</a></div></header>
+<main id="main" class="art-wrap">
+  <a class="art-back" href="/blog/">← Back to Blog</a>
+  <header class="art-head">
+    <span class="eyebrow">For Developers · Architecture</span>
+    <h1>Why DoodleOS Uses WebKit + GTK4/Libadwaita</h1>
+    <div class="art-meta"><span>8 min read</span><span>·</span><span>Design tradeoffs</span></div>
+  </header>
+  <article class="art-body">
+    <p class="lead-p">When you design an application runtime for a Linux desktop, you inherit thirty years of strong opinions. Tell people you use web technologies and half the room groans about Electron eating 2 GB of RAM. Tell them you require pure GTK4 in C or Rust and the other half quietly closes the tab because they just wanted to build a Markdown editor over a weekend. DoodleOS sits deliberately in the middle: a thin native <strong>GTK4 / Libadwaita</strong> host process driving the OS-shared <strong>WebKitGTK 6.0</strong> engine, wrapped in Linux namespaces and bubblewrap.</p>
+
+    <p>That choice wasn’t an accident, and it isn’t without tradeoffs. Here is a candid look inside <code>doodle-run</code>—why we picked this stack, how the pieces actually fit together at runtime, and where you’ll feel the seams as an app developer.</p>
+
+    <h2>1. Why not Electron, and why not native-only?</h2>
+    <p>Let’s be honest about why Electron won the cross-platform desktop: HTML and CSS are genuinely great for building rich, responsive, text-heavy interfaces, and millions of developers already know them. Even DoodleOS’s own desktop shell—the top bar, the Dock, Spotlight, Settings, and the installer—is built with HTML, CSS, and JavaScript backed by Python and Rust services.</p>
+
+    <p>The problem with Electron isn’t HTML. The problem is that every Electron app ships its own private copy of Chromium and Node.js. Ten small utilities on disk means ten separate browser engines to download, ten separate sets of security patches that app authors may or may not ship, and ten times the memory footprint. On top of that, Node’s default security posture gives JavaScript full access to the user’s home directory and network stack unless you carefully lock down preload scripts and IPC channels yourself.</p>
+
+    <p>WebKitGTK 6.0 flips both equations. Because WebKitGTK is installed once at the OS level on Debian 13, a typical <code>.doodle</code> package is measured in kilobytes, not hundreds of megabytes. When Debian ships a WebKit security fix, every installed <code>.doodle</code> app gets it simultaneously with the next system update. And because the OS owns the host process (<code>doodle-run</code>), app developers never have to roll their own sandbox or IPC boundary—they inherit one that is enforced before their first line of JavaScript ever parses.</p>
+
+    <h2>2. Inside <code>doodle-run</code>: two layers of isolation</h2>
+    <p>When you launch a <code>.doodle</code> app, DoodleOS doesn’t just open a WebView and hope for the best. There are two distinct security boundaries working in tandem:</p>
+
+    <ul>
+      <li><strong>WebKit’s bubblewrap web process:</strong> Your HTML, CSS, and JavaScript execute inside WebKitGTK’s separate WebProcess, which WebKit itself confines using <code>bubblewrap</code>. The web process cannot wander the host filesystem, inspect other apps’ storage, or talk to system D-Bus services directly.</li>
+      <li><strong>Kernel network namespace for offline apps:</strong> If your <code>doodle.json</code> does not declare a <code>"network"</code> permission, <code>doodle-run</code> starts the app inside a bubblewrap network namespace with no external network interfaces at all. If bubblewrap fails to initialize that offline sandbox, <code>doodle-run</code> refuses to boot the app and shows a clear error rather than silently falling back to an unrestricted process.</li>
+    </ul>
+
+    <p>Each app also gets its own isolated <code>WebKit.NetworkSession</code> rooted inside its private data directory, with <code>WebKit.TLSErrorsPolicy.FAIL</code> turned on unconditionally. Cookies, caches, and IndexedDB never leak across apps, and self-signed or broken TLS certificates are never silently waved through.</p>
+
+    <h2>3. Why we killed <code>file://</code> and built <code>doodle-app://</code></h2>
+    <p>Loading a local web app from <code>file:///path/to/index.html</code> is a well-known minefield. ES modules hit CORS walls, relative root paths like <code>/_doodle/ui.css</code> break, cookies and storage behave inconsistently, and you have no HTTP response headers to attach a Content Security Policy or MIME sniffing protection.</p>
+
+    <p>Instead, <code>doodle-run</code> registers a custom URI scheme on the WebKit context:</p>
+
+<pre><code>ctx = WebKit.WebContext.get_default()
+ctx.register_uri_scheme("doodle-app", self.on_scheme)
+sec = ctx.get_security_manager()
+sec.register_uri_scheme_as_secure("doodle-app")
+sec.register_uri_scheme_as_cors_enabled("doodle-app")</code></pre>
+
+    <p>When the WebView navigates to <code>doodle-app://com.example.Notes/index.html</code>, every subresource request flows through <code>on_scheme</code>. That single handler gives us four things <code>file://</code> can never offer:</p>
+
+    <ol>
+      <li><strong>Path containment:</strong> The handler validates relative paths, resolves symlinks safely, and refuses anything that tries to escape the app’s extracted root directory. The special <code>/_doodle/</code> prefix serves the read-only system UI kit (<code>ui.css</code> and <code>ui.js</code>) directly from <code>/usr/share/doodle/</code>.</li>
+      <li><strong>Real HTTP security headers:</strong> Every <code>WebKit.URISchemeResponse</code> carries explicit <code>Content-Type</code>, <code>Content-Security-Policy</code>, and <code>X-Content-Type-Options: nosniff</code> headers. Because <code>nosniff</code> is on, MIME types actually matter—a stylesheet served without <code>text/css</code> would be rejected, so the handler sets accurate MIME types for every asset.</li>
+      <li><strong>Belt-and-suspenders CSP:</strong> For HTML responses, <code>doodle-run</code> also injects a matching <code>&lt;meta http-equiv="Content-Security-Policy"&gt;</code> tag alongside the response header, derived directly from your <code>doodle.json</code> host allowlist.</li>
+      <li><strong>Navigation confinement:</strong> The WebView’s policy-decision handler only allows top-level navigation to stay inside <code>doodle-app://&lt;your-id&gt;/</code> (or <code>about:</code>). If a user clicks an external link, the host intercepts it and asks <code>doodled</code> to open the URL in the user’s real browser—outside your app’s sandbox.</li>
+    </ol>
+
+    <div class="callout">
+      <strong>Why offline apps can still print and open links</strong>
+      Because an offline app lives in an empty network namespace, spawning a browser or talking to a CUPS printer inside the sandbox wouldn’t work anyway. Instead, <code>doodle.openURL()</code> hands the URL to <code>doodled</code>, and <code>doodle.print()</code> hands the rendered page to the desktop print portal outside the sandbox. The user gets full printing and web browsing, and your app never even learns which printers are installed on the machine.
+    </div>
+
+    <h2>4. <code>bridge.js</code>: a narrow, frozen bridge over <code>messageHandlers</code></h2>
+    <p>So how does unprivileged JavaScript in WebKit ask the host to open a file picker, read private storage, or stream tokens from the local AI? Through a single WebKit message handler named <code>doodle</code>.</p>
+
+    <p>Before your page’s own scripts run, <code>doodle-run</code> registers <code>bridge.js</code> via <code>WebKit.UserContentManager</code> with <code>WebKit.UserScriptInjectionTime.START</code> scoped strictly to <code>TOP_FRAME</code>. When it injects the script, it stamps in the app’s metadata (<code>id</code>, <code>name</code>, <code>version</code>, <code>dev</code>) and freezes it with <code>Object.freeze()</code>. Every call on <code>window.doodle</code> serializes a tiny JSON payload—<code>{ method, args }</code>—and awaits WebKit’s async reply from the Python/GTK4 host process:</p>
+
+<pre><code>// Inside bridge.js (simplified)
+const handler = window.webkit.messageHandlers.doodle;
+async function call(method, args) {
+  const raw = await handler.postMessage(JSON.stringify({ method, args: args || {} }));
+  return raw === undefined || raw === null || raw === '' ? undefined : JSON.parse(raw);
+}</code></pre>
+
+    <p>That design has two huge security wins. First, the host process is the sole authority on permissions: even if an attacker somehow bypassed client-side checks in JS, the host still verifies <code>doodle.json</code> and the user’s runtime consent before touching a file, reading the clipboard, or calling the AI daemon. Second, every namespace on <code>window.doodle</code>—<code>ai</code>, <code>files</code>, <code>storage</code>, <code>clipboard</code>, <code>window</code>, <code>permissions</code>—is frozen, and the host-to-page event hook (<code>__doodleEvent</code>) is defined as non-enumerable, non-configurable, and non-writable.</p>
+
+    <h2>5. Native GTK4/Libadwaita chrome, dialogs, and system look</h2>
+    <p>A common complaint about web-based desktop apps is that they feel alien—wrong titlebar buttons, jarring white flashes in dark mode, and clunky fake modals. Pairing WebKitGTK with GTK4 and Libadwaita fixes that at the window boundary.</p>
+
+    <p>Every <code>.doodle</code> app lives inside a genuine <code>Adw.ApplicationWindow</code> with an <code>Adw.ToolbarView</code> and <code>Adw.HeaderBar</code> (using either the <code>"normal"</code> or <code>"minimal"</code> style declared in <code>doodle.json</code>). System-level interactions never rely on ugly browser popups: file pickers are native GTK4 portals, permission prompts and crash-recovery notices use <code>Adw.AlertDialog</code>, and WebKit’s own permission requests—<code>UserMediaPermissionRequest</code>, <code>NotificationPermissionRequest</code>, <code>ClipboardPermissionRequest</code>, <code>DeviceInfoPermissionRequest</code>, and <code>PointerLockPermissionRequest</code>—are intercepted by the host and checked against your manifest.</p>
+
+    <p>Appearance stays in lockstep too. <code>doodle-run</code> connects directly to <code>Adw.StyleManager.get_default()</code> (<code>notify::dark</code> and friends) and pushes live updates to your page whenever the user flips dark mode, large text, high contrast, or reduced motion. Not only does your app receive a <code>doodle.on('look', ...)</code> event, the host also sets <code>data-theme="dark"</code>, <code>data-text="large"</code>, <code>data-contrast="high"</code>, and <code>data-motion="reduce"</code> directly on your <code>&lt;html&gt;</code> element—so pure CSS adapts instantaneously with zero JavaScript boilerplate.</p>
+
+    <h2>6. The honest tradeoffs you should know about</h2>
+    <p>No architecture is free, and we’d rather tell you the rough edges upfront than let you discover them at 2 a.m. before a release:</p>
+
+    <ul>
+      <li><strong>WebKitGTK 6.0 is not Chromium.</strong> Almost all modern HTML, CSS Grid/Flexbox, ES modules, Canvas, and Web Audio work great, but bleeding-edge Chromium-only APIs (like WebHID, WebSerial, or the File System Access API) aren’t there—and for files, you should be using <code>doodle.files</code> anyway. Occasional CSS edge cases (like scrollbar styling or subpixel font rendering) also behave like Safari rather than Chrome.</li>
+      <li><strong>The cross-platform preview is a close cousin, not a clone.</strong> Running <code>doodle-sdk run</code> on macOS or Windows is awesome for fast iteration, but your desktop browser isn’t WebKitGTK. Always do a final sanity check in a DoodleOS VM or on real hardware before tagging <code>1.0</code>.</li>
+      <li><strong>Heavy 3D or raw native workloads belong elsewhere.</strong> If you’re building a AAA game engine, a DAW with sub-millisecond JACK audio routing, or a video editor that needs direct Vulkan compute pipelines, write a native Linux binary or Flatpak. DoodleOS happily runs Flatpaks from Flathub alongside <code>.doodle</code> apps—each runtime gets to do what it’s actually good at.</li>
+    </ul>
+
+    <div class="callout">
+      <strong>Rule of thumb for testing</strong>
+      Build 95% of your app in whatever OS and editor you love using <code>doodle-sdk run</code>, then spend 10 minutes opening the packed <code>.doodle</code> file on real DoodleOS. Check dark mode, large text, print preview (<code>Ctrl + P</code>), and WebKit’s console in <code>doodle-run --dev</code>.
+    </div>
+
+    <p>For the vast majority of desktop software—note apps, calculators, AI assistants, Markdown editors, local dashboards, finance trackers, study tools—WebKitGTK 6.0 inside GTK4/Libadwaita hits a sweet spot we haven’t seen anywhere else: tiny packages, native window integration, kernel-enforced sandboxing, and an approachable web stack that lets a single developer ship something genuinely polished in an afternoon.</p>
+  </article>
+  <nav class="art-foot" aria-label="Article navigation">
+    <a class="btn ghost small" href="/blog/">← All articles</a>
+    <a class="btn sun small" href="%%DEV%%/">Visit Developer Portal →</a>
+  </nav>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a><p class="about">A friendly, free operating system built on Debian 13.</p></div><div><h4>Learn</h4><ul><li><a href="/blog/">Blog</a></li><li><a href="/docs/">Documentation</a></li><li><a href="%%DEV%%/">Developers</a></li></ul></div></div></footer>
+<script src="/blog/blog.js" defer></script>
+<script src="/js/spotlight.js" defer></script>
+</body>
+</html>

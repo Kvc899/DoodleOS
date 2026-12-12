@@ -26,6 +26,7 @@ _lock = threading.Lock()
 _icons = {}
 _windows = []
 _win_proc = None
+_cmd_lock = threading.Lock()
 
 def _lang():
     try:
@@ -183,16 +184,59 @@ def _match(win):
 def windows():
     return _windows
 
+_spaces, _waiting = [], {}
+
+def workspaces():
+    return _spaces
+
+def _helper_said(d):
+    """doodle-windows says something other than the window list: workspaces, or the answer to "geometry"."""
+    global _spaces
+    if "workspaces" in d:
+        if d["workspaces"] != _spaces:
+            _spaces = d["workspaces"]
+            store.broadcast({"type": "workspaces", "workspaces": _spaces})
+    elif "geometry" in d:
+        w = _waiting.pop(str(d.get("tag")), None)
+        if w:
+            w[1] = d
+            w[0].set()
+
+def hidden(cmd):
+    """Does something only the window manager can (session.HIDDEN_KEYS): "snap:left", "send:3"."""
+    import session
+    key = session.HIDDEN_KEYS.get(cmd)
+    if not key:
+        raise ValueError("unknown window command")
+    window_cmd("combo", f"WCA {key[-1]}")
+
+def front_geometry():
+    """{"geometry": [x, y, w, h], "screen": [w, h]} of the window in front, or None."""
+    import session
+    tag, w = str(time.monotonic_ns()), [threading.Event(), None]
+    _waiting[tag] = w
+    k = session.HIDDEN_KEYS
+    window_cmd("geometry", f"{tag} {k['corner:start'][-1]} {k['corner:end'][-1]}")
+    w[0].wait(3)
+    _waiting.pop(tag, None)
+    return w[1] if w[1] and w[1].get("geometry") else None
+
+def front():
+    """The window in front, or None."""
+    return next((w for w in _windows if w.get("activated") and not w.get("minimized")), None)
+
 def window_cmd(cmd, wid=None):
     if store.DEV:
         return
     if _win_proc and _win_proc.poll() is None:
-        _win_proc.stdin.write(f"{cmd} {wid if wid is not None else ''}\n".encode())
-        _win_proc.stdin.flush()
+        with _cmd_lock:                                     # several threads ask for things
+            _win_proc.stdin.write(f"{cmd} {wid if wid is not None else ''}\n".encode())
+            _win_proc.stdin.flush()
 
 def window_watcher():
-    global _win_proc, _windows
+    global _win_proc, _windows, _spaces
     if store.DEV:
+        _spaces = [{"n": n, "name": f"Workspace {n}", "active": n == 1} for n in range(1, 5)]
         _windows = [{"id": 1, "app_id": "org.gnome.Nautilus", "title": "Home", "activated": True, "minimized": False,
                      "app": "org.gnome.Nautilus.desktop"}]
         return
@@ -207,6 +251,9 @@ def window_watcher():
                 try:
                     ws = json.loads(line)
                 except ValueError:
+                    continue
+                if isinstance(ws, dict):
+                    _helper_said(ws)
                     continue
                 for w in ws:
                     aid = w.get("app_id") or ""

@@ -1,4 +1,5 @@
 import { $, $$, api, on, ic, esc, fmtBytes, appIcon, followLook, host } from '../../ui/kit.js';
+import { PANES, install, powerTop, powerAct, aiMore, aiAct } from './more.js';
 followLook();
 
 // ---------------------------------------------------------------- navigation
@@ -26,7 +27,7 @@ function drawNav() {
 }
 $('#find').addEventListener('input', drawNav);
 $('#find').addEventListener('keydown', e => { if (e.key === 'Enter') { const a = $('#navlist a'); if (a) location.hash = a.getAttribute('href'); } });
-addEventListener('hashchange', () => { drawNav(); show(); });
+addEventListener('hashchange', () => { drawNav(); show(); $('main').scrollTop = 0; });
 
 // ---------------------------------------------------------------- tiny building blocks
 const row = (label, sub, ctl = '') => `<div class="item"><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ''}</span>${ctl}</div>`;
@@ -45,14 +46,16 @@ const pane = () => location.hash.slice(1) || 'wifi';
 function err(e) { const p = $('#pane .err') || Object.assign(document.createElement('p'), { className: 'err' }); p.textContent = e.message || String(e); $('#pane').append(p); setTimeout(() => p.remove(), 6000); }
 async function sys(sec, action, extra = {}) { const id = pane(); try { const d = await api('sys/' + sec, { action, ...extra }); if (pane() === id) { data = d; render(); } } catch (e) { err(e); } }
 
-async function show() {
+async function show(quiet) {
   const id = pane();
+  if (quiet === true && busy) return;
   if (!TITLES[id]) { location.hash = '#wifi'; return; }
   document.title = TITLES[id] + ' · Settings';
   const src = { look: 'settings/look', dock: 'settings/dock', access: 'settings/look', keyboard: 'sys/region' }[id] || 'sys/' + id;
-  $('#pane').innerHTML = `<h1>${TITLES[id]}</h1><div class="row muted"><span class="spin"></span> Loading…</div>`;
-  try { data = await api(src); } catch (e) { data = {}; $('#pane').innerHTML = `<h1>${TITLES[id]}</h1>`; return err(e); }
+  if (quiet !== true) $('#pane').innerHTML = `<h1>${TITLES[id]}</h1><div class="row muted"><span class="spin"></span> ${id === 'hardware' ? 'Looking at every part…' : 'Loading…'}</div>`;
+  try { const d = PANES[id] ? await PANES[id].load() : await api(src); if (pane() !== id) return; data = d; } catch (e) { data = {}; $('#pane').innerHTML = `<h1>${TITLES[id]}</h1>`; return err(e); }
   if (id === 'keyboard') Object.assign(data, await api('sys/shortcuts').catch(() => ({})));
+  if (id === 'ai') { const [actions, voice, writer] = await Promise.all(['actions', 'voice', 'settings/writer'].map(x => api(x).catch(() => ({})))); Object.assign(data, { actions, voice, writer }); }
   if (id === 'dock') data.apps = await api('apps').catch(() => []);
   if (pane() === id) render(true);    // a newer pane may have been chosen meanwhile
 }
@@ -83,9 +86,11 @@ function undoGroup(d) {
     (j?.state === 'error' ? `<p class="err">${esc(j.error)}</p>` : ''));
 }
 
+const ui = { row, sw, sel, rng, seg, group };
 const P = {
   wifi: d => {
-    if (!d.available) return group('', row('No Wi-Fi hardware found', 'Wired connections still work automatically.')) + wired(d);
+    if (!d.available) return group('', row('No Wi-Fi hardware found', 'Wired connections still work automatically.')) + wired(d) + shares();
+    lookAgain(d);
     const nets = d.networks || [];
     return group('', row(`${ic('wifi')} Wi-Fi`, d.on ? (d.online ? 'Connected to the internet' : 'Not connected') : 'Off', sw('wifi_on', d.on))) +
       (d.on ? group(`Networks <button class="btn ghost small" data-k="scan" style="float:right;min-height:22px;padding:0 8px">Refresh</button>`,
@@ -94,7 +99,7 @@ const P = {
           ${n.saved ? `<button class="btn ghost" data-k="forget" data-v="${esc(n.ssid)}" title="Forget this network">${ic('trash')}</button>` : ''}</div>
           <div class="pw" id="pw${i}"><input class="field" type="password" placeholder="Password" data-pw="${i}" aria-label="Password for ${esc(n.ssid)}"><button class="btn primary" data-k="connect" data-v="${i}">Join</button></div>`).join('')
         || row('Looking for networks…', '')) +
-        group('', `<div class="item"><span class="lbl">Other network…<small>Join a hidden network by name</small></span></div><div class="pw on"><input class="field" id="hid" placeholder="Network name"><input class="field" type="password" id="hidpw" placeholder="Password"><button class="btn" data-k="hidden">Join</button></div>`) : '') + wired(d);
+        group('', `<div class="item"><span class="lbl">Other network…<small>Join a hidden network by name</small></span></div><div class="pw on"><input class="field" id="hid" placeholder="Network name"><input class="field" type="password" id="hidpw" placeholder="Password"><button class="btn" data-k="hidden">Join</button></div>`) : '') + wired(d) + shares();
   },
   bluetooth: d => !d.available ? group('', row('No Bluetooth hardware found', '')) :
     group('', row(`${ic('bt')} Bluetooth`, d.on ? 'On' : 'Off', sw('bt_on', d.on))) +
@@ -142,11 +147,11 @@ const P = {
       group('Options', row('Understand pictures and screenshots', 'Downloads a small extra part with each model', sw('vision', d.vision)) +
         row('Free memory when idle after', '', sel('idle', [[60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [900, '15 minutes']], d.idle_unload)) +
         row('Let apps use the AI', 'Apps can ask the on-device model for help, never a cloud service', sw('apps_ai', d.apps_may_use_ai))) +
+      aiMore(d, ui) +
       `<p class="muted small" style="margin:12px 4px">Everything runs on this computer. Nothing you ask is sent anywhere. Models are Google’s Gemma 4 (Apache 2.0 license).</p>`;
   },
   power: d => {
-    const b = (d.batteries || [])[0];
-    return (b ? group('Battery', row(`${ic(b.status === 'Charging' ? 'plug' : 'battery')} ${b.pct}%`, `${b.status}${b.health ? ` · Battery health ${b.health}%` : ''}`)) : '') +
+    return powerTop(d, ui) +
       (d.profiles && d.profiles.length ? group('Power mode', row('Mode', 'Balanced suits most people', seg('profile', d.profiles.map(p => [p, { 'power-saver': 'Battery saver', balanced: 'Balanced', performance: 'Performance' }[p] || p]), d.profile))) : '') +
       group('Screen and sleep', row('Lock the screen after', '', sel('lock_after_min', MIN, d.lock_after_min)) + row('Turn the screen off after', '', sel('screen_off_min', MIN, d.screen_off_min)) +
         row('Sleep after', '', sel('sleep_after_min', MIN, d.sleep_after_min)) + row('Lock when going to sleep', '', sw('lock_on_sleep', d.lock_on_sleep)));
@@ -216,7 +221,8 @@ const P = {
       <span class="lbl"><h2>${esc(d.name)}</h2><small class="muted">${esc(d.os)}</small></span></div>` +
     group('', row('Computer name', 'Shown to other devices on your network', `<input class="field sm" id="hostname" value="${esc(d.name)}"><button class="btn" data-k="rename">Rename</button>`) +
       row('Model', '', esc(d.model || '—')) + row('Processor', '', `${esc(d.cpu)} · ${d.cores} cores`) + row('Memory', '', fmtBytes(d.memory)) +
-      (d.gpu ? row('Graphics', '', esc(d.gpu)) : '') + row('Architecture', '', esc(d.arch)) + row('Kernel', '', esc(d.kernel))),
+      (d.gpu ? row('Graphics', '', esc(d.gpu)) : '') + row('Architecture', '', esc(d.arch)) + row('Kernel', '', esc(d.kernel)) +
+      row('Does everything work?', 'Checks every part of this computer', '<button class="btn" data-k="hw">Check this computer</button>')),
 };
 function security(x) {
   if (!Object.keys(x).length) return '';
@@ -270,6 +276,15 @@ function antivirus(d) {
     ((d.events || []).length ? group('Recent activity', d.events.slice(0, 8).map(v => row(esc({ quarantined: 'Moved to quarantine', found: 'Found', suspicious: 'Looked suspicious', restored: 'Opened anyway', erased: 'Erased for good' }[v.kind] || v.kind) + ': ' + esc(String(v.path).split('/').pop()),
       `${esc(v.name || '')} · ${ago(v.at)}`)).join('')) : '');
 }
+// The list is empty for a moment after Wi-Fi starts: keep looking until something shows up.
+let looking = 0;
+function lookAgain(d) {
+  clearTimeout(looking);
+  if (d.on && !(d.networks || []).length) looking = setTimeout(async () => { if (pane() !== 'wifi') return; if (busy || document.hidden) return lookAgain(d); const n = await api('sys/wifi', { action: 'scan' }).catch(() => null); if (n && pane() === 'wifi') { data = n; render(); } }, 1500);
+}
+// Files only accepts full addresses such as smb://192.168.1.20; here a plain IP address or name is enough.
+const shares = () => group('Shared folders', `<div class="item"><span class="lbl">Open a shared folder<small>On a Windows PC, a Mac or a NAS. Type its IP address or name, and it opens in Files.</small></span></div>
+  <div class="pw on"><input class="field" id="share" placeholder="192.168.1.20" aria-label="Address of the other computer">${sel('share_kind', [['smb', 'Windows, Mac or NAS'], ['sftp', 'SSH (SFTP)'], ['ftp', 'FTP']], 'smb')}<button class="btn" data-k="share_open">Connect</button></div>`);
 const wired = d => (d.connections || []).length ? group('Other connections', d.connections.map(c => row(`${esc(c.name)}`, `${c.type} · ${esc(c.device || '')}`)).join('')) : '';
 const WP = { glow: 'background:radial-gradient(70% 70% at 85% 10%,#F5E636aa,transparent 62%),radial-gradient(60% 60% at 5% 100%,#FFF8A8,transparent 60%),#F2F1E6',
   sunrise: 'background:linear-gradient(170deg,#FFF8A8,#F2F1E6 55%)', dots: 'background:radial-gradient(circle at 1px 1px,rgba(64,58,27,.18) 1.2px,transparent 0) 0 0/10px 10px,#F2F1E6', plain: 'background:#F2F1E6' };
@@ -285,6 +300,7 @@ const HANDLERS = {
     connect: i => sys('wifi', 'connect', { ssid: data.networks[+i].ssid, password: $(`[data-pw="${i}"]`).value }),
     disconnect: s => sys('wifi', 'disconnect', { ssid: s }), forget: s => sys('wifi', 'forget', { ssid: s }),
     hidden: () => sys('wifi', 'connect', { ssid: $('#hid').value, password: $('#hidpw').value, hidden: true }),
+    share_kind: () => {}, share_open: () => api('sys/wifi', { action: 'open_share', address: $('#share').value, kind: $('[data-k="share_kind"]').value }).catch(err),
   },
   bluetooth: { bt_on: v => sys('bluetooth', 'toggle', { on: v }), bt_scan: () => { sys('bluetooth', 'scan'); setTimeout(show, 13000); },
     bt_connect: m => sys('bluetooth', 'connect', { mac: m }), bt_disconnect: m => sys('bluetooth', 'disconnect', { mac: m }), bt_forget: m => sys('bluetooth', 'forget', { mac: m }) },
@@ -306,6 +322,7 @@ const HANDLERS = {
   },
   notifications: { dnd: v => sys('notifications', '', { on: v }) },
   ai: {
+    ...aiAct({ err, show, data: () => data }),
     ai_on: v => api('settings/ai', { enabled: v }).then(show), vision: v => api('settings/ai', { vision: v }), idle: v => api('settings/ai', { idle_unload: +v }),
     apps_ai: v => api('settings/ai', { apps_may_use_ai: v }),
     // Getting a model means wanting the AI: it turns on too (it was off if Setup skipped it).
@@ -314,7 +331,7 @@ const HANDLERS = {
     m_use: id => api('models', { action: 'choose', id }).then(show).catch(err),
     m_delete: id => { if (confirm('Delete this model? You can download it again later.')) api('models', { action: 'delete', id }).then(show); },
   },
-  power: { profile: v => sys('power', 'profile', { value: v }), '*': (v, el, k) => setPower(k, el.type === 'checkbox' ? v : +v) },
+  power: { ...powerAct({ sys }), profile: v => sys('power', 'profile', { value: v }), '*': (v, el, k) => setPower(k, el.type === 'checkbox' ? v : +v) },
   input: { '*': (v, el, k) => sys('input', '', { [k]: el.type === 'checkbox' ? v : +v }) },
   keyboard: { layout: v => api('sys/region', { action: 'layout', value: v }).then(show).catch(err),
     appkey: (v, el) => api('app-shortcut/switch', { app: el.dataset.app, id: el.dataset.id, on: v }).then(show).catch(e => { err(e); show(); }) },
@@ -352,11 +369,12 @@ const HANDLERS = {
   storage: { du: () => sys('storage', 'scan'), trash: () => sys('storage', 'empty_trash'), cache: () => sys('storage', 'clear_cache'), unused: () => sys('storage', 'unused_apps') },
   updates: { check: () => sys('updates', 'check'), install: () => sys('updates', 'install'), reboot: () => api('power', { action: 'restart' }),
     undo: name => { if (confirm('Go back to before the last update? Apps and system changes since then are undone; your files stay. You’ll restart afterwards.')) sys('updates', 'undo', { name }); } },
-  about: { rename: () => sys('about', 'rename', { value: $('#hostname').value }) },
+  about: { hw: () => { location.hash = '#hardware'; }, rename: () => sys('about', 'rename', { value: $('#hostname').value }) },
 };
 
 // ---------------------------------------------------------------- live updates
-on('model', d => { if (pane() !== 'ai') return; const m = data.models?.find(x => x.id === d.id); if (m) { m.job = d.job; render(); } });
+on('model', d => { if (pane() === 'ai' && data.voice?.models) { const v = data.voice.models.find(x => x.id === d.id); if (v) { v.job = d.job; if (d.job?.state === 'done') show(true); else render(); return; } }
+  if (pane() !== 'ai') return; const m = data.models?.find(x => x.id === d.id); if (m) { m.job = d.job; render(); } });
 on('models', () => pane() === 'ai' && show());
 on('job', () => ['bluetooth', 'storage', 'updates', 'compat'].includes(pane()) && show());
 on('sys', d => { if (d.section === 'antivirus' && pane() === 'antivirus') show(); });
@@ -374,5 +392,6 @@ on('settings', d => { if ((d.section === 'dock' && pane() === 'dock') || (d.sect
 // Typing into a field shouldn't be interrupted by a live refresh.
 document.addEventListener('focusin', e => { busy = e.target.matches('#pane input.field, #pane textarea'); });
 document.addEventListener('focusout', () => { busy = false; });
+install({ NAV, KEYWORDS, TITLES, P, HANDLERS, ui, pane, show, ctx: { sys, err, render, show, data: () => data } });
 drawNav(); show();
 host({ type: 'ready', title: 'Settings' });
