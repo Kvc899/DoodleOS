@@ -12,7 +12,7 @@
 [![Built on Debian 13](https://img.shields.io/badge/built_on-Debian_13-F5E636?style=for-the-badge&labelColor=403A1B&logo=debian&logoColor=FFF8A8)](https://www.debian.org)
 [![Free for personal use](https://img.shields.io/badge/free_for-personal_use-F5E636?style=for-the-badge&labelColor=403A1B)](LICENSE)
 
-### [⬇️ Download](#%EF%B8%8F-download) &nbsp;·&nbsp; [🚀 Set it up](#-set-it-up) &nbsp;·&nbsp; [📸 See it](#-see-it) &nbsp;·&nbsp; [⌨️ Shortcuts](#%EF%B8%8F-shortcuts) &nbsp;·&nbsp; [👩‍💻 Code it](#-how-to-code-it) &nbsp;·&nbsp; [🌐 Website](%%SITE%%/)
+### [⬇️ Download](#%EF%B8%8F-download) &nbsp;·&nbsp; [🚀 Set it up](#-set-it-up) &nbsp;·&nbsp; [📸 See it](#-see-it) &nbsp;·&nbsp; [⌨️ Shortcuts](#%EF%B8%8F-shortcuts) &nbsp;·&nbsp; [🧩 Code it](#-how-to-code-it) &nbsp;·&nbsp; [🌐 Website](%%SITE%%/)
 
 </div>
 
@@ -181,7 +181,7 @@ Before a program opens for the first time, **App Check** looks at where it came 
 
 **🪟 Windows programs:** open an `.exe` and DoodleOS asks first, then runs it with Wine in the sandbox. Many work well. Some don't, especially games with anti-cheat.
 
-## 👩‍💻 How to code it
+## 🧩 How to code it
 
 **Never coded before? That's fine.** Make a real app in about 15 minutes. The [**beginner's guide**](os/docs/CODING.md) explains each step in plain words.
 
