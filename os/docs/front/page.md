@@ -351,6 +351,19 @@ You get the ISO and its packages in `~/doodle-out`. The [developer README](os/RE
 
 **Found a problem, or have an idea?** [Open an issue](%%REPO%%/issues). It helps to say which computer you have.
 
+## 📖 Documentation
+
+**[Read it on the website](%%SITE%%/docs/)**, with a search, or here:
+
+| Use DoodleOS | Stay safe and fix things | Make apps |
+|:--|:--|:--|
+| [Install](os/docs/INSTALL.md) | [Security and privacy](os/docs/guide/security.md) | [Learn to code](os/docs/CODING.md) |
+| [First steps](os/docs/guide/first-steps.md) | [Updates](os/docs/guide/updates.md) | [SDK guide](os/docs/SDK.md) |
+| [The desktop](os/docs/guide/desktop.md) | [When something goes wrong](os/docs/guide/troubleshooting.md) | [doodle.json](os/docs/guide/manifest.md) |
+| [Keyboard shortcuts](os/docs/guide/shortcuts.md) | [Terminal commands](os/docs/guide/terminal.md) | [window.doodle](os/docs/guide/api.md) |
+| [Apps](os/docs/guide/apps.md) and [the AI](os/docs/guide/ai.md) | [Every setting](os/docs/guide/settings.md) | [Linux apps](os/docs/APPS.md) |
+| [Devices and printing](os/docs/guide/devices.md) | [All DoodleOS websites](os/docs/guide/links.md) | [Build DoodleOS](os/docs/guide/build.md) |
+
 ## 📄 License
 
 The [DoodleOS Personal License](LICENSE), in short:
@@ -363,6 +376,12 @@ The [DoodleOS Personal License](LICENSE), in short:
 | ❌ | Using the DoodleOS name, logo, icons, wallpapers or other artwork for your own version |
 
 So this is source you can read and build, but not "open source" in the official sense. Some parts have their own license: `os/antivirus` is GPL-2.0-or-later, the fonts are under the SIL Open Font License, and the files in `os/session/protocols` say theirs inside.
+
+## 🆕 Changelog
+
+%%NEWS%%
+
+[See every change](os/docs/CHANGELOG.md)
 
 <div align="center">
 <br>

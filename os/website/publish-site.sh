@@ -90,7 +90,9 @@ rm -rf "$DEST"; mkdir -p "$DEST"
 cp -R "$OS/website/public/." "$DEST/"
 mkdir -p "$DEST/install"
 cp "$OS/install/from-windows.ps1" "$OS/install/from-linux.sh" "$DEST/install/"
-fill "$DEST/index.html" "$DEST/hardware.html" "$DEST/404.html"
+python3 "$OS/website/make-guide.py" docs "$DEST" "$DEV" "$SOURCE_URL"     # the documentation, from docs/*.md
+python3 "$OS/website/make-guide.py" news "$DEST/index.html"            # the newest versions, from docs/CHANGELOG.md
+fill "$DEST/index.html" "$DEST/hardware.html" "$DEST/404.html" "$DEST"/docs/*.html
 
 # the developer site: its own pages, plus what it shares with the main site
 P=$OS/website/public
@@ -113,7 +115,7 @@ cat >> "$DEVDEST/_headers" <<'EOF'
   Content-Type: text/plain; charset=utf-8
 EOF
 cp "$OS/docs/front/todo.png" "$DEVDEST/img/"
-python3 "$OS/website/make-guide.py" "$DEVDEST/learn.html" "$SOURCE_URL"     # the beginner's guide, from docs/CODING.md
+python3 "$OS/website/make-guide.py" learn "$DEVDEST/learn.html" "$SOURCE_URL"     # the beginner's guide, from docs/CODING.md
 fill "$DEVDEST/index.html" "$DEVDEST/learn.html" "$DEVDEST/404.html" "$DEVDEST/sdk/install.sh" "$DEVDEST/sdk/install.ps1"
 
 if [ -n "$LOCAL" ]; then echo "Websites built in $DEST and $DEVDEST (not uploaded)."; exit 0; fi

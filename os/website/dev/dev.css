@@ -287,30 +287,4 @@
 /* a long label would cover the title on a phone */
 @media (max-width:560px){.api.wide .perm{position:static;display:inline-block;width:fit-content;margin:2px 0 10px}}
 
-/* the beginner's guide (learn.html) */
-.lrn{display:grid;grid-template-columns:230px minmax(0,1fr);gap:64px;padding-top:56px;padding-bottom:96px}
-.lrn-toc{position:sticky;top:100px;align-self:start}
-.lrn-toc b{display:block;margin-bottom:10px;font:600 14px/1 var(--f-ui);color:var(--soft)}
-.lrn-toc ul{list-style:none;margin:0;padding:0}
-.lrn-toc a{display:block;padding:8px 12px;border-radius:10px;text-decoration:none;font-size:15px;line-height:1.35;color:var(--soft)}
-.lrn-toc a:hover{color:var(--ink)}
-.lrn-toc a.on{background:var(--cream);color:var(--ink);font-weight:600}
-.lrn-doc{max-width:760px}
-.lrn-doc h1{font-size:clamp(40px,6vw,64px);margin:16px 0 20px}
-.lrn-doc section{padding:0}
-.lrn-doc h2{font-size:clamp(26px,3.4vw,36px);margin:64px 0 18px}
-.lrn-doc p{margin:16px 0}
-.lrn-doc a:not(.btn){color:inherit;text-underline-offset:3px}
-.lrn-doc img{display:block;width:100%;height:auto;border-radius:20px;margin:32px 0 0}
-.lrn-doc ul,.lrn-doc ol{margin:16px 0;padding-left:26px}
-.lrn-doc li{margin:10px 0}
-.lrn-doc li::marker{font-weight:600}
-.lrn-code{position:relative;margin:16px 0;border-radius:16px;overflow:hidden;background:var(--deep)}
-.lrn-code span{display:block;padding:12px 18px 0;font:600 12.5px/1.6 var(--f-ui);color:#a39d7e}
-.lrn-code pre{margin:0;padding:8px 18px 18px;overflow-x:auto;color:#f2f1e6;font-size:14px;line-height:1.65;tab-size:2}
-.lrn-tbl{overflow-x:auto;margin:20px 0}
-.lrn-tbl table{width:100%;border-collapse:collapse;font-size:16px}
-.lrn-tbl th,.lrn-tbl td{padding:12px 16px 12px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
-.lrn-tbl th{font-size:14px;color:var(--soft)}
-@media (max-width:900px){.lrn{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:40px}.lrn-toc{position:static;padding:20px;border-radius:20px;background:var(--white)}}
 @media (max-width:440px){.devtag{display:none}}

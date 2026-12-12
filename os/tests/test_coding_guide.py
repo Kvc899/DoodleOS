@@ -89,7 +89,7 @@ class CodingGuide(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "learn.html"
             out.write_text((ROOT / "website" / "dev" / "learn.html").read_text(encoding="utf-8"), encoding="utf-8")
-            subprocess.run([sys.executable, str(ROOT / "website" / "make-guide.py"), str(out), "https://example.com/src"], check=True)
+            subprocess.run([sys.executable, str(ROOT / "website" / "make-guide.py"), "learn", str(out), "https://example.com/src"], check=True)
             page = out.read_text(encoding="utf-8")
         shown = [html.unescape(c) for c in re.findall(r"<pre>(.*?)</pre>", page, re.S)]
         wanted = [re.sub(f"^{indent}", "", body, flags=re.M).rstrip("\n") for indent, body in re.findall(r"^( *)```\w+\n(.*?)^ *```$", GUIDE, re.S | re.M)]

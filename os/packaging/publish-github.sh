@@ -21,6 +21,14 @@ source)
   # GitHub has a front page of its own (docs/front: page.md, and art.html that its pictures are drawn from)
   sed -e "s|%%RELEASE%%|$RELEASE|g" -e "s|%%VERSION%%|$VERSION|g" -e "s|%%SITE%%|${SITE_URL%/}|g" -e "s|%%DEV%%|${DEV_SITE_URL%/}|g" \
       -e "s|%%BASE%%|${DOWNLOADS_URL%/}|g" -e "s|%%REPO%%|https://github.com/$GITHUB_REPO|g" "$OS/docs/front/page.md" > "$W/src/README.md"
+  # the three newest versions from docs/CHANGELOG.md, at the bottom of the page
+  python3 - "$OS/docs/CHANGELOG.md" "$W/src/README.md" <<'PY'
+import re, sys
+from pathlib import Path
+log, page = Path(sys.argv[1]).read_text(encoding="utf-8"), Path(sys.argv[2])
+news = re.findall(r"^## DoodleOS [\d.]+\n.*?(?=^## |\Z)", log, re.S | re.M)[:3]
+page.write_text(page.read_text(encoding="utf-8").replace("%%NEWS%%", re.sub("^## ", "### ", "".join(news), flags=re.M).strip()), encoding="utf-8")
+PY
   ! grep -n '%%[A-Z_]*%%' "$W/src/README.md" >&2 || die "a placeholder in docs/front/page.md wasn't filled in"
   # No personal git settings: the commits carry no name or e-mail of yours. The token goes in through the environment, unseen by `ps`.
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0

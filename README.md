@@ -351,6 +351,19 @@ You get the ISO and its packages in `~/doodle-out`. The [developer README](os/RE
 
 **Found a problem, or have an idea?** [Open an issue](https://github.com/Kvc899/DoodleOS/issues). It helps to say which computer you have.
 
+## 📖 Documentation
+
+**[Read it on the website](https://doodleos.kvchub.com/docs/)**, with a search, or here:
+
+| Use DoodleOS | Stay safe and fix things | Make apps |
+|:--|:--|:--|
+| [Install](os/docs/INSTALL.md) | [Security and privacy](os/docs/guide/security.md) | [Learn to code](os/docs/CODING.md) |
+| [First steps](os/docs/guide/first-steps.md) | [Updates](os/docs/guide/updates.md) | [SDK guide](os/docs/SDK.md) |
+| [The desktop](os/docs/guide/desktop.md) | [When something goes wrong](os/docs/guide/troubleshooting.md) | [doodle.json](os/docs/guide/manifest.md) |
+| [Keyboard shortcuts](os/docs/guide/shortcuts.md) | [Terminal commands](os/docs/guide/terminal.md) | [window.doodle](os/docs/guide/api.md) |
+| [Apps](os/docs/guide/apps.md) and [the AI](os/docs/guide/ai.md) | [Every setting](os/docs/guide/settings.md) | [Linux apps](os/docs/APPS.md) |
+| [Devices and printing](os/docs/guide/devices.md) | [All DoodleOS websites](os/docs/guide/links.md) | [Build DoodleOS](os/docs/guide/build.md) |
+
 ## 📄 License
 
 The [DoodleOS Personal License](LICENSE), in short:
@@ -363,6 +376,47 @@ The [DoodleOS Personal License](LICENSE), in short:
 | ❌ | Using the DoodleOS name, logo, icons, wallpapers or other artwork for your own version |
 
 So this is source you can read and build, but not "open source" in the official sense. Some parts have their own license: `os/antivirus` is GPL-2.0-or-later, the fonts are under the SIL Open Font License, and the files in `os/session/protocols` say theirs inside.
+
+## 🆕 Changelog
+
+### DoodleOS 1.02
+
+12 December 2026
+
+* **New:** apps made for DoodleOS can print, even without internet access. An app never sees which printers you have.
+* **New for developers:** `doodle.print()`.
+* Dark apps print in their light look, so the paper stays white.
+
+### DoodleOS 1.01
+
+12 December 2026
+
+* **New:** press **Super + P** to print what's in front of you.
+* **New:** **Settings › Printers**, with a test page and the list of what's waiting. Most printers appear by themselves.
+* **New:** apps can have their own keyboard shortcuts, which work even when the app is closed. DoodleOS's own shortcuts are protected, and if two apps want the same one, you decide.
+* DoodleOS asks for a restart after an update that needs one.
+
+### DoodleOS 1.0
+
+11 December 2026
+
+The first version that everybody can download, for Intel, AMD and ARM64 computers.
+
+* The desktop: top bar, Dock, Spotlight, Launchpad, Control Center, clipboard history, light and dark.
+* The App Store, with thousands of apps from Flathub.
+* Windows programs through Wine, in a sandbox.
+* Doodle Antivirus, App Check, a firewall and disk encryption.
+* An optional AI that runs on your own computer.
+* Installing from Windows or Linux without a USB stick, next to your old system or instead of it.
+* Updates that you can undo.
+
+Two small updates to 1.0 followed within a day:
+
+* The wallpaper looks right in dark mode.
+* Doodle Signatures opened: developers can have an app scanned and signed for free.
+* The antivirus says when its virus list hasn't arrived yet, and checks your files again once it has.
+
+[See every change](os/docs/CHANGELOG.md)
 
 <div align="center">
 <br>

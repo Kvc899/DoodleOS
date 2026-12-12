@@ -152,7 +152,8 @@ class GitHubTests(unittest.TestCase):
             shutil.copy(ROOT / "packaging" / f, os_ / "packaging" / f)
         (os_ / "packaging" / "release.conf").write_text("GITHUB_REPO=ada/DoodleOS\nRELEASE=1.0\nVERSION=1.02\nSITE_URL=https://example.com/\nDEV_SITE_URL=https://dev.example.com/\nDOWNLOADS_URL=https://example.com/d\n")
         (os_ / "docs" / "front").mkdir(parents=True)
-        (os_ / "docs" / "front" / "page.md").write_text("# %%VERSION%% %%REPO%% %%SITE%%/x\n")
+        (os_ / "docs" / "front" / "page.md").write_text("# %%VERSION%% %%REPO%% %%SITE%%/x\n%%NEWS%%\n")
+        (os_ / "docs" / "CHANGELOG.md").write_text("# Changelog\n\n" + "".join(f"## DoodleOS 1.0{n}\n\n* new {n}\n\n" for n in (4, 3, 2, 1)) + "## The SDK\n\nsdk\n")
         fake = os_ / "packaging" / "publish-source.sh"
         fake.write_text('#!/bin/sh\nmkdir -p "$2/os/packaging"; echo old > "$2/README.md"; echo x > "$2/os/packaging/release.conf"; echo "2 files"\n')
         fake.chmod(0o755)
@@ -163,7 +164,8 @@ class GitHubTests(unittest.TestCase):
         r = run()
         self.assertEqual(r.returncode, 0, r.stderr)
         up = self.t / "up.git"
-        self.assertEqual(git("show", "main:README.md", d=up), "# 1.02 https://github.com/ada/DoodleOS https://example.com/x\n")
+        self.assertEqual(git("show", "main:README.md", d=up), "# 1.02 https://github.com/ada/DoodleOS https://example.com/x\n" +
+                         "\n\n".join(f"### DoodleOS 1.0{n}\n\n* new {n}" for n in (4, 3, 2)) + "\n")
         self.assertRegex(git("log", "main", "--format=%an %ae", d=up), r"^DoodleOS noreply@")
         self.assertIn("up to date", run().stdout)
         self.assertEqual(len(re.findall("commit", git("log", "main", d=up))), 1)

@@ -259,3 +259,55 @@ footer .about{margin-top:14px;max-width:360px}
 .ghrow{display:flex;align-items:center;gap:14px;margin-top:20px;padding:20px 24px;border-radius:18px;background:var(--cream);color:var(--olive)}
 .ghrow>svg{flex:none;width:34px;height:34px}.ghrow>div{margin-right:auto}.ghrow b{display:block;font:650 20px/1.2 var(--f-head)}.ghrow span{font-size:15px}
 @media (max-width:720px){.ghrow{flex-wrap:wrap}.ghrow>div{flex:1 1 70%}}
+
+/* pages made from Markdown: the beginner's guide and the documentation (website/make-guide.py) */
+.lrn{display:grid;grid-template-columns:230px minmax(0,1fr);gap:64px;padding-top:56px;padding-bottom:96px}
+.lrn-toc{position:sticky;top:68px;align-self:start;max-height:calc(100vh - 68px);overflow-y:auto;scrollbar-width:thin;padding:32px 0}
+.lrn-toc b{display:block;margin-bottom:10px;font:600 14px/1 var(--f-ui);color:var(--soft)}
+.lrn-toc ul{list-style:none;margin:0;padding:0}
+.lrn-toc a{display:block;padding:8px 12px;border-radius:10px;text-decoration:none;font-size:15px;line-height:1.35;color:var(--soft)}
+.lrn-toc a:hover{color:var(--ink)}
+.lrn-toc a.on{background:var(--cream);color:var(--ink);font-weight:600}
+.lrn-doc{max-width:760px}
+.lrn-doc h1{font-size:clamp(40px,6vw,64px);margin:16px 0 20px}
+.lrn-doc section{padding:0}
+.lrn-doc h2{font-size:clamp(26px,3.4vw,36px);margin:64px 0 18px}
+.lrn-doc p{margin:16px 0}
+.lrn-doc a:not(.btn){color:inherit;text-underline-offset:3px}
+.lrn-doc img{display:block;width:100%;height:auto;border-radius:20px;margin:32px 0 0}
+.lrn-doc ul,.lrn-doc ol{margin:16px 0;padding-left:26px}
+.lrn-doc li{margin:10px 0}
+.lrn-doc li::marker{font-weight:600}
+.lrn-code{position:relative;margin:16px 0;border-radius:16px;overflow:hidden;background:var(--deep)}
+.lrn-code span{display:block;padding:12px 18px 0;font:600 12.5px/1.6 var(--f-ui);color:#a39d7e}
+.lrn-code pre{margin:0;padding:8px 18px 18px;overflow-x:auto;color:#f2f1e6;font-size:14px;line-height:1.65;tab-size:2}
+.lrn-tbl{overflow-x:auto;margin:20px 0}
+.lrn-tbl table{width:100%;border-collapse:collapse;font-size:16px}
+.lrn-tbl th,.lrn-tbl td{padding:12px 16px 12px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.lrn-tbl th{font-size:14px;color:var(--soft)}
+@media (max-width:900px){.lrn{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:40px}.lrn-toc{position:static;padding:20px;border-radius:20px;background:var(--white)}}
+.lrn-doc code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:rgba(64,58,27,.07);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
+.lrn-doc h3{font-size:22px;margin:36px 0 12px}
+.lrn-doc blockquote{margin:20px 0;padding:4px 20px;border-radius:16px;background:var(--cream)}
+.lrn-doc .lead{max-width:none}
+.lrn-tbl td:first-child{min-width:120px}
+/* the documentation */
+.docs .lrn-toc b{margin:22px 0 6px 12px}.docs .lrn-toc b:first-of-type{margin-top:0}
+.docs .lrn-toc a{padding:6px 12px}
+.docs .lrn-toc .sub a{padding-left:26px;font-size:14px}
+.doc-find{position:relative;margin-bottom:24px}
+.doc-find input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--white);color:var(--ink);font:16px/1.3 var(--f-ui)}
+.doc-hits{display:none;margin:0 0 28px;padding:8px;border:1px solid var(--line);border-radius:18px;background:var(--white)}
+.doc-hits.on{display:block}
+.doc-hits a{display:block;padding:12px 14px;border-radius:12px;text-decoration:none}
+.doc-hits a:hover,.doc-hits a:focus{background:var(--cream)}
+.doc-hits b{display:block}.doc-hits small{display:block;font-size:14px;color:var(--soft)}.doc-hits p{margin:0;padding:12px 14px;color:var(--soft)}
+.doc-next{display:flex;justify-content:space-between;gap:12px;margin-top:72px;padding-top:24px;border-top:1px solid var(--line)}
+.doc-src{margin-top:24px;font-size:14px;color:var(--soft)}
+.doc-menu{display:none}
+@media (max-width:900px){.docs .lrn-toc{max-height:none;padding:16px}.docs .lrn-toc .pages{display:none}.docs .lrn-toc.open .pages{display:block}.docs .doc-find{margin-bottom:12px}.doc-menu{display:block;width:100%}}
+/* the newest versions, at the bottom of the home page */
+.news{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:44px}
+.news>div{padding:26px;border:1px solid var(--line);border-radius:22px;background:var(--card)}
+.news h3{font-size:22px}.news small{display:block;margin:6px 0 14px;color:var(--soft);font-size:14px}.news ul{margin:0;padding-left:18px;font-size:16px}.news li{margin:8px 0}
+@media (max-width:900px){.news{grid-template-columns:1fr}}
