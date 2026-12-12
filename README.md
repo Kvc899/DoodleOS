@@ -39,13 +39,14 @@ Once installed, DoodleOS updates itself to the newest version, 1.02.
 
 ## 🚀 Set it up
 
+**Pick your way:** [🪟 Windows](#-from-windows-no-usb-stick) · [🐧 Linux](#-from-linux-no-usb-stick) · [💾 USB stick](#-with-a-usb-stick-try-it-first) · [🍎 Mac](#-on-a-mac)
+
 <img src="os/docs/front/steps-light.png" alt="1. Get it: run one line on Windows or Linux, or write a USB stick. 2. Restart. 3. Choose: keep your system next to it, or replace it. 4. Say hello: set up Wi-Fi, the look and the AI." width="100%">
 
 > [!IMPORTANT]
 > Back up your files first, as you should before any change to a disk. The installer changes nothing until you press **Install**.
 
-<details open>
-<summary><h3>🪟 From Windows (no USB stick)</h3></summary>
+### 🪟 From Windows (no USB stick)
 
 1. Open the **Start menu**, type `PowerShell` and choose **Run as administrator**.
 2. Paste these two lines and press <kbd>Enter</kbd>:
@@ -64,10 +65,7 @@ Once installed, DoodleOS updates itself to the newest version, 1.02.
 
 **Windows starts instead of the installer?** Your PC blocks other systems. In its firmware settings (often <kbd>F2</kbd> or <kbd>Del</kbd> at power-on), allow the *Microsoft third-party UEFI CA*, or turn Secure Boot off for the install.
 
-</details>
-
-<details>
-<summary><h3>🐧 From Linux (no USB stick)</h3></summary>
+### 🐧 From Linux (no USB stick)
 
 1. Open a terminal and paste this:
 
@@ -81,10 +79,7 @@ Once installed, DoodleOS updates itself to the newest version, 1.02.
 
 **Secure Boot:** with it on, this works from Debian and systems based on it. From Ubuntu, Fedora and others, turn it off for the install, or use a USB stick.
 
-</details>
-
-<details>
-<summary><h3>💾 With a USB stick (try it first)</h3></summary>
+### 💾 With a USB stick (try it first)
 
 1. [Download](#%EF%B8%8F-download) the version for your computer.
 2. Write it to a USB stick of 8 GB or more with [balenaEtcher](https://etcher.balena.io), or with Rufus in **DD mode**. This erases the stick.
@@ -92,15 +87,10 @@ Once installed, DoodleOS updates itself to the newest version, 1.02.
 4. Choose **Try or install DoodleOS** and look around for as long as you like.
 5. Ready? Open **Install DoodleOS** in the Dock.
 
-</details>
-
-<details>
-<summary><h3>🍎 On a Mac</h3></summary>
+### 🍎 On a Mac
 
 * **Apple silicon (M1 and later):** run it in a virtual machine. [UTM](https://mac.getutm.app) is free: make a new virtual machine, choose **Virtualize**, then **Linux**, and pick the **arm64** ISO. Give it 4 GB of memory or more and a 32 GB disk. Running it directly on the Mac isn't ready yet.
 * **Intel Macs:** use a USB stick with the **amd64** ISO, and hold <kbd>Option</kbd> at start-up.
-
-</details>
 
 ### In the installer
 

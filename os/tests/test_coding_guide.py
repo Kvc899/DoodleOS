@@ -79,6 +79,11 @@ class CodingGuide(unittest.TestCase):
         for b in (block("html", "<!doctype"), block("css", "main"), block("js", "import")):
             self.assertIn(b.rstrip(), page)
 
+    def test_no_heading_is_a_dropdown(self):
+        """GitHub lays an invisible link to the heading over the arrow, so clicking the arrow opens nothing."""
+        for f in (*(ROOT / "docs").glob("*.md"), ROOT / "docs" / "front" / "page.md", ROOT / "README.md"):
+            self.assertNotRegex(f.read_text(encoding="utf-8"), r"<summary>\s*(<h\d|#)", f.name)
+
     def test_the_files_it_names_are_there(self):
         for path in re.findall(r"`(os/[\w./-]+)`", GUIDE):
             self.assertTrue((ROOT.parent / path).exists() or (ROOT / path.removeprefix("os/")).exists(), path)
