@@ -230,3 +230,23 @@ footer .about{margin-top:14px;max-width:360px}
 @media (max-width:620px){.check li{grid-template-columns:1fr;gap:4px}}
 /* grid items may shrink below their content (long commands scroll instead of widening the page) */
 .split>*,.panel>*,.pair>*,.dl>*,.grid>*,.reasons>*,.reqs>*,.steps li>*,.side>*,.exe>*{min-width:0}
+
+/* hardware page */
+.hwp{max-width:900px;padding-top:64px;padding-bottom:88px}
+.hwp section{padding:0}.hwp section.hw-tell{padding:30px}
+.hwp h1{font-size:clamp(38px,6vw,64px);margin:16px 0 20px}
+.hwp h2{font-size:clamp(24px,3vw,32px);margin:52px 0 16px}
+.hw-note{margin-top:26px;padding:18px 22px;border-radius:18px;background:var(--cream);color:var(--olive)}
+.hw,.hw-key{list-style:none;margin:0;padding:0}
+.hw-key{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:24px;font-size:15px;color:var(--soft)}
+.hw{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.hw li{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:16px 20px}
+.hw li+li{border-top:1px solid var(--line)}
+.hw li b{display:block}.hw li div span{display:block;font-size:15px;line-height:1.5;color:var(--soft)}
+.hw-b{display:inline-block;flex:none;font:600 13px/1 var(--f-ui);padding:7px 11px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+.hw-t{background:var(--sun);color:var(--olive)}.hw-s{background:var(--cream);color:var(--olive);border-color:#e0d35a}
+.hw-l{background:var(--white);color:var(--olive);border:1px dashed var(--soft)}.hw-n{background:var(--olive);color:var(--cream)}
+.hw-steps{margin:0;padding-left:24px}.hw-steps li{margin:8px 0}
+.hw-tell{margin-top:52px;padding:30px;border-radius:24px;background:var(--cream)}.hw-tell h2{margin:0 0 10px}.hw-tell .btn{margin:20px 8px 0 0}
+.hw-src{margin-top:32px;font-size:14px;color:var(--soft)}
+@media (max-width:560px){.hw li{flex-direction:column;gap:10px}}

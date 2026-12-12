@@ -32,7 +32,7 @@ No ads, no subscription and no account. You can keep Windows next to it, and try
 | 🍎 **ARM64 computer, or a virtual machine on an Apple-silicon Mac** | [**doodleos-1.0-arm64.iso**](https://github.com/Kvc899/DoodleOS/releases/download/v1.0/doodleos-1.0-arm64.iso) · 1.7 GB | [SHA-256](https://github.com/Kvc899/DoodleOS/releases/download/v1.0/doodleos-1.0-arm64.iso.sha256) |
 
 **You need** a 64-bit computer that starts with UEFI, 4 GB of memory (8 GB for the AI) and 32 GB of disk space.
-Once installed, DoodleOS updates itself to the newest version, 1.02.
+**[Will it work on my computer?](https://doodleos.kvchub.com/hardware)** Once installed, DoodleOS updates itself to the newest version, 1.02.
 
 > [!TIP]
 > On Windows or Linux you don't need to download anything here, and you don't need a USB stick. One line does it all: see below.
@@ -347,7 +347,7 @@ You get the ISO and its packages in `~/doodle-out`. The [developer README](os/RE
 <details><summary><b>Can I keep Windows?</b></summary><br>Yes. Choose <b>Install alongside</b>. A menu at each start lets you pick DoodleOS or Windows.</details>
 <details><summary><b>Do I have to use the AI?</b></summary><br>No. Nothing is downloaded until you pick a model, and you can delete it any time.</details>
 <details><summary><b>What if I change my mind during the install?</b></summary><br>Nothing on your disks is erased until you press <b>Install</b>. Before that, just restart.</details>
-<details><summary><b>Will it work on my computer?</b></summary><br>Most PCs from the last ten years should work. Start it from a USB stick to find out: you can try Wi-Fi, sound and graphics before you install anything.</details>
+<details><summary><b>Will it work on my computer?</b></summary><br>Most PCs from the last ten years should work. The <a href="https://doodleos.kvchub.com/hardware">hardware page</a> has the details. Start it from a USB stick to find out: you can try Wi-Fi, sound and graphics before you install anything.</details>
 
 **Found a problem, or have an idea?** [Open an issue](https://github.com/Kvc899/DoodleOS/issues). It helps to say which computer you have.
 

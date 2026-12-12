@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Will it work on my computer? · DoodleOS</title>
+<meta name="description" content="Which computers, graphics cards, Wi-Fi chips and printers DoodleOS works with: what’s tested, what should work and what doesn’t.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SITE%%/hardware">
+<meta property="og:title" content="Will DoodleOS work on my computer?">
+<meta property="og:image" content="%%SITE%%/img/og.jpg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="DoodleOS home"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a>
+    <nav aria-label="Pages"><a href="/#spotlight">Features</a><a href="/#install">Install</a><a href="/hardware" aria-current="page">Hardware</a><a href="%%DEV%%/">Developers</a></nav>
+    <a class="btn sun small" href="/#download">Download</a>
+  </div>
+</header>
+<main id="main" class="wrap hwp">
+  <span class="eyebrow">Hardware</span>
+  <h1>Will it work on my computer?</h1>
+  <p class="lead">Probably, if it’s a PC from the last ten years. The sure way to find out: start DoodleOS from a USB stick and try everything. Nothing on your computer changes until you press <b>Install</b>.</p>
+  <p class="hw-note"><b>Please know:</b> so far we’ve tested DoodleOS in virtual computers, not on real ones. “Should work” means that the driver is included, not that we’ve tried it. Back up your files before you install.</p>
+  <ul class="hw-key">
+    <li><span class="hw-b hw-t">Tested</span> We tried it</li><li><span class="hw-b hw-s">Should work</span> Driver included, not tried by us yet</li><li><span class="hw-b hw-l">Limited</span> Something may be missing or slow</li><li><span class="hw-b hw-n">Doesn’t work</span> Use something else</li>
+  </ul>
+  <section aria-labelledby="need">
+    <h2 id="need">What you need</h2>
+    <ul class="hw">
+      <li><div><b>Processor</b><span>64-bit Intel or AMD (x86_64), or ARM64</span></div></li>
+      <li><div><b>Memory</b><span>4 GB. 6 GB to install without a USB stick, and 8 GB or more for the AI</span></div></li>
+      <li><div><b>Disk</b><span>32 GB</span></div></li>
+      <li><div><b>Start-up</b><span>UEFI. Secure Boot can stay on for Intel and AMD PCs</span></div></li>
+    </ul>
+  </section>
+  <section aria-labelledby="hw0">
+    <h2 id="hw0">Computers</h2>
+    <ul class="hw">
+      <li><div><b>PCs and laptops with Intel or AMD</b><span>64-bit, and starts with UEFI. Most from the last ten years. Secure Boot can stay on.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>Virtual machines, ARM64</b><span>QEMU on an Apple-silicon Mac: try it, install it, encrypt it, update it and undo an update.</span></div><span class="hw-b hw-t">Tested</span></li>
+      <li><div><b>Virtual machines, x86_64</b><span>QEMU, with Secure Boot on and off: start, install, log in.</span></div><span class="hw-b hw-t">Tested</span></li>
+      <li><div><b>UTM, Parallels, VMware</b><span>On an Apple-silicon Mac, use the ARM64 version. UTM is built on QEMU.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>Intel Macs</b><span>They start from a USB stick. Built-in Wi-Fi often needs a Broadcom driver that isn’t included, so keep a network cable or a USB Wi-Fi adapter nearby. Macs with a T2 chip need extra drivers for the keyboard, trackpad and sound.</span></div><span class="hw-b hw-l">Limited</span></li>
+      <li><div><b>Snapdragon laptops and other ARM64 PCs</b><span>They have to start in the standard UEFI way. Sound, camera, battery level or sleep may be missing.</span></div><span class="hw-b hw-l">Limited</span></li>
+      <li><div><b>Raspberry Pi 4 and 5</b><span>Put UEFI firmware on the SD card first. There’s no ready-made image yet.</span></div><span class="hw-b hw-l">Limited</span></li>
+      <li><div><b>Apple-silicon Macs, without a virtual machine</b><span>Not ready yet. Use a virtual machine.</span></div><span class="hw-b hw-n">Doesn’t work</span></li>
+      <li><div><b>32-bit computers, and PCs without UEFI</b><span>DoodleOS is 64-bit and starts with UEFI only. That leaves out most PCs from before 2012.</span></div><span class="hw-b hw-n">Doesn’t work</span></li>
+      <li><div><b>Phones, tablets with Android, Chromebooks</b><span>Their start-up is locked or works in another way.</span></div><span class="hw-b hw-n">Doesn’t work</span></li>
+    </ul>
+  </section>
+  <section aria-labelledby="hw1">
+    <h2 id="hw1">Graphics</h2>
+    <ul class="hw">
+      <li><div><b>Intel graphics</b><span>Open drivers, included.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>AMD Radeon</b><span>Open drivers, included. Cards that came out in 2025 or later may need newer ones.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>NVIDIA</b><span>Uses the open driver (nouveau). The desktop should work, but games and the AI run slower than with NVIDIA’s own driver, which isn’t included. The newest cards may show only a basic picture.</span></div><span class="hw-b hw-l">Limited</span></li>
+      <li><div><b>No supported graphics chip</b><span>The processor draws everything. It works, but slowly.</span></div><span class="hw-b hw-l">Limited</span></li>
+    </ul>
+  </section>
+  <section aria-labelledby="hw2">
+    <h2 id="hw2">Wi-Fi, Bluetooth and network</h2>
+    <ul class="hw">
+      <li><div><b>Intel, Realtek, MediaTek and Qualcomm Atheros Wi-Fi</b><span>Firmware included. Wi-Fi 7 chips and other very new ones may need a newer system.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>Broadcom Wi-Fi</b><span>Some chips work. Many in older laptops and Intel Macs need a driver that isn’t included.</span></div><span class="hw-b hw-l">Limited</span></li>
+      <li><div><b>Network cable</b><span>The surest way online while you install.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>Bluetooth</b><span>Headphones, keyboards and mice.</span></div><span class="hw-b hw-s">Should work</span></li>
+    </ul>
+  </section>
+  <section aria-labelledby="hw3">
+    <h2 id="hw3">Sound, printing and everything else</h2>
+    <ul class="hw">
+      <li><div><b>Sound</b><span>Including the digital sound chips in newer Intel and AMD laptops.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>Printers on the network</b><span>Those that work without a driver (AirPrint or IPP Everywhere), which is most from the last ten years. Printing was tested with a simulated one.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>USB printers</b><span>Those that support driverless printing over USB. Some older ones need a driver from their maker.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>Webcams, keyboards, mice, trackpads, USB sticks</b><span>Standard USB devices need no extra driver.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>Touchscreens</b><span>Taps should work. There’s no on-screen keyboard.</span></div><span class="hw-b hw-l">Limited</span></li>
+      <li><div><b>Fingerprint readers and face unlock</b><span>Log in with your password.</span></div><span class="hw-b hw-n">Doesn’t work</span></li>
+      <li><div><b>Scanners</b><span>No scanning app is included. Look for one in the App Store.</span></div><span class="hw-b hw-l">Limited</span></li>
+    </ul>
+  </section>
+  <section aria-labelledby="try">
+    <h2 id="try">Check yours in ten minutes</h2>
+    <ol class="hw-steps">
+      <li>Write DoodleOS to a <a href="/#install">USB stick</a> and start your computer from it.</li>
+      <li>Choose <b>Try or install DoodleOS</b>.</li>
+      <li>Connect to Wi-Fi, play a video with sound, and try the keyboard, trackpad and camera.</li>
+      <li>Close the lid, or choose Sleep, and wake it up again.</li>
+      <li>All good? Open <b>Install DoodleOS</b> in the Dock. If not, restart, and your computer is as it was.</li>
+    </ol>
+  </section>
+  <section class="hw-tell" aria-labelledby="tell">
+    <h2 id="tell">Did it work? Tell us.</h2>
+    <p>Your result helps the next person with the same computer, and that’s how “Should work” becomes “Tested”. You need a free GitHub account, and what you write there is public.</p>
+    <a class="btn sun" href="%%SOURCE%%/issues/new?title=Hardware%3A%20%28name%20of%20your%20computer%29&amp;body=%2A%2AMy%20computer%3A%2A%2A%20%0A%2A%2AProcessor%3A%2A%2A%20%0A%2A%2AGraphics%3A%2A%2A%20%0A%2A%2ADoodleOS%20version%20%28Settings%20%E2%80%BA%20About%29%3A%2A%2A%20%0A%0A%2A%2AWorks%3A%2A%2A%20%0A%0A%2A%2ADoesn%27t%20work%3A%2A%2A%20%0A" rel="noopener">Report your computer</a>
+    <a class="btn ghost" href="%%SOURCE%%/issues?q=Hardware" rel="noopener">See other reports</a>
+  </section>
+  <p class="hw-src">For DoodleOS %%RELEASE%%: Linux 6.12, Mesa 25.0 and Debian 13’s firmware from April 2025. Updated December 12, 2026.</p>
+</main>
+</body>
+</html>

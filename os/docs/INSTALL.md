@@ -1,10 +1,12 @@
 # Installing DoodleOS
 
-DoodleOS runs on most computers from the last ten years:
+DoodleOS should run on most computers from the last ten years:
 
 * **PCs and laptops** with Intel or AMD processors (x86_64), with or without Secure Boot.
 * **ARM64 computers** that start in the standard UEFI way: Snapdragon laptops, Ampere workstations, and
   virtual machines on Apple-silicon Macs (UTM, Parallels, VMware Fusion).
+
+What's tested, what should work and what doesn't: https://doodleos.kvchub.com/hardware
 
 You need 4 GB of memory (8 GB or more for the AI to feel quick) and 32 GB of disk space.
 

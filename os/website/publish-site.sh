@@ -90,7 +90,7 @@ rm -rf "$DEST"; mkdir -p "$DEST"
 cp -R "$OS/website/public/." "$DEST/"
 mkdir -p "$DEST/install"
 cp "$OS/install/from-windows.ps1" "$OS/install/from-linux.sh" "$DEST/install/"
-fill "$DEST/index.html" "$DEST/404.html"
+fill "$DEST/index.html" "$DEST/hardware.html" "$DEST/404.html"
 
 # the developer site: its own pages, plus what it shares with the main site
 P=$OS/website/public
