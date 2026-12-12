@@ -33,8 +33,10 @@
       <a href="#appcheck">App Check</a>
       <a href="#ai">AI</a>
       <a href="#install">Install</a>
+      <a href="%%DEV%%/learn" target="_blank" rel="noopener" class="ext">Learn to code</a>
       <a href="%%DEV%%/" class="ext">Developers</a>
     </nav>
+    <a class="gh" href="%%SOURCE%%" target="_blank" rel="noopener" aria-label="DoodleOS on GitHub" title="DoodleOS on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
     <a class="btn sun small" href="#download">Download</a>
   </div>
 </header>
@@ -376,6 +378,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1<button class="co
         <div class="meta"><span>ISO image</span><span>%%AMD64_SIZE%%</span></div>
         <div class="sha"><div><small>SHA-256</small><span id="sha-amd64">%%AMD64_SHA%%</span></div><button class="copy" data-copy="sha-amd64" aria-label="Copy the x86_64 checksum"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
         <a class="btn sun" href="%%BASE%%/doodleos-%%RELEASE%%-amd64.iso" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download for x86_64</a>
+        <p class="from"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Straight from GitHub</p>
       </div>
       <div class="pick rv tilt" id="pick-arm64">
         <span class="rectag">For this computer</span>
@@ -384,7 +387,14 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1<button class="co
         <div class="meta"><span>ISO image</span><span>%%ARM64_SIZE%%</span></div>
         <div class="sha"><div><small>SHA-256</small><span id="sha-arm64">%%ARM64_SHA%%</span></div><button class="copy" data-copy="sha-arm64" aria-label="Copy the ARM64 checksum"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
         <a class="btn sun" href="%%BASE%%/doodleos-%%RELEASE%%-arm64.iso" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download for ARM64</a>
+        <p class="from"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Straight from GitHub</p>
       </div>
+    </div>
+    <div class="ghrow rv">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+      <div><b>DoodleOS is on GitHub</b><span>Every download, what’s new, and all the source code.</span></div>
+      <a class="btn sun small" href="%%FILES%%" target="_blank" rel="noopener">All downloads</a>
+      <a class="btn ghost small" href="%%SOURCE%%" target="_blank" rel="noopener">Source code</a>
     </div>
     <div class="reqs rv">
       <div><b>x86_64 or ARM64</b><span>A 64-bit computer that starts with UEFI</span></div>
@@ -432,7 +442,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1<button class="co
   <p class="lead">Try it from a USB stick, or install it straight from Windows or Linux in about ten minutes.</p>
   <div class="cta">
     <a class="btn sun" href="#download">Download DoodleOS</a>
-    <a class="btn ghost" href="%%DEV%%/">Build apps for it</a>
+    <a class="btn ghost" href="%%DEV%%/learn" target="_blank" rel="noopener">Make your first app</a>
   </div>
 </div>
 
@@ -444,8 +454,8 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1<button class="co
       <a class="brand" href="#main"><img src="img/logo.svg" alt="" width="30" height="30">DoodleOS</a>
       <p class="about">A friendly, free operating system built on Debian 13.</p>
     </div>
-    <div><h4>Get it</h4><ul><li><a href="#download">Download</a></li><li><a href="#install">Install guide</a></li><li><a href="/hardware">Will it work on my computer?</a></li><li><a href="%%FILES%%" rel="noopener">All files</a></li></ul></div>
-    <div><h4>Learn</h4><ul><li><a href="#security">Security</a></li><li><a href="#appcheck">App Check</a></li><li><a href="%%DEV%%/">Developers</a></li><li><a href="%%SOURCE%%" rel="noopener">Source code</a></li><li><a href="%%SOURCE%%/blob/main/LICENSE" rel="noopener">License</a></li><li><a href="#faq">Questions</a></li></ul></div>
+    <div><h4>Get it</h4><ul><li><a href="#download">Download</a></li><li><a href="#install">Install guide</a></li><li><a href="/hardware">Will it work on my computer?</a></li><li><a href="%%FILES%%" target="_blank" rel="noopener">All downloads on GitHub</a></li></ul></div>
+    <div><h4>Learn</h4><ul><li><a href="#security">Security</a></li><li><a href="#appcheck">App Check</a></li><li><a href="%%DEV%%/learn" target="_blank" rel="noopener">Learn to code</a></li><li><a href="%%DEV%%/">Developers</a></li><li><a href="%%SOURCE%%" target="_blank" rel="noopener">Source code on GitHub</a></li><li><a href="%%SOURCE%%/blob/main/LICENSE" rel="noopener">License</a></li><li><a href="#faq">Questions</a></li></ul></div>
     <p class="legal">© 2026 DoodleOS. DoodleOS is built on Debian but isn’t affiliated with or endorsed by the Debian project; Debian is a registered trademark of Software in the Public Interest, Inc. Gemma is a trademark of Google LLC. Windows is a trademark of Microsoft Corporation. Fonts: Inter and Outfit, under the SIL Open Font License (<a href="fonts/OFL-Inter.txt">Inter</a>, <a href="fonts/OFL-Outfit.txt">Outfit</a>).</p>
   </div>
 </footer>

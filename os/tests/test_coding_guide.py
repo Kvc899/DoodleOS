@@ -1,4 +1,5 @@
 """docs/CODING.md: the app that beginners copy out of it passes the SDK's own checks, at every step."""
+import html
 import json
 import os
 import re
@@ -83,6 +84,25 @@ class CodingGuide(unittest.TestCase):
         """GitHub lays an invisible link to the heading over the arrow, so clicking the arrow opens nothing."""
         for f in (*(ROOT / "docs").glob("*.md"), ROOT / "docs" / "front" / "page.md", ROOT / "README.md"):
             self.assertNotRegex(f.read_text(encoding="utf-8"), r"<summary>\s*(<h\d|#)", f.name)
+
+    def test_the_website_shows_the_whole_guide(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "learn.html"
+            out.write_text((ROOT / "website" / "dev" / "learn.html").read_text(encoding="utf-8"), encoding="utf-8")
+            subprocess.run([sys.executable, str(ROOT / "website" / "make-guide.py"), str(out), "https://example.com/src"], check=True)
+            page = out.read_text(encoding="utf-8")
+        shown = [html.unescape(c) for c in re.findall(r"<pre>(.*?)</pre>", page, re.S)]
+        wanted = [re.sub(f"^{indent}", "", body, flags=re.M).rstrip("\n") for indent, body in re.findall(r"^( *)```\w+\n(.*?)^ *```$", GUIDE, re.S | re.M)]
+        self.assertEqual(shown, wanted)
+        ids = re.findall(r'<section id="([^"]+)"', page)
+        self.assertEqual(ids, re.findall(r"^\* \[.*\]\(#(.*)\)$", GUIDE, re.M))
+        self.assertLessEqual(set(re.findall(r'href="#([^"]+)"', page)), {*ids, "main"})
+        self.assertNotRegex(re.sub(r"<pre>.*?</pre>|<code>.*?</code>", "", page, flags=re.S), r"\*\*|\]\(|```|<!--|\0")
+
+    def test_nothing_after_a_command(self):
+        """A Mac's terminal (zsh) passes a pasted "# words" on to the program, which then stops."""
+        for body in re.findall(r"^ *```(?:sh|powershell)\n(.*?)^ *```$", GUIDE, re.S | re.M):
+            self.assertNotIn("#", body)
 
     def test_the_files_it_names_are_there(self):
         for path in re.findall(r"`(os/[\w./-]+)`", GUIDE):

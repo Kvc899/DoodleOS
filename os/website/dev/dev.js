@@ -106,48 +106,64 @@
     }
   }
 
-  // ---- inside a .doodle file: a real package, and what changing one byte does
+  // ---- inside a .doodle file: a real package that people can edit. The hashes are worked out here, for real.
   const pkgEl = $('#pkg'), P = window.DOODLE_PKG;
   if (pkgEl && P) {
-    const code = $('.pkg-code', pkgEl), title = $('.pkg-title', pkgEl), verdict = $('.pkg-verdict', pkgEl), tamperBtn = $('.pkg-tamper', pkgEl);
-    const T = P.tamper, short = h => h.slice(0, 8) + '…' + h.slice(-4);
-    let cur = 'CONTENTS', tampered = false;
-    function view() {
-      $$('button', pkgEl).forEach(b => { if (b.dataset.f) { b.classList.toggle('on', b.dataset.f === cur); b.setAttribute('aria-pressed', b.dataset.f === cur); } });
-      $('[data-f="app.js"]', pkgEl).classList.toggle('bad', tampered);
-      let h = '';
-      if (cur === 'CONTENTS') {
-        title.textContent = 'META-INF/CONTENTS';
-        h = '<span class="cm"># sha256, size and path of every file. The developer signs this list.</span>\n' +
-          P.contents.trimEnd().split('\n').map(l => tampered && l.endsWith(' ' + T.file) ? `<mark>${esc(l)}</mark>\n<span class="cm">#  ↳ the app.js inside now hashes to ${T.sha}</span>` : esc(l)).join('\n');
-      } else if (cur === 'SIGNATURE') {
-        title.textContent = 'META-INF/SIGNATURE';
-        h = '<span class="cm"># Ed25519, over CONTENTS. "key" is the developer key (fingerprint 2752 1AF8 25F8 3DCF).</span>\n' + esc(P.signature) +
-          (tampered ? '\n\n<span class="cm"># Still a valid signature of CONTENTS. But CONTENTS no longer matches app.js.</span>' : '');
-      } else if (cur === 'NOTARY') {
-        title.textContent = 'META-INF/NOTARY';
-        h = '<span class="cm"># Not in this file yet: doodle-sdk notarize adds META-INF/NOTARY and NOTARY.sig.\n# The ticket names the exact package by the SHA-256 of CONTENTS:</span>\n' +
-          `<mark class="ok">${P.contentsSha}</mark>` + (tampered ? '\n<span class="cm"># A changed app.js means a different package: the ticket would no longer count.</span>' : '');
-      } else {
-        title.textContent = cur;
-        let t = esc(P.files[cur]);
-        if (cur === T.file && tampered) t = t.replace(esc(T.from), `<mark>${esc(T.to)}</mark>`);
-        h = t;
+    const code = $('.pkg-code', pkgEl), title = $('.pkg-title', pkgEl), verdict = $('.pkg-verdict', pkgEl), badge = $('.pkg-name .fi', pkgEl);
+    const changeBtn = $('.pkg-tamper', pkgEl), undoBtn = $('.pkg-undo', pkgEl);
+    const NOTARY = `Not in this file yet: doodle-sdk notarize adds META-INF/NOTARY and NOTARY.sig.\n\nThe ticket names the exact package by the SHA-256 of CONTENTS:\n${P.contentsSha}\n\nA changed file means a different package, so the ticket would no longer count.\n`;
+    const ORIG = { ...P.files, CONTENTS: P.contents, SIGNATURE: P.signature, NOTARY };
+    const now = { ...ORIG }, listed = {};
+    P.contents.trimEnd().split('\n').forEach(l => { const [sha, size, name] = l.split(' '); listed[name] = { sha, size: +size }; });
+    const bytes = s => new TextEncoder().encode(s), short = h => h.slice(0, 8) + '…' + h.slice(-4);
+    const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    let cur = 'app.js', turn = 0;
+
+    // the same order as DoodleOS: the signature over the list, then every file against the list
+    async function check() {
+      const my = ++turn, changed = Object.keys(ORIG).filter(f => now[f] !== ORIG[f]);
+      let why = '', more = '';
+      if (changed.includes('SIGNATURE') || changed.includes('CONTENTS')) {
+        why = 'Won’t install: the signature doesn’t match.';
+        more = changed.includes('CONTENTS') ? 'The developer signed a different list. Only their key can sign a new one.' : 'This isn’t the signature that the developer’s key made.';
+      } else if (changed.length) {
+        const f = changed[0], size = bytes(now[f]).length;
+        why = `Won’t install: ${f} was changed after it was signed.`;
+        more = size !== listed[f].size ? `Signed: ${listed[f].size} bytes. Now: ${size} bytes.` : 'Same size, but not the same bytes.';
+        try { const h = await sha(now[f]); if (my !== turn) return; more += ` SHA-256 was ${short(listed[f].sha)}, now ${short(h)}.`; } catch { /* an old browser: the size and the text still say it */ }
       }
-      code.innerHTML = h;
-      if (cur === T.file && tampered) { const m = $('mark', code); if (m) code.scrollTop = m.offsetTop - 80; } else code.scrollTop = 0;
-      verdict.className = 'pkg-verdict' + (tampered ? ' bad' : '');
-      verdict.innerHTML = tampered
-        ? `<div>Install refused: app.js doesn’t match what was signed.<small>Expected ${short(P.contents.split('\n')[0].split(' ')[0])}, found ${short(T.sha)}. The install stops and nothing is installed.</small></div>`
-        : '<div>Signature valid. All 5 files match CONTENTS.<small>Checked on the computer, offline, before anything is installed.</small></div>';
+      pkgEl.classList.toggle('broken', !!why);
+      badge.className = 'fi ' + (why ? 'bad' : 'signed');
+      $$('button[data-f]', pkgEl).forEach(b => b.classList.toggle('bad', changed.includes(b.dataset.f)));
+      undoBtn.disabled = !changed.length;
+      verdict.className = 'pkg-verdict' + (why ? ' bad' : '');
+      verdict.innerHTML = why ? `<div>${esc(why)}<small>${esc(more)}</small></div>`
+        : '<div>Ready to install. All 5 files are exactly what the developer signed.<small>DoodleOS checks this on the computer, offline, before anything is installed.</small></div>';
     }
-    $$('button[data-f]', pkgEl).forEach(b => b.addEventListener('click', () => { cur = b.dataset.f; view(); }));
-    tamperBtn.addEventListener('click', () => {
-      tampered = !tampered; tamperBtn.textContent = tampered ? 'Undo the change' : 'Change one byte in app.js';
-      if (tampered && cur !== 'CONTENTS') cur = T.file;
-      view();
+    function open(f) {
+      cur = f;
+      $$('button[data-f]', pkgEl).forEach(b => { b.classList.toggle('on', b.dataset.f === f); b.setAttribute('aria-pressed', b.dataset.f === f); });
+      title.textContent = f in P.files ? f : 'META-INF/' + f;
+      code.value = now[f]; code.readOnly = f === 'NOTARY'; code.scrollTop = 0;
+    }
+    $$('button[data-f]', pkgEl).forEach(b => b.addEventListener('click', () => open(b.dataset.f)));
+    code.addEventListener('input', () => { now[cur] = code.value; check(); });
+    changeBtn.addEventListener('click', () => {   // one letter of the open file becomes another one
+      if (cur === 'NOTARY') open('app.js');
+      const t = now[cur], spots = [...t.matchAll(/[a-z]/g)].map(m => m.index);
+      if (!spots.length) { open(cur); return; }
+      const i = spots[Math.floor(Math.random() * spots.length)], c = t[i] === 'x' ? 'y' : 'x';
+      now[cur] = t.slice(0, i) + c + t.slice(i + 1);
+      code.value = t.slice(0, i);   // how far down that letter is
+      const down = code.scrollHeight > code.clientHeight ? code.scrollHeight - code.clientHeight / 3 : 0;
+      code.value = now[cur];
+      if (matchMedia('(pointer: fine)').matches) code.focus({ preventScroll: true });   // on a phone this would open the keyboard
+      code.setSelectionRange(i, i + 1);
+      code.scrollTop = down;
+      check();
     });
-    view();
+    undoBtn.addEventListener('click', () => { Object.assign(now, ORIG); open(cur); check(); });
+    open(cur); check();
   }
 
   // ---- doodle.json, live: permissions in, install sheet out (the same words DoodleOS uses)

@@ -112,7 +112,9 @@ cat >> "$DEVDEST/_headers" <<'EOF'
 /sdk/install.ps1
   Content-Type: text/plain; charset=utf-8
 EOF
-fill "$DEVDEST/index.html" "$DEVDEST/404.html" "$DEVDEST/sdk/install.sh" "$DEVDEST/sdk/install.ps1"
+cp "$OS/docs/front/todo.png" "$DEVDEST/img/"
+python3 "$OS/website/make-guide.py" "$DEVDEST/learn.html" "$SOURCE_URL"     # the beginner's guide, from docs/CODING.md
+fill "$DEVDEST/index.html" "$DEVDEST/learn.html" "$DEVDEST/404.html" "$DEVDEST/sdk/install.sh" "$DEVDEST/sdk/install.ps1"
 
 if [ -n "$LOCAL" ]; then echo "Websites built in $DEST and $DEVDEST (not uploaded)."; exit 0; fi
 

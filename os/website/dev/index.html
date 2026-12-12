@@ -29,14 +29,14 @@
   <div class="wrap">
     <a class="brand" href="#main" aria-label="DoodleOS Developers home"><img src="img/logo.svg" alt="" width="34" height="34">DoodleOS <span class="devtag">Developers</span></a>
     <nav aria-label="Sections">
+      <a href="/learn" target="_blank" rel="noopener">Learn to code</a>
       <a href="#start">Quick start</a>
       <a href="#appcheck">App Check</a>
       <a href="#sign">Signing</a>
-      <a href="#signature">Doodle Signature</a>
       <a href="#api">API</a>
-      <a href="#native">Native apps</a>
       <a href="%%SITE%%/" class="ext">DoodleOS</a>
     </nav>
+    <a class="gh" href="%%SOURCE%%" target="_blank" rel="noopener" aria-label="DoodleOS on GitHub" title="DoodleOS on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
     <a class="btn sun small" href="%%SITE%%/#download">Get DoodleOS</a>
   </div>
 </header>
@@ -52,7 +52,7 @@
       <p class="lead">Write a web app, and DoodleOS gives it a real window, a sandbox, files, notifications and an AI that runs on the person’s own computer. Ship it as one signed file.</p>
       <div class="cta">
         <a class="btn sun" href="#start">Start in a minute</a>
-        <a class="btn ghost" href="#appcheck">How App Check works</a>
+        <a class="btn ghost" href="/learn" target="_blank" rel="noopener">New to coding? Start here</a>
       </div>
       <div class="facts"><span>Mac, Windows and Linux</span><span>HTML, CSS, JavaScript</span><span>On-device AI, no API key</span><span>Offline unless you ask</span></div>
     </div>
@@ -112,7 +112,7 @@
     <div class="txt rv">
       <span class="eyebrow">Quick start</span>
       <h2 id="start-h">Make it on a Mac, on Windows or on Linux.</h2>
-      <p class="lead mt">Get the SDK with one line, then go from nothing to a signed app in five commands. Free, with no account. New to coding? <a href="%%SOURCE%%/blob/main/os/docs/CODING.md" rel="noopener">The beginner’s guide</a> starts from zero.</p>
+      <p class="lead mt">Get the SDK with one line, then go from nothing to a signed app in five commands. Free, with no account. New to coding? <a href="/learn" target="_blank" rel="noopener">The beginner’s guide</a> starts from zero.</p>
       <ul class="list">
         <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><div><b>new</b><span>Makes the folder from a template: <code>basic</code>, or <code>ai</code> for an app that uses the AI.</span></div></li>
         <li><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span><div><b>run</b><span>Opens it, and reloads when you save. On DoodleOS that’s the real window; elsewhere, a preview in your browser.</span></div></li>
@@ -218,7 +218,7 @@ doodle-sdk pack hello    <span class="cm"># → one signed .doodle file</span><b
     <div class="head c rv">
       <span class="eyebrow">Inside a .doodle file</span>
       <h2 id="pkg-h">Change one byte, and it won’t install.</h2>
-      <p class="lead">A <code>.doodle</code> file is a zip of your app folder plus a list of every file’s hash, signed with your key. Click around this real package, then tamper with it.</p>
+      <p class="lead">A <code>.doodle</code> file is a zip of your app folder plus a list of every file’s hash, signed with your key. This is a real package. <b>Type anything into a file</b>, or press the button, and see what DoodleOS says.</p>
     </div>
     <div class="pkg rv" id="pkg">
       <div class="pkg-files" role="group" aria-label="Files in com.example.Summarize-1.0.doodle">
@@ -233,9 +233,9 @@ doodle-sdk pack hello    <span class="cm"># → one signed .doodle file</span><b
         <button aria-pressed="false" data-f="icon.svg">icon.svg</button>
       </div>
       <div class="pkg-view">
-        <div class="pkg-head"><b class="pkg-title">META-INF/CONTENTS</b><button class="btn ghost small pkg-tamper">Change one byte in app.js</button></div>
-        <pre class="pkg-code" tabindex="0"></pre>
+        <div class="pkg-head"><b class="pkg-title">META-INF/CONTENTS</b><div class="pkg-do"><button class="btn sun small pkg-tamper">Change one byte</button><button class="btn ghost small pkg-undo" disabled>Undo</button></div></div>
         <div class="pkg-verdict" aria-live="polite"></div>
+        <textarea class="pkg-code" aria-label="The file’s text. Change it and see what DoodleOS says." spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
       </div>
     </div>
   </div>
@@ -565,8 +565,8 @@ so people can open it without the extra step.</span></label>
       <a class="brand" href="#main"><img src="img/logo.svg" alt="" width="30" height="30">DoodleOS Developers</a>
       <p class="about">Build apps for a friendly, free operating system built on Debian 13.</p>
     </div>
-    <div><h4>Build</h4><ul><li><a href="#start">Get the SDK</a></li><li><a href="%%SOURCE%%/blob/main/os/docs/CODING.md" rel="noopener">Learn to code</a></li><li><a href="#api">API</a></li><li><a href="#ai">AI for native apps</a></li><li><a href="#native">Native apps</a></li></ul></div>
-    <div><h4>Trust</h4><ul><li><a href="#appcheck">App Check</a></li><li><a href="#sign">How to sign</a></li><li><a href="#signature">Doodle Signature</a></li><li><a href="%%SOURCE%%" rel="noopener">Source code</a></li><li><a href="%%SOURCE%%/blob/main/LICENSE" rel="noopener">License</a></li><li><a href="%%SITE%%/">DoodleOS home</a></li><li><a href="%%SITE%%/#download">Download</a></li></ul></div>
+    <div><h4>Build</h4><ul><li><a href="#start">Get the SDK</a></li><li><a href="/learn" target="_blank" rel="noopener">Learn to code</a></li><li><a href="#api">API</a></li><li><a href="#ai">AI for native apps</a></li><li><a href="#native">Native apps</a></li></ul></div>
+    <div><h4>Trust</h4><ul><li><a href="#appcheck">App Check</a></li><li><a href="#sign">How to sign</a></li><li><a href="#signature">Doodle Signature</a></li><li><a href="%%SOURCE%%" target="_blank" rel="noopener">Source code on GitHub</a></li><li><a href="%%SOURCE%%/blob/main/LICENSE" rel="noopener">License</a></li><li><a href="%%SITE%%/">DoodleOS home</a></li><li><a href="%%SITE%%/#download">Download</a></li></ul></div>
     <p class="legal">© 2026 DoodleOS. DoodleOS is built on Debian but isn’t affiliated with or endorsed by the Debian project; Debian is a registered trademark of Software in the Public Interest, Inc. Gemma is a trademark of Google LLC. OpenAI is a trademark of OpenAI. Fonts: Inter and Outfit, under the SIL Open Font License (<a href="fonts/OFL-Inter.txt">Inter</a>, <a href="fonts/OFL-Outfit.txt">Outfit</a>).</p>
   </div>
 </footer>

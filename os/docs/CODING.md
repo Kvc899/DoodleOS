@@ -22,13 +22,15 @@ You need two things, and both are free:
 2. **The DoodleOS SDK**, which runs and packs your app. DoodleOS already has it. On another computer, open a terminal
    (**Terminal** on a Mac or Linux, **PowerShell** on Windows) and paste one line:
 
+   **Mac and Linux:**
+
    ```sh
-   # Mac and Linux
    curl -fsSL https://doodleos-dev.kvchub.com/sdk/install.sh | sh
    ```
 
+   **Windows:**
+
    ```powershell
-   # Windows
    irm https://doodleos-dev.kvchub.com/sdk/install.ps1 | iex
    ```
 
@@ -223,10 +225,14 @@ Each one is a line or two in the [SDK guide](SDK.md#the-api-windowdoodle).
 ## 6. Share your app
 
 ```sh
-doodle-sdk check todo       # looks for mistakes
-doodle-sdk keygen           # once: makes your own key, which proves the app is yours
-doodle-sdk pack todo        # makes one file that people can open
+doodle-sdk check todo
+doodle-sdk keygen
+doodle-sdk pack todo
 ```
+
+* **`check`** looks for mistakes.
+* **`keygen`** makes your own key, which proves the app is yours. You do this once.
+* **`pack`** makes one file that people can open.
 
 Before you share it, give the app an `"id"` of its own in `doodle.json`, such as `"com.yourname.Todo"`. It can't change later.
 You get a file that ends in `.doodle`. Send it to anybody with DoodleOS: they open it and choose to install it.

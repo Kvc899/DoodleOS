@@ -69,7 +69,7 @@ for a in $arches; do
       bash "$OS/packaging/build-llama.sh" "$OUT"
     else
       foreign_chroot "$a"
-      chroot "$CHROOT" /bin/bash -c "apt-get update -q >/dev/null && bash /src/packaging/build-llama.sh /out"
+      chroot "$CHROOT" /bin/bash -c "apt-get update -q >/dev/null && DOODLE_VERSION=$DOODLE_VERSION bash /src/packaging/build-llama.sh /out"
       unmount_chroot "$a"
     fi
   fi

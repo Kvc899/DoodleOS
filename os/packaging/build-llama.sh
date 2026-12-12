@@ -41,7 +41,10 @@ strip --strip-unneeded "$P/usr/lib/doodle/llama/llama-server" "$P"/usr/lib/doodl
 mkdir -p "$W/shlibs/debian"; printf "Source: doodleos-llama\n\nPackage: doodleos-llama\nArchitecture: any\n" > "$W/shlibs/debian/control"
 deps=$(cd "$W/shlibs" && dpkg-shlibdeps -O --ignore-missing-info -l"$P/usr/lib/doodle/llama" \
   "$P/usr/lib/doodle/llama/llama-server" "$P"/usr/lib/doodle/llama/*.so 2>/dev/null | sed -n 's/^shlibs:Depends=//p')
-VERSION="0.${REF#b}"
+# The release and the build time, like DoodleOS's other packages. Without the time, an engine you build yourself has the same
+# version as the one on the update server but other contents, and making an ISO stops ("Packages were downgraded").
+STAMP=${DOODLE_VERSION:-}; STAMP=${STAMP##*.}
+VERSION="0.${REF#b}.${STAMP:-$(date -u +%Y%m%d%H%M)}"
 cat > "$P/DEBIAN/control" <<EOF
 Package: doodleos-llama
 Version: $VERSION

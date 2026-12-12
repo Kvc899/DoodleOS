@@ -10,12 +10,5 @@ window.DOODLE_PKG = {
  },
  "contents": "823e2a33c4c6b0d0dcbe4f90937774af417fd46c3513edc37b6dd864b0956340 745 app.js\ne5546f3b0ae6f33a1cd342ecd308f4a031b87525400e9a1dcf1c396195999645 517 doodle.json\nf0b5fa5a758990b980084a711a96f89e10952328bfe98080cdf50ef26b676290 351 icon.svg\ne12537a294e132f14972169918eb9a24a8aaaa73308c6e678c2213014b6b24ef 636 index.html\naee6489d8bff9f2990f514d6c0d6e011ea8891bf007e5bb93391701dbead1e58 185 style.css\n",
  "contentsSha": "6fb2c150269bffffb591a129870e69a53ba2a8241dd996e777345cee84ed99bf",
- "signature": "{\n \"format\": 1,\n \"key\": \"2TZiPI/E+CUoUXBOKYxrT/X75T5OIKt1sw6EbtEQWNE=\",\n \"sig\": \"RH2iXpGLGl219pI7rsyh0q3PHVR5jGGESDzEU+qoIHbbE5b3pxmX1USD4kqw019liTYFLX1H8D6W5JxbDvfWBQ==\"\n}",
- "tamper": {
-  "file": "app.js",
-  "from": "Plain language.",
-  "to": "Plain language!",
-  "sha": "3c2f171637d9b1e21439b5cb7883a369f577864c1802b19071a299d9def143cb",
-  "size": 745
- }
+ "signature": "{\n \"format\": 1,\n \"key\": \"2TZiPI/E+CUoUXBOKYxrT/X75T5OIKt1sw6EbtEQWNE=\",\n \"sig\": \"RH2iXpGLGl219pI7rsyh0q3PHVR5jGGESDzEU+qoIHbbE5b3pxmX1USD4kqw019liTYFLX1H8D6W5JxbDvfWBQ==\"\n}"
 };
