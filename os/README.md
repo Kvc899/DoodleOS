@@ -205,7 +205,7 @@ packaging/publish-updates.sh     # so computers installed from older ISOs get th
 ```
 
 Before December 2026 the downloads and the source were on Hugging Face (`publish-downloads.sh`, `publish-source.sh`).
-The files stay there, because install scripts from before the move still download from it. When `RELEASE` changes, change
+They aren't any more, so a copy of an install script from before the move needs replacing with the one on the website. When `RELEASE` changes, change
 the address in `install/from-windows.ps1`, `install/from-linux.sh` and `DOWNLOADS_URL` too: it has the version in it.
 
 The no-USB scripts download `doodleos-1.0-ARCH.iso` from GitHub by themselves and check it against its
