@@ -9,6 +9,7 @@ What changed in each version, with the newest first. An installed DoodleOS gets 
 * **Fixed:** App Store downloads. `flatpak` now runs in a pseudo-terminal so install progress percentages stream live instead of staying stuck at 0%.
 * **Fixed:** Flathub user remote setup now checks for errors instead of silently continuing, and the App Store shows a clear message if an install request fails instead of spinning forever.
 * **Fixed:** full `flatpak` error lines are preserved when an install fails.
+* **Fixed:** **Settings › Software Update** no longer fails with “Failed to obtain authentication” when installing updates.
 
 ## DoodleOS 1.03
 

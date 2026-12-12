@@ -1,0 +1,11 @@
+// Allow active local admin users to refresh and install signed system updates
+// from Settings › Software Update (which already authenticates via doodle-admin
+// before taking the pre-update snapshot).
+polkit.addRule(function(action, subject) {
+    if ((action.id == "org.freedesktop.packagekit.system-update" ||
+         action.id == "org.freedesktop.packagekit.system-sources-refresh") &&
+        subject.local && subject.active &&
+        (subject.isInGroup("sudo") || subject.isInGroup("wheel"))) {
+        return polkit.Result.YES;
+    }
+});
