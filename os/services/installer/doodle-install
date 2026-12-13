@@ -385,7 +385,7 @@ def configure(plan, esp, boot, root):
     if u.get("autologin"):
         cfg = T / "etc/greetd/config.toml"
         txt = "" if DRY or not cfg.exists() else cfg.read_text()
-        if "[initial_session]" not in txt:
+        if not re.search(r"^\[initial_session\]", txt, re.M):     # the file's own comment mentions it too
             write(cfg, txt + f'\n[initial_session]\ncommand = "doodle-session"\nuser = "{u["name"]}"\n')
     # first boot: fresh machine id and ssh keys, and a snapshot to come back to
     write(T / "etc/machine-id", "")

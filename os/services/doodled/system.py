@@ -455,7 +455,7 @@ def storage_act(a, x):
 
 # ---------------------------------------------------------------- Software updates
 def updates_get():
-    return {"job": _jobs.get("updates"), "install": _jobs.get("install-updates"), "undo": _undo_point(), "undo_job": _jobs.get("undo-update"),
+    return {"live": os.path.exists("/run/live/overlay"), "job": _jobs.get("updates"), "install": _jobs.get("install-updates"), "undo": _undo_point(), "undo_job": _jobs.get("undo-update"),
             "last_check": store.get("updates_checked") if "updates_checked" in store.settings() else None}
 
 def _undo_point():
@@ -473,21 +473,51 @@ def _undo(name):
     admin("rollback", name, timeout=900)
     return {"restart": True}
 
+def _why_not(text):
+    """What went wrong with an update, in words that help."""
+    t = text.lower()
+    if quiet("nmcli", "-t", "networking", "connectivity").strip() in ("none", "limited", "portal") or "whilst offline" in t or "could not resolve" in t or "temporary failure resolving" in t:
+        return "You’re not online. Connect to Wi-Fi or plug in a network cable, then try again."
+    if "not valid yet" in t or "is expired" in t:
+        return "This computer’s date or time is wrong. Set it in Settings › Date & Time, then try again."
+    if "dismissed" in t or "not authorized" in t or "authentication" in t:
+        return "Updates need an administrator’s password. Press Update now to try again."
+    if "enough free space" in t or "no space left" in t:
+        return "There isn’t enough free space. Make some in Settings › Storage, then try again."
+    if "could not get lock" in t or "unable to acquire" in t or "is another process" in t:
+        return "Another update or installation is running. Try again in a few minutes."
+    return text.strip()[-300:] or "The update didn’t finish. Try again."
+
 def _check():
-    quiet("pkcon", "refresh", "--noninteractive", timeout=600)
+    try:
+        sh("pkcon", "refresh", "force", "--noninteractive", timeout=600)
+    except Fail as e:
+        # One source that doesn't answer shouldn't hide updates from the others. But never say "up to date" when nobody could look.
+        found = _list_updates() if "whilst offline" not in str(e) else {"count": 0}
+        if not found["count"]:
+            raise Fail(_why_not(str(e)))
+        return found
+    return _list_updates()
+
+def _list_updates():
     sys_up = []
     for l in quiet("pkcon", "get-updates", "--plain", "--noninteractive", timeout=300).splitlines():
         m = re.match(r"\s*(\w+)\s+(\S+?)-(\d\S*)\.(\w+)\s+\((\S+)\)", l)
-        if m:
+        if m and m.group(1) not in ("Install", "Remove"):       # what comes along isn't an update of its own
             sys_up.append({"name": m.group(2), "version": m.group(3), "kind": m.group(1)})
     fp = [l.split("\t")[0] for l in quiet("flatpak", "remote-ls", "--updates", "--columns=name", timeout=300).splitlines() if l.strip()]
     store.update("updates_checked", time.time())
     return {"system": sys_up, "apps": fp, "count": len(sys_up) + len(fp)}
 
 def _install():
-    admin("snapshot", "before-update")    # btrfs snapshot so an update can be undone
-    sh("pkcon", "update", "--noninteractive", timeout=3600)
+    known = (_jobs.get("updates") or {}).get("result")
+    if not known or known["system"]:
+        try:
+            admin("update", timeout=7200)     # asks for the password once; saves a snapshot first
+        except Fail as e:
+            raise Fail(_why_not(str(e)))
     quiet("flatpak", "update", "-y", "--noninteractive", timeout=3600)
+    _jobs["updates"] = {"state": "done", "result": _list_updates()}       # or the page would go on offering what's just been installed
     return {"reboot": os.path.exists("/run/reboot-required")}
 
 def updates_act(a, x):

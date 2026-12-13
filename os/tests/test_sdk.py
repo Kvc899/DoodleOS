@@ -177,7 +177,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(pkg.parse_shortcut("shift+SUPER+n"), "W-S-n")
         for keys, why in (("Super+P", "belongs to DoodleOS (Print)"), ("cmd+space", "belongs to DoodleOS"), ("Alt+F4", "belongs to DoodleOS"),
                           ("Ctrl+Alt+F3", "belongs to DoodleOS"), ("Ctrl+C", "get in the way"), ("N", "get in the way"), ("Shift+F2", "get in the way"),
-                          ("Super+Tab", "isn't available"), ("Super+Super+N", "twice"), ("Super+", "needs a key"), ("Super+Shift", "needs a key"),
+                          ("Super+Tab", "belongs to DoodleOS (Workspaces)"), ("Super+Super+N", "twice"), ("Super+", "needs a key"), ("Super+Shift", "needs a key"),
                           ("Super+é", "use a letter"), ("Super+N+M", "isn't Super"), ("Super-N", "use a letter"), ("", "must be text"), (5, "must be text"),
                           ('Super+N"/><action name="Exit', "use a letter")):
             e = bad(keys=keys)

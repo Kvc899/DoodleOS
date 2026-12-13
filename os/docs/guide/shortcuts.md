@@ -20,8 +20,11 @@ The **Super** key is the one with the Windows logo, or ⌘ on a Mac keyboard. **
 | Press | What it does |
 |:--|:--|
 | `Super + P` | Print what's in front |
-| `Super + Shift + S` | Screenshot of an area |
+| `Super + Shift + S` | Screenshot or recording (area, window or screen) |
 | `Print Screen` | Screenshot of the screen |
+| `Super + Shift + R` | Start or stop a screen recording |
+| `Super + W` | Writing helper for the selected text |
+| `Super + Shift + Space` | Voice control (comes in a later version) |
 | `Super + Shift + A` | Ask AI about the screen |
 | `Super + L` | Lock screen |
 
@@ -37,6 +40,20 @@ The **Super** key is the one with the Windows logo, or ⌘ on a Mac keyboard. **
 | `Super + M` | Minimize window |
 | `Super + Q` or `Alt + F4` | Close window |
 | `Super + D` | Show desktop |
+| `Super + Z` | Window layouts |
+| `Super + Alt + ←` and `Super + Alt + ↑` | Window to top left quarter, window to top right quarter |
+| `Super + Alt + ↓` and `Super + Alt + →` | Window to bottom left quarter, window to bottom right quarter |
+
+## Workspaces
+
+A workspace is a desktop of its own, with its own windows.
+
+| Press | What it does |
+|:--|:--|
+| `Super + Tab` | Workspaces |
+| `Super + 1` to `Super + 9` | Workspaces 1 to 9 |
+| `Super + Ctrl + ←` and `Super + Ctrl + →` | Workspace to the left, workspace to the right |
+| `Super + Ctrl + Shift + ←` and `Super + Ctrl + Shift + →` | Move window one workspace left, move window one workspace right |
 
 ## See better
 

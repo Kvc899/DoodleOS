@@ -14,9 +14,9 @@
 # for the install (it can go back on afterwards) or use a USB stick.
 set -eu
 
-RELEASE=${DOODLE_RELEASE:-1.03}
+RELEASE=${DOODLE_RELEASE:-1.05}
 # Where the images are published
-BASE_URL=${DOODLE_BASE_URL:-https://github.com/Kvc899/DoodleOS/releases/download/v1.03}
+BASE_URL=${DOODLE_BASE_URL:-https://github.com/Kvc899/DoodleOS/releases/download/v1.05}
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 die() { printf 'DoodleOS: %s\n' "$*" >&2; exit 1; }
 

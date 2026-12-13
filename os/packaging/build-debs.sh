@@ -138,7 +138,7 @@ Architecture: all
 Maintainer: DoodleOS <packages@doodleos.invalid>
 Section: x11
 Priority: optional
-Depends: doodleos-core, cups, cups-client, cups-filters, avahi-daemon, ipp-usb, system-config-printer, nftables, unattended-upgrades, apparmor, systemd-timesyncd, python3, python3-cryptography, gir1.2-soup-3.0, python3-gi, python3-gi-cairo, python3-cairo, python3-pywayland, python3-cffi-backend, gir1.2-gtk-4.0, gir1.2-webkit-6.0, gir1.2-adw-1,
+Depends: doodleos-core (>= 1.04), cups, cups-client, cups-filters, avahi-daemon, ipp-usb, system-config-printer, nftables, unattended-upgrades, apparmor, systemd-timesyncd, python3, python3-cryptography, gir1.2-soup-3.0, python3-gi, python3-gi-cairo, python3-cairo, python3-pywayland, python3-cffi-backend, gir1.2-gtk-4.0, gir1.2-webkit-6.0, gir1.2-adw-1,
  gir1.2-gtk4layershell-1.0, libgtk4-layer-shell0, labwc, xwayland, greetd, cage, mako-notifier, gtklock, swayidle, wlopm, wlsunset,
  wl-clipboard, libxkbcommon0, grim, slurp, libnotify-bin, wlr-randr, brightnessctl, playerctl, mate-polkit, pkexec, polkitd, xdg-desktop-portal-wlr,
  xdg-desktop-portal-gtk, network-manager, wpasupplicant, wireless-regdb, bluez, pipewire, pipewire-pulse, wireplumber, libspa-0.2-bluetooth, power-profiles-daemon,

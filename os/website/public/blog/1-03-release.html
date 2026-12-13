@@ -32,7 +32,7 @@
 
     <div class="callout">
       <strong>Installed from the original 1.0 download?</strong>
-      Because 1.0 cannot join Wi-Fi on its own, that machine needs an internet connection once to pull down 1.03. Plug in an Ethernet cable—or connect an Android phone over USB and turn on <em>USB tethering</em>—then open <strong>Settings › Software Update</strong> and install the update. After that restart, Wi-Fi works normally.
+      Because 1.0 cannot join Wi-Fi on its own, that machine needs an internet connection once to pull down 1.03. Plug in an Ethernet cable—or connect an Android phone over USB and turn on <em>USB tethering</em>—then open Terminal and type <code>sudo apt update &amp;&amp; sudo apt full-upgrade</code>. After a restart, Wi-Fi works normally.
     </div>
 
     <h2>Shared folders and Dock polish</h2>
@@ -68,7 +68,7 @@
     </div>
 
     <h2>How to upgrade or start fresh</h2>
-    <p>If you are already on DoodleOS 1.01 or 1.02, you are thirty seconds away from 1.03: open <strong>Settings › Software Update</strong>, click <strong>Check now</strong>, and restart when prompted. No USB stick, no wiping your drive, no reinstalling apps.</p>
+    <p>In DoodleOS 1.0 to 1.03, the <strong>Update now</strong> button stopped with <em>Failed to obtain authentication</em>. <strong>DoodleOS 1.05</strong> fixes it. Your computer gets 1.05 by itself, usually within a day of being online. To get it now, open Terminal, type <code>sudo apt update &amp;&amp; sudo apt full-upgrade</code>, and restart. From then on, <strong>Settings › Software Update</strong> does it all. No USB stick, no wiping your drive, no reinstalling apps.</p>
     <p>If you are brand new to DoodleOS, head to the <a href="/#download">Download section</a> on the home page to grab the 1.03 installer for your machine, check your laptop on the <a href="/hardware">Hardware page</a>, or read every line of what changed in the <a href="/docs/changelog">full changelog</a>. And if you hit a snag—especially on unusual Wi-Fi cards or laptops—please tell us on GitHub so 1.04 can be even better.</p>
   </article>
   <nav class="art-foot" aria-label="Article navigation">

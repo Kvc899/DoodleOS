@@ -148,7 +148,7 @@ export const aiMore = (d, { row, sw, sel, group }) => {
   return (a.actions ? group('Doing things for you', row('Let the AI do things on this computer', 'Open apps, change settings, find and tidy files, set reminders', sw('ac_on', a.enabled)) +
       (a.enabled ? row('Do small things without asking', 'Volume, brightness, dark mode, timers. Anything bigger always asks first', sw('ac_small', a.small_free)) +
         `<details class="item col"><summary>Everything it can do</summary><div class="aclist">${a.actions.map(x => `<div><span>${esc(x.text)}</span><small>${x.asks ? (x.small ? 'small change' : 'always asks') : 'only looks'}</small></div>`).join('')}</div></details>` : '')) : '') +
-    (v.models ? group('Voice control', row('Voice control', 'Super + Shift + Space, then speak. The microphone is off the rest of the time', sw('vo_on', v.enabled)) +
+    (v.models && v.engine ? group('Voice control', row('Voice control', 'Super + Shift + Space, then speak. The microphone is off the rest of the time', sw('vo_on', v.enabled)) +
       (v.enabled ? row('I speak', '', sel('vo_lang', SPEECH, v.language)) + v.models.map(m => row(`${esc(m.name)} ${m.installed ? '' : `<span class="muted">· ${fmtBytes(m.size)}</span>`}`, esc(m.text),
         m.job ? dl(m.job, m.size) : m.installed ? ((v.model || 'voice') === m.id ? '<span class="badge o">In use</span>' : `<button class="btn" data-k="vo_use" data-v="${m.id}">Use</button>`) : `<button class="btn" data-k="vo_use" data-v="${m.id}">Download</button>`)).join('') : '')) : '') +
     group('Writing helper', row('Select text and press Super + W', 'Fix, shorten, change the tone or translate it') +

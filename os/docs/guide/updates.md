@@ -10,6 +10,16 @@ Open **Settings › Software Update** and press **Check now**. If there's someth
 
 What changed in each version is in the [changelog](../CHANGELOG.md).
 
+## Updating from 1.03 or older
+
+In these versions, **Update now** stops with *Failed to obtain authentication*. The computer still updates by itself, usually within a day of being online. To do it right away, open a [terminal](terminal.md) and type this, then your password:
+
+```sh
+sudo apt update && sudo apt full-upgrade
+```
+
+Restart when it's done. From 1.05 on, the button works.
+
 ## Undo an update
 
 Before each update, DoodleOS saves a copy of the system.
@@ -35,7 +45,7 @@ In a [terminal](terminal.md):
 dpkg-query -W doodleos-desktop
 ```
 
-It prints something like `1.03.202612121600`: the version, and when it was built.
+It prints something like `1.05.202612121600`: the version, and when it was built.
 
 ## How it stays safe
 

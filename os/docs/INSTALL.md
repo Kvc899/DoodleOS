@@ -11,7 +11,7 @@ What's tested, what should work and what doesn't: https://doodleos.kvchub.com/ha
 You need 4 GB of memory (8 GB or more for the AI to feel quick) and 32 GB of disk space.
 
 Downloads are on the website, https://doodleos.kvchub.com/, and on GitHub,
-https://github.com/Kvc899/DoodleOS/releases: `doodleos-1.03-amd64.iso` for Intel and AMD PCs, `doodleos-1.03-arm64.iso`
+https://github.com/Kvc899/DoodleOS/releases: `doodleos-1.05-amd64.iso` for Intel and AMD PCs, `doodleos-1.05-arm64.iso`
 for ARM64, each with its `.sha256` checksum.
 
 There are three ways to install it. Each one starts the same installer, which asks a few questions and
@@ -28,7 +28,7 @@ changes nothing until you press **Install**.
    ```
 
    It downloads the right DoodleOS for the PC (x86_64 or ARM64) and checks it. Already downloaded the ISO?
-   Add `-Image $HOME\Downloads\doodleos-1.03-amd64.iso` to the second line.
+   Add `-Image $HOME\Downloads\doodleos-1.05-amd64.iso` to the second line.
 3. Answer one question: keep Windows next to DoodleOS, or replace it.
 4. Restart. The installer starts by itself.
 
@@ -59,7 +59,7 @@ curl -fsSL https://doodleos.kvchub.com/install/from-linux.sh | sudo sh
 ```
 
 It downloads the right DoodleOS for the computer and checks it (or use one you have:
-`sudo sh from-linux.sh doodleos-1.03-amd64.iso`), puts the image on your disk and adds **Install DoodleOS** to the start-up menu. When you restart, the
+`sudo sh from-linux.sh doodleos-1.05-amd64.iso`), puts the image on your disk and adds **Install DoodleOS** to the start-up menu. When you restart, the
 menu shows for 10 seconds: choose **Install DoodleOS** there. If you don't, your current system starts as
 usual. The installer runs from memory, so it can replace the current system.
 
@@ -69,7 +69,7 @@ turn Secure Boot off for the install (you can turn it back on afterwards), or us
 ## 3. From a USB stick
 
 1. Write the ISO to a USB stick (8 GB or more) with [balenaEtcher](https://etcher.balena.io),
-   Rufus (Windows, in *DD mode*) or `sudo dd if=doodleos-1.03-amd64.iso of=/dev/sdX bs=4M status=progress`.
+   Rufus (Windows, in *DD mode*) or `sudo dd if=doodleos-1.05-amd64.iso of=/dev/sdX bs=4M status=progress`.
 2. Start the computer from the stick. Most PCs show a start-up menu with F12, F11, F9 or Esc at power-on.
 3. Choose **Try or install DoodleOS**. You can try everything first; **Install DoodleOS** is in the dock.
 

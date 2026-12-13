@@ -9,7 +9,7 @@
   Run in PowerShell as administrator:
     powershell -ExecutionPolicy Bypass -File from-windows.ps1
   It downloads the DoodleOS image for this PC by itself (and checks it). Already downloaded it? Add
-    -Image C:\Users\you\Downloads\doodleos-1.03-amd64.iso
+    -Image C:\Users\you\Downloads\doodleos-1.05-amd64.iso
 
   Needs: a UEFI PC (any PC from the last ten years), 6 GB of memory, about 9 GB free on C: (plus the room
   you give DoodleOS if you keep Windows). Secure Boot can stay on.
@@ -18,8 +18,8 @@ param(
   [string]$Image = "",
   [switch]$KeepWindows,          # also make room to install DoodleOS next to Windows
   [int]$RoomGB = 64,             # how much room for DoodleOS when keeping Windows
-  [string]$Release = "1.03",
-  [string]$BaseUrl = "https://github.com/Kvc899/DoodleOS/releases/download/v1.03"   # where the images are published
+  [string]$Release = "1.05",
+  [string]$BaseUrl = "https://github.com/Kvc899/DoodleOS/releases/download/v1.05"   # where the images are published
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'

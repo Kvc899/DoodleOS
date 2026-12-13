@@ -27,14 +27,14 @@
 
     <h2>Why we got rid of the thumb drive</h2>
     <p>Think about how absurd the traditional Linux install feels to anyone who just wants a calmer, faster desktop. You already have a working computer with an internet connection and a fast internal SSD. Yet the first instruction on almost every operating system website is still: go find a piece of plastic from 2016, erase whatever tax forms are on it, copy a multi-gigabyte file onto it, and argue with your motherboard firmware.</p>
-    <p>That friction alone stops most curious people before they ever see a desktop. So alongside our standard ISO downloads, we wrote two small helper scripts—<code>from-windows.ps1</code> for Windows and <code>from-linux.sh</code> for Linux—that turn your own internal drive into the launchpad. They check your hardware, download the right verified DoodleOS 1.03 image for your processor, stage the installer safely, and hand off to it on your next restart. And nothing on your machine is erased until you reach the installer screen and explicitly press <strong>Install</strong>.</p>
+    <p>That friction alone stops most curious people before they ever see a desktop. So alongside our standard ISO downloads, we wrote two small helper scripts—<code>from-windows.ps1</code> for Windows and <code>from-linux.sh</code> for Linux—that turn your own internal drive into the launchpad. They check your hardware, download the right verified DoodleOS 1.05 image for your processor, stage the installer safely, and hand off to it on your next restart. And nothing on your machine is erased until you reach the installer screen and explicitly press <strong>Install</strong>.</p>
 
     <h2>Installing from Windows: step by step</h2>
     <p>Before you start, check two numbers: your computer needs at least <strong>4 GB of memory</strong> (8 GB or more if you plan to run the built-in local AI comfortably) and enough free space on <code>C:</code>. Specifically, the Windows helper needs about <strong>9 GB free on <code>C:</code></strong> to hold the download and a temporary 4.5 GB start-up partition, plus the room you want to give DoodleOS if you choose to keep Windows alongside it (at least 26 GB of unpartitioned space, more if you keep lots of files).</p>
     <p>When you are ready, open the Start menu, type <em>PowerShell</em>, and choose <strong>Run as administrator</strong>. Paste these two lines and press <kbd>Enter</kbd>:</p>
 <pre><code>irm https://doodleos.kvchub.com/install/from-windows.ps1 -OutFile $env:TEMP\doodleos.ps1
 powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1</code></pre>
-    <p>Already downloaded the 1.03 ISO from our website or GitHub? You do not need to download it twice—just add <code>-Image $HOME\Downloads\doodleos-1.03-amd64.iso</code> to the end of the second command. If a previous run stopped early (say, because <code>C:</code> was a bit too full), running the script again checks the checksum and reuses the download automatically.</p>
+    <p>Already downloaded the 1.05 ISO from our website or GitHub? You do not need to download it twice—just add <code>-Image $HOME\Downloads\doodleos-1.05-amd64.iso</code> to the end of the second command. If a previous run stopped early (say, because <code>C:</code> was a bit too full), running the script again checks the checksum and reuses the download automatically.</p>
     <p>The script checks your free space before downloading a single byte, grabs the matching Intel/AMD or ARM64 image, verifies its checksum, and asks you one plain question: do you want to keep Windows next to DoodleOS, or replace it? Then you restart, and the DoodleOS installer opens by itself.</p>
 
     <h3>What the Windows script actually touches</h3>
@@ -54,22 +54,22 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\doodleos.ps1</code></pre>
     <h2>Installing from Linux: one command, GRUB handles the rest</h2>
     <p>If you are already running Ubuntu, Debian, Fedora, Linux Mint, Pop!_OS, or almost any other Linux distribution that uses GRUB as its boot loader, the no-USB path is even shorter. Open a terminal and run:</p>
 <pre><code>curl -fsSL https://doodleos.kvchub.com/install/from-linux.sh | sudo sh</code></pre>
-    <p>Already have the ISO sitting on your disk? Pass it directly with <code>sudo sh from-linux.sh doodleos-1.03-amd64.iso</code>. The script verifies the image, places it on your drive, and adds an <strong>Install DoodleOS</strong> entry to your GRUB start-up menu.</p>
+    <p>Already have the ISO sitting on your disk? Pass it directly with <code>sudo sh from-linux.sh doodleos-1.05-amd64.iso</code>. The script verifies the image, places it on your drive, and adds an <strong>Install DoodleOS</strong> entry to your GRUB start-up menu.</p>
     <p>When you reboot, the boot menu stays on screen for ten seconds. Pick <strong>Install DoodleOS</strong> and the installer loads completely into memory—which is the clever part, because running from RAM means it can cleanly replace your existing Linux partition if that is what you choose. And if you change your mind and do nothing for ten seconds, your current Linux system boots up just like before.</p>
     <p>One honest Secure Boot caveat here: from Debian and Debian-based systems, this works with Secure Boot turned on. From Ubuntu, Fedora, and a few others, Secure Boot will block the handoff, so either turn Secure Boot off for the install (you can turn it right back on afterward) or use a USB stick.</p>
 
     <h2>What if you are on a Mac (or a Raspberry Pi)?</h2>
     <p>We would rather be straight with you than make vague promises about hardware we do not support natively yet. If you are coming from macOS, the path depends on what kind of Mac sits on your desk:</p>
     <ul>
-      <li><strong>Apple-silicon Macs (M1 and later):</strong> You can run DoodleOS today inside a virtual machine—<a href="https://mac.getutm.app/">UTM</a> is free, and Parallels and VMware Fusion work too—using <code>doodleos-1.03-arm64.iso</code>. No USB stick required, just attach the ISO to a new VM and boot. Running DoodleOS directly on bare-metal Apple silicon requires the Asahi Linux boot chain; that is on our roadmap, not ready yet.</li>
-      <li><strong>Intel Macs:</strong> These boot DoodleOS directly, though they still need a USB stick. Flash <code>doodleos-1.03-amd64.iso</code> to an 8 GB stick, plug it in, and hold <kbd>Option</kbd> when you power on.</li>
+      <li><strong>Apple-silicon Macs (M1 and later):</strong> You can run DoodleOS today inside a virtual machine—<a href="https://mac.getutm.app/">UTM</a> is free, and Parallels and VMware Fusion work too—using <code>doodleos-1.05-arm64.iso</code>. No USB stick required, just attach the ISO to a new VM and boot. Running DoodleOS directly on bare-metal Apple silicon requires the Asahi Linux boot chain; that is on our roadmap, not ready yet.</li>
+      <li><strong>Intel Macs:</strong> These boot DoodleOS directly, though they still need a USB stick. Flash <code>doodleos-1.05-amd64.iso</code> to an 8 GB stick, plug it in, and hold <kbd>Option</kbd> when you power on.</li>
       <li><strong>Raspberry Pi 4 and 5:</strong> Works today if you put UEFI firmware on the SD card first (<code>pftf/RPi4</code> or <code>worproject/rpi5-uefi</code>) and boot the <code>arm64</code> ISO from USB. A ready-made Pi image is planned.</li>
     </ul>
 
     <h2>When a USB stick is still the best tool</h2>
     <p>Sometimes you <em>want</em> a USB stick—maybe you are rescuing a PC with a dead operating system, testing DoodleOS on a spare laptop before touching its drive, or booting an Intel Mac. The classic route is still fully supported and takes only a few minutes.</p>
-    <p>Grab any 8 GB or larger thumb drive and write the 1.03 ISO to it using <a href="https://etcher.balena.io">balenaEtcher</a> (macOS, Windows, Linux), Rufus on Windows (choose <em>DD mode</em> when prompted), or <code>dd</code> on Linux:</p>
-<pre><code>sudo dd if=doodleos-1.03-amd64.iso of=/dev/sdX bs=4M status=progress</code></pre>
+    <p>Grab any 8 GB or larger thumb drive and write the 1.05 ISO to it using <a href="https://etcher.balena.io">balenaEtcher</a> (macOS, Windows, Linux), Rufus on Windows (choose <em>DD mode</em> when prompted), or <code>dd</code> on Linux:</p>
+<pre><code>sudo dd if=doodleos-1.05-amd64.iso of=/dev/sdX bs=4M status=progress</code></pre>
     <p>Restart your computer, tap your boot-menu key (<kbd>F12</kbd>, <kbd>F11</kbd>, <kbd>F9</kbd>, or <kbd>Esc</kbd> on most PCs), and choose <strong>Try or install DoodleOS</strong>. You land in a full live desktop where you can test your Wi-Fi, speakers, and trackpad before changing a single byte on your internal drive. When you are happy, click <strong>Install DoodleOS</strong> right in the Dock.</p>
 
     <h2>Inside the installer: five to ten minutes to a new desktop</h2>

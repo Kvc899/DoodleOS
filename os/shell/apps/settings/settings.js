@@ -207,10 +207,12 @@ const P = {
   }).join('') + group('Free up space', row('See what uses space', '', `<button class="btn" data-k="du">${d.scanning ? 'Scanning…' : 'Scan'}</button>`) + row('Empty the Trash', '', '<button class="btn" data-k="trash">Empty</button>') +
     row('Clear app caches', 'Apps rebuild these when needed', '<button class="btn" data-k="cache">Clear</button>') + row('Remove unused app parts', 'Leftovers from apps you removed', '<button class="btn" data-k="unused">Remove</button>')),
   updates: d => { const j = d.job, r = j?.result, ins = d.install;
-    return group('', row(`${ic('update')} DoodleOS and your apps`, j?.state === 'running' ? 'Checking for updates…' : r ? (r.count ? `${r.count} update${r.count > 1 ? 's' : ''} available` : 'Everything is up to date') : 'Check to see if updates are available',
+    if (d.live) return group('', row(`${ic('update')} Install DoodleOS first`, 'You’re trying DoodleOS without installing it. Once it’s on this computer, updates appear here.'));
+    return group('', row(`${ic('update')} DoodleOS and your apps`, j?.state === 'running' ? 'Checking for updates…' : r ? (r.count ? `${r.count} update${r.count > 1 ? 's' : ''} available` : 'Everything is up to date') : j?.state === 'error' ? 'Couldn’t check for updates' : 'Check to see if updates are available',
       j?.state === 'running' || ins?.state === 'running' ? '<span class="spin"></span>' : r?.count ? '<button class="btn primary" data-k="install">Update now</button>' : '<button class="btn" data-k="check">Check now</button>')) +
+      (j?.state === 'error' ? `<p class="err">${esc(j.error)}</p>` : '') +
       (r?.count ? group('What’s new', [...r.system.map(u => row(esc(u.name), `${esc(u.version)}${u.kind === 'security' ? ' · security fix' : ''}`)), ...r.apps.map(a => row(esc(a), 'App update'))].join('')) : '') +
-      (ins?.state === 'running' ? `<p class="muted" style="margin:12px 4px">Installing. A snapshot was saved first, so this update can be undone if something goes wrong.</p>` : '') +
+      (ins?.state === 'running' ? `<p class="muted" style="margin:12px 4px">Installing. Keep the computer on. A snapshot is saved first, so this update can be undone if something goes wrong.</p>` : '') +
       (ins?.state === 'done' && ins.result?.reboot ? group('', row('Restart to finish updating', '', '<button class="btn primary" data-k="reboot">Restart</button>')) : '') +
       (ins?.state === 'error' ? `<p class="err">${esc(ins.error)}</p>` : '') + undoGroup(d);
   },

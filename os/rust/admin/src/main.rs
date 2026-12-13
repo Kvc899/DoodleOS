@@ -6,6 +6,7 @@
 //!   user-delete NAME keep-files|delete-files                user-password NAME  (password on stdin)
 //!   user-admin NAME on|off              user-fullname NAME FULLNAME
 //!   snapshot LABEL                      rollback SNAPSHOT   (undo an update: the system goes back, your files stay)
+//!   update       (installs every system update; a snapshot comes first)
 //!   clean-system                        install-wine | remove-wine
 //!   firewall on|off                     auto-updates on|off      av-update
 use std::ffi::{CStr, CString};
@@ -215,6 +216,18 @@ fn snapshot(label: &str) {
     }
 }
 
+/// Installs every system update, with a snapshot first so it can be undone. Settings asked for the password once, for
+/// this; a running automatic update is waited for. Nothing already installed is removed, and changed settings files stay.
+fn update() {
+    snapshot("before-update");
+    quiet("dpkg", &["--force-confdef", "--force-confold", "--configure", "-a"]); // finish what a power cut interrupted
+    let out = run(
+        "apt-get",
+        &["-y", "-q", "-o", "DPkg::Lock::Timeout=900", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "--with-new-pkgs", "upgrade"],
+    );
+    println!("{}", out.lines().filter(|l| l.contains(" upgraded, ")).last().unwrap_or("done"));
+}
+
 /// Put a writable copy of a snapshot in place of the system. Takes effect at the next start; the system
 /// being replaced is kept as @.undone until the next undo or clean-up. The same steps run from the start-up
 /// menu (initramfs: scripts/local-premount/doodle-rollback).
@@ -383,6 +396,7 @@ fn main() {
         }
         "snapshot" => snapshot(a.get(1).map(String::as_str).unwrap_or("manual")),
         "rollback" => rollback(arg(&a, 1)),
+        "update" => update(),
         "clean-system" => {
             clean_rollbacks();
             run("apt-get", &["autoremove", "--purge", "-y"]);

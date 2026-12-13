@@ -344,5 +344,42 @@ class NetworkTest(unittest.TestCase):
                 system.wifi_connect("Home", "wrong")
         self.assertIn(("nmcli", "con", "delete", "id", "Home"), calls)
 
+class UpdateTest(unittest.TestCase):
+    """Updates need an administrator: everything that installs must go through doodle-admin, which may ask for the password."""
+    def setUp(self):
+        import system
+        self.s, self.calls = system, []
+        system._jobs.clear()
+
+    def run_install(self, known, admin=None):
+        if known is not None:
+            self.s._jobs["updates"] = {"state": "done", "result": {"system": known, "apps": [], "count": len(known)}}
+        def ask(*a, **k):
+            self.calls.append(a)
+            if admin:
+                raise self.s.Fail(admin)
+        with mock.patch.object(self.s, "admin", ask), mock.patch.object(self.s, "quiet", lambda *a, **k: ""), mock.patch.object(self.s, "sh", lambda *a, **k: self.fail(f"{a} without asking")):
+            return self.s._install()
+
+    def test_asks_once_and_forgets_the_old_list(self):
+        self.run_install([{"name": "doodleos-desktop"}])
+        self.assertEqual(self.calls, [("update",)])
+        self.assertEqual(self.s._jobs["updates"]["result"]["count"], 0)
+
+    def test_only_apps_need_no_password(self):
+        self.run_install([])
+        self.assertEqual(self.calls, [])
+
+    def test_says_what_is_wrong(self):
+        with self.assertRaisesRegex(self.s.Fail, "administrator"):
+            self.run_install(None, admin="Error executing command as another user: Request dismissed")
+
+    def test_no_internet_is_not_up_to_date(self):
+        def sh(*a, **k):
+            raise self.s.Fail("Fatal error: Cannot refresh cache whilst offline")
+        with mock.patch.object(self.s, "sh", sh), mock.patch.object(self.s, "quiet", lambda *a, **k: "none"):
+            with self.assertRaisesRegex(self.s.Fail, "online"):
+                self.s._check()
+
 if __name__ == "__main__":
     unittest.main()

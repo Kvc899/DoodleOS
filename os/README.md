@@ -146,7 +146,7 @@ amd64 parts through Rosetta):
 ```sh
 packaging/sync-to-vm.sh                                     # copy the sources into the VM
 limactl shell doodle-build -- sudo OUT=~/doodle/out bash ~/doodle/os/build/build-all.sh all
-# → doodleos-1.03-amd64.iso, doodleos-1.03-arm64.iso (+ .sha256), and the .deb packages
+# → doodleos-1.05-amd64.iso, doodleos-1.05-arm64.iso (+ .sha256), and the .deb packages
 ```
 
 Pieces on their own:
@@ -208,7 +208,7 @@ Before December 2026 the downloads and the source were on Hugging Face (`publish
 They aren't any more, so a copy of an install script from before the move needs replacing with the one on the website. When `RELEASE` changes, change
 the address in `install/from-windows.ps1`, `install/from-linux.sh` and `DOWNLOADS_URL` too: it has the version in it.
 
-The no-USB scripts download `doodleos-1.03-ARCH.iso` from GitHub by themselves and check it against its
+The no-USB scripts download `doodleos-1.05-ARCH.iso` from GitHub by themselves and check it against its
 `.sha256`. The website also serves them at `/install/from-windows.ps1` and `/install/from-linux.sh`, which is
 what its install instructions use. `website/publish-site.sh --local DIR` builds both sites into `DIR/main` and
 `DIR/dev` to look at first. The developer site shares the main site's styles, fonts and App Check demo; its
@@ -321,6 +321,9 @@ Version 1.02, the same way: a dark `.doodle` app without internet access printed
 
 Version 1.03, in the finished ISO with simulated Wi-Fi routers: joining WPA2 and WPA3 networks, wrong passwords, saved networks, Wi-Fi off
 and on, forgetting; a shared folder opened from a plain IP address; the names above the Dock at three sizes.
+
+Version 1.05, on a system installed with the real installer (not the live session, which never asks for a password): an update from
+Settings › Software Update with the password window, undoing it, no internet, cancelling the password; Wi-Fi; logging in automatically.
 
 Still to do:
 * The SDK on a real Windows PC. Its installer passed 37 checks in PowerShell 7.7 with stand-ins for Windows' parts, and

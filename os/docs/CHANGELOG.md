@@ -2,6 +2,19 @@
 
 What changed in each version, with the newest first. An installed DoodleOS gets updates by itself, or from **Settings › Software Update**.
 
+## DoodleOS 1.05
+
+13 December 2026
+
+* **Fixed:** updating from **Settings › Software Update**. It asks for your password once, saves a snapshot and installs everything. In 1.0 to 1.03 it always stopped with *Failed to obtain authentication*.
+* **Fixed:** the page says what's wrong when it can't look for updates, such as no internet. It used to say that everything was up to date.
+* **Fixed:** once an update is installed, the page stops offering it.
+* **Fixed:** apps from the App Store update even when DoodleOS itself has nothing new.
+* **Fixed:** **Log in automatically** in the installer.
+* New downloads with all of this, for Intel, AMD and ARM64 computers.
+
+**Do you have 1.0 to 1.03?** This update installs by itself, usually within a day of being online. To get it now, see [updating from 1.03 or older](guide/updates.md#updating-from-103-or-older).
+
 ## DoodleOS 1.04
 
 12 December 2026
@@ -20,7 +33,7 @@ What changed in each version, with the newest first. An installed DoodleOS gets 
 * **New:** **Settings › Wi-Fi › Shared folders** opens a folder on another computer. Its IP address is enough.
 * The list of networks fills in by itself, and DoodleOS says so clearly when a Wi-Fi password is wrong.
 
-**Did you install from the 1.0 download?** That computer needs the internet once to get this update. Plug in a network cable, or connect an Android phone by USB and turn on USB tethering. Then open **Settings › Software Update**.
+**Did you install from the 1.0 download?** That computer needs the internet once to get this update. Plug in a network cable, or connect an Android phone by USB and turn on USB tethering. Then [update from the terminal](guide/updates.md#updating-from-103-or-older).
 
 ## DoodleOS 1.02
 
@@ -63,6 +76,7 @@ Two small updates to 1.0 followed within a day:
 
 | Version | Date | What's new |
 |:--|:--|:--|
+| 1.0.3 | 12 December 2026 | The signer knows the newest DoodleOS shortcuts, so it stops you before an app asks for one of them |
 | 1.0.2 | 12 December 2026 | Problems are reported on GitHub now |
 | 1.0.1 | 12 December 2026 | Apps can print and have keyboard shortcuts. `check` finds shortcuts that aren't allowed |
 | 1.0.0 | 12 December 2026 | The first version for Mac, Windows and Linux, with a preview in the browser |

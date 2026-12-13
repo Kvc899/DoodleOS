@@ -70,7 +70,7 @@ def listen(b=None):
         return {"text": str(b.get("pretend") or "turn on dark mode")}
     m = model()
     if not os.path.exists(ENGINE):
-        raise ValueError("Voice control isn't installed. Get the newest update in Settings › Software Update.")
+        raise ValueError("Voice control isn't ready yet. It comes in a later version of DoodleOS.")
     if not m:
         return {"need_model": True, "size": models.extra("voice")["size"]}
     with _lock:

@@ -87,11 +87,13 @@ def _hidden_xml():
         out.append(f'    <keybind key="{key}"><action {act}/></keybind>')
     return "\n".join(out)
 
+VOICE = "/usr/lib/doodle/whisper/whisper-cli"     # voice control's engine, a package of its own: no engine, no promises
+
 def shortcuts_list():
     names = {"W": "Super", "A": "Alt", "C": "Ctrl", "S": "Shift", "comma": ",", "Return": "Enter", "plus": "+", "minus": "−",
              "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "Print": "Print Screen"}
     pretty = lambda k: "Super + 1 … 9" if k == "W-1" else " + ".join(names.get(x, x[:1].upper() + x[1:]) for x in k.split("-"))
-    return [{"keys": pretty(k), "what": d} for k, _, d in SHORTCUTS if d] + \
+    return [{"keys": pretty(k), "what": d} for k, _, d in SHORTCUTS if d and (d != "Voice control" or os.path.exists(VOICE))] + \
            [{"keys": pretty(k), "what": d} for k, _, _, d in WINDOW_KEYS if d]
 
 def dark_now():
