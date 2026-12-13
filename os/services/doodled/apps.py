@@ -165,7 +165,7 @@ def icon_path(name, size=96):
 
 # ---------- windows (dock running dots, switching) ----------
 # Windows that belong to the system rather than to an app: kept out of the Dock, named plainly in the bar.
-SYSTEM_WINDOWS = {"polkit-mate-authentication-agent-1": "Password", "polkit-gnome-authentication-agent-1": "Password",
+SYSTEM_WINDOWS = {"org.doodleos.Preview": "Quick Look", "polkit-mate-authentication-agent-1": "Password", "polkit-gnome-authentication-agent-1": "Password",
                   "lxqt-policykit-agent": "Password", "gcr-prompter": "Password", "pinentry-gnome3": "Password",
                   "org.doodleos.Setup": "Welcome", "doodle-setup": "Welcome",
                   "org.doodleos.AppCheck": "App Check", "org.doodleos.AppInstaller": "Install App"}

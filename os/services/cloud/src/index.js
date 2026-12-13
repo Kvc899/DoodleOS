@@ -1,8 +1,8 @@
-// The DoodleOS cloud: accounts and sync, the Doodle Store, shared themes, family messages and the remote-help relay.
+// The DoodleOS cloud: accounts, the Doodle Store, shared themes, family messages and the remote-help relay.
 //
 // What it can't do matters as much as what it does:
 //   * It never gets a password. The computer turns the password into two keys; one signs in (kept here only as a hash), the
-//     other never leaves the computer and locks everything that's synced. Synced data and family messages arrive locked.
+//     other never leaves the computer and locks family messages before they are sent.
 //   * Remote help passes locked pictures and key presses along and keeps none of them.
 //   * Apps and themes are shown to others only after the owner has looked at them (admin routes), and DoodleOS itself checks
 //     every app's Doodle Signature again before it installs.
@@ -10,7 +10,7 @@
 const JSON_H = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
-const MAX = { item: 400_000, letter: 40_000, app: 10 * 1024 * 1024, picture: 2_500_000, icons: 1_500_000 };
+const MAX = { letter: 40_000, app: 10 * 1024 * 1024, picture: 2_500_000, icons: 1_500_000 };
 
 class Stop extends Error { constructor(status, message) { super(message); this.status = status; } }
 const json = (d, status = 200, h = {}) => new Response(JSON.stringify(d), { status, headers: { ...JSON_H, ...h } });
@@ -24,7 +24,7 @@ const B64 = /^[A-Za-z0-9+/_=-]+$/;
 const key = (v, what) => { need(typeof v === 'string' && v.length >= 40 && v.length <= 2000 && B64.test(v), `${what} isn't right`); return v; };
 const USER = /^[a-z][a-z0-9_]{2,19}$/;
 const TAKEN = new Set(['admin', 'administrator', 'doodle', 'doodleos', 'root', 'system', 'support', 'help', 'official', 'moderator', 'gemma', 'kvchub', 'everyone', 'anyone', 'null', 'undefined']);
-const APP = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){1,5}$/;
+const APP = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){2,}$/;       // the same ids doodlepkg.py takes
 
 async function body(req, most = 500_000) {
   need(+(req.headers.get('Content-Length') || 0) <= most, 'That is too big', 413);
@@ -116,25 +116,10 @@ on('POST', '/account/delete', async (req, env) => {         // everything goes, 
   const themes = await env.DB.prepare('select id from themes where account = ?').bind(a.id).all();
   const voted = await env.DB.prepare('select app from reviews where account = ?').bind(a.id).all();
   for (const t of themes.results) await Promise.all([env.FILES.delete(`theme/${t.id}/wallpaper`), env.FILES.delete(`theme/${t.id}/icons`)]);
-  await env.DB.batch([...['sessions', 'items', 'reviews', 'themes', 'likes', 'reports', 'uploads'].map(t => env.DB.prepare(`delete from ${t} where account = ?`).bind(a.id)),
+  await env.DB.batch([...['sessions', 'reviews', 'themes', 'likes', 'reports', 'uploads'].map(t => env.DB.prepare(`delete from ${t} where account = ?`).bind(a.id)),
     env.DB.prepare('delete from letters where box in (select id from boxes where account = ?)').bind(a.id), env.DB.prepare('delete from boxes where account = ?').bind(a.id), env.DB.prepare("update apps set state = 'gone' where account = ?").bind(a.id), env.DB.prepare('delete from accounts where id = ?').bind(a.id)]);
   for (const v of voted.results) await recount(env, v.app);
   return json({ ok: true });
-});
-
-// ---------------------------------------------------------------- sync: small locked blobs with a version, so two computers don't overwrite each other
-on('GET', '/sync', async (req, env) => {
-  const s = await account(req, env), since = +(new URL(req.url).searchParams.get('since') || 0), l = await env.DB.prepare('select name, v, at, data from items where account = ? and at > ?').bind(s.account, since).all();
-  return json({ items: l.results });
-});
-on('PUT', '/sync/:name', async (req, env, p) => {
-  const s = await account(req, env), d = await read(req, MAX.item + 1000);
-  need(/^[a-z][a-z0-9-]{0,40}$/.test(p.name), 'Bad name'); need(Number.isInteger(d.v) && d.v >= 0, 'Bad version');
-  str(d.data, 1, MAX.item, 'The data'); await limit(env, 'sync|' + s.account, 600, 3600);
-  const n = await env.DB.prepare('select count(*) c from items where account = ? and name != ?').bind(s.account, p.name).first(); need(n.c < 30, 'Too many things are synced', 413);
-  const r = await env.DB.prepare('insert into items values (?1, ?2, ?3, ?4, ?5) on conflict(account, name) do update set v = ?3, data = ?4, at = ?5 where v = ?3 - 1').bind(s.account, p.name, d.v + 1, d.data, now()).run();
-  if (!r.meta.changes) return json({ error: 'newer', item: await env.DB.prepare('select name, v, at, data from items where account = ? and name = ?').bind(s.account, p.name).first() }, 409);
-  return json({ v: d.v + 1 });
 });
 
 // ---------------------------------------------------------------- family: locked letters between a parent's computer and a child's
@@ -172,7 +157,12 @@ on('GET', '/store/:id', async (req, env, p) => {
   const s = await account(req, env, false), l = await env.DB.prepare('select user, stars, body, version, at, account from reviews where app = ? and hidden = 0 order by at desc limit 50').bind(p.id).all();
   return json({ ...card(a), reviews: l.results.map(({ account: x, ...r }) => ({ ...r, mine: !!s && x === s.account })) });
 });
-on('GET', '/store/:id/icon', async (req, env, p) => picture(await env.FILES.getWithMetadata(`app/${p.id}/icon`, 'arrayBuffer')));
+on('GET', '/store/:id/icon', async (req, env, p) => {
+  const r = await env.FILES.getWithMetadata(`app/${p.id}/icon`, 'arrayBuffer');
+  if (!r.value || kind(r.value)) return picture(r);
+  need(/<svg[\s>]/.test(new TextDecoder().decode(r.value.slice(0, 2000))), 'Not there', 404);      // a drawing: shown as a picture, never run
+  return new Response(r.value, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } });
+});
 on('GET', '/store/:id/file', async (req, env, p) => {
   const a = await env.DB.prepare("select * from apps where id = ? and state = 'ok'").bind(p.id).first(); need(a, 'That app isn’t in the Doodle Store', 404);
   const f = await env.FILES.get(`app/${p.id}/${a.version}`, 'arrayBuffer'); need(f, 'The app’s file is missing', 404);
@@ -206,6 +196,15 @@ on('POST', '/report', async (req, env) => {                 // three different p
   if (n.c >= 3 && d.what === 'theme') await env.DB.prepare("update themes set state = 'pending' where id = ?").bind(id).run();
   return json({ ok: true });
 });
+
+// ---------------------------------------------------------------- crash reports: only the owner can read them, and they go after 90 days
+on('POST', '/crash', async (req, env) => {
+  await limit(env, 'crash|' + await who(req, env), 20, DAY);
+  const d = await read(req, 40_000);
+  await env.DB.prepare('insert into crashes(title, body, version, at) values (?, ?, ?, ?)').bind(str(d.title, 1, 200, 'The title'), str(d.text, 1, 20_000, 'The report'), str(d.version || '?', 1, 60, 'The version'), now()).run();
+  return json({ ok: true });
+});
+on('GET', '/admin/crashes', async (req, env) => { admin(req, env); const l = await env.DB.prepare('select title, count(*) times, max(at) last, max(version) version, body from crashes group by title order by last desc limit 100').all(); return json({ crashes: l.results }); });
 
 // ---------------------------------------------------------------- themes
 function kind(b) {                                          // what the first bytes say it is, not what it's called
@@ -320,6 +319,6 @@ export default {
   },
   async scheduled(_e, env) {                                 // every night: old letters, old limits, computers that haven't been seen for half a year
     const t = now();
-    await env.DB.batch([env.DB.prepare('delete from letters where at < ?').bind(t - 14 * DAY), env.DB.prepare('delete from rates where until < ?').bind(t), env.DB.prepare('delete from sessions where seen < ?').bind(t - 180 * DAY)]);
+    await env.DB.batch([env.DB.prepare('delete from letters where at < ?').bind(t - 14 * DAY), env.DB.prepare('delete from rates where until < ?').bind(t), env.DB.prepare('delete from sessions where seen < ?').bind(t - 180 * DAY), env.DB.prepare('delete from crashes where at < ?').bind(t - 90 * DAY)]);
   },
 };

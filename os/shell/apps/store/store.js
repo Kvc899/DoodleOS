@@ -1,5 +1,6 @@
 // App Store: browse Flathub, install per user (no password), open and remove.  Routes: #, #installed, #cat/ID, #search/Q, #app/ID
 import { $, $$, api, on, ic, esc, followLook, host } from '../../ui/kit.js';
+import { doodle } from './doodle.js';
 
 // An app's website from the catalog, only if it's a real web address (never javascript: or anything else).
 function webLink(url) {
@@ -31,20 +32,21 @@ const ROUTES = {
     const d = await api('store/home');
     cats = d.categories; drawCats(); d.installed.forEach(a => installed.add(a.id));
     view.innerHTML = `<h1>Discover</h1><p class="muted">Thousands of apps, each in its own safe sandbox.</p>
-      <h2>Popular</h2>${grid(d.popular.slice(0, 18))}
+      <div id="made"></div><h2>Popular</h2>${grid(d.popular.slice(0, 18))}
       <h2>Browse</h2><div class="cats">${d.categories.map(c => `<button class="cat" data-cat="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>
       <h2>New</h2>${grid(d.new.slice(0, 12))}
       <div class="note">${ic('window')}<span><b>Have a Windows program?</b> Just open the .exe file. It asks before it runs, and runs in a sandbox.<br><span class="muted small">For Windows games, get Steam here: it includes Proton, the best game translator.</span></span></div>`;
+    D.some('Made for DoodleOS', 6).then(h => { const m = $('#made'); if (m) m.innerHTML = h; });
   },
   installed: async () => {
-    const list = await api('store/installed');
+    const [list, ours] = await Promise.all([api('store/installed'), D.rows().catch(() => '')]);
     installed = new Set(list.map(a => a.id));
-    view.innerHTML = `<h1>Installed</h1><p class="muted">Apps you got from the App Store. Updates come through Settings → Software Update.</p><div style="margin-top:18px">${list.length ? `<div class="group">${list.map(a =>
+    view.innerHTML = `<h1>Installed</h1><p class="muted">Apps you got from the App Store. Updates come through Settings → Software Update.</p><div style="margin-top:18px">${list.length || ours ? `<div class="group">${ours}${list.map(a =>
       `<div class="item"><img src="/api/icon?name=${encodeURIComponent(a.id)}&size=64" alt="" style="width:32px;height:32px"><span class="lbl">${esc(a.name)}<small>${esc(a.version || '')}${a.where === 'system' ? ' · for everyone' : ''}</small></span>
        <button class="btn" data-open="${esc(a.id)}">Open</button><button class="btn ghost" data-remove="${esc(a.id)}">Remove</button></div>`).join('')}</div>` : '<p class="empty">Nothing yet. Find something in Discover.</p>'}</div>`;
   },
   cat: async id => { const d = await api('store/category?c=' + encodeURIComponent(id)); view.innerHTML = `<h1>${esc(d.name)}</h1>${grid(d.apps)}`; },
-  search: async q => { $('#q').value = q; const d = await api('store/search?q=' + encodeURIComponent(q)); view.innerHTML = `<h1>Results for “${esc(q)}”</h1>${grid(d.apps)}`; },
+  search: async q => { $('#q').value = q; const d = await api('store/search?q=' + encodeURIComponent(q)); const ours = await D.some('Made for DoodleOS', 6, 'popular', q); view.innerHTML = `<h1>Results for “${esc(q)}”</h1>${ours}${ours ? '<h2>More apps</h2>' : ''}${grid(d.apps)}`; },
   app: async id => {
     const a = await api('store/app?id=' + encodeURIComponent(id));
     if (a.installed) installed.add(a.id);
@@ -122,6 +124,8 @@ on('store', d => {
   if (d.job.state === 'error') { delete jobs[d.id]; alert(`Couldn’t ${d.job.action === 'install' ? 'install' : 'remove'} the app: ${d.job.error}`); }
   refresh(d.id);
 });
+const D = doodle({ view, num, fail });
+ROUTES.doodle = () => D.list(); ROUTES.dapp = D.app;
 addEventListener('hashchange', route);
 api('store/installed').then(l => l.forEach(a => installed.add(a.id))).catch(() => {});
 if (!cats.length) api('store/home').then(d => { cats = d.categories; drawCats(); }).catch(() => {});

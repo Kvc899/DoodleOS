@@ -365,6 +365,7 @@ on('clipboard', () => { if (mode === 'clip') reloadClip(); });
 let ST = {};
 on('status', d => { if (d.status) ST = d.status; if (mode === 'cc') drawCC(); });
 async function controlCenter() { ST = await api('status').catch(() => ST); open('cc'); drawCC(); }
+const nightText = n => !n?.night_light ? 'Off' : n.night_when === 'always' ? 'All day' : n.night_when === 'sunset' ? 'Sunset to sunrise' : `${n.night_from} – ${n.night_to}`;
 const isDark = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches); };
 function drawCC() {
   const n = ST.net || {}, b = ST.battery, vol = Math.round((ST.volume || 0) * 100), br = ST.brightness, dark = isDark();
@@ -375,6 +376,7 @@ function drawCC() {
     ${tile('dnd', ST.dnd, ST.dnd ? 'belloff' : 'bell', 'Do Not Disturb', ST.dnd ? 'On' : 'Off')}
     ${tile('focus', !!ST.focus, ST.focus ? ST.focus.icon : 'moon', 'Focus', ST.focus ? ST.focus.name : 'Off')}
     ${tile('dark', dark, 'moon', 'Dark mode', dark ? 'On' : 'Off')}
+    ${tile('night', !!ST.night?.night_light, 'sun', 'Night Light', nightText(ST.night))}
     ${tile('ai', ST.ai?.enabled, 'ai', 'AI', ST.ai?.enabled ? (ST.ai.model || 'No model yet') : 'Off')}
     ${tile('shot', false, 'screenshot', 'Screenshot', 'Or record')}
     ${b ? tile('saver', ST.low_power, 'leaf', 'Low power', ST.low_power ? 'On' : 'Off') : ''}
@@ -397,6 +399,7 @@ $('#cc').addEventListener('click', async e => {
     if (t === 'ai') await api('settings/ai', { enabled: !ST.ai?.enabled });
     if (t === 'saver') await api('sys/power', { action: 'low_power', on: !ST.low_power });
     if (t === 'focus') { if (ST.focus) await api('sys/focus', { action: 'off' }); else return CMDS['cc-focus'](); }
+    if (t === 'night') return CMDS['cc-night'](ST.night || {});
     if (t === 'phone') { api('act', { act: { type: 'settings', pane: 'phone' } }); return close(); }
     if (t === 'help') { api('act', { act: { type: 'settings', pane: 'help' } }); return close(); }
   } catch (er) { toast(er.message); }

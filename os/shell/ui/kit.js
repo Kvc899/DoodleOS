@@ -84,7 +84,7 @@ const P = {
   restart: '<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5"/>',
   sleep: '<path d="M14 4h6l-6 7h6M4 13h5l-5 6h5"/>',
   logout: '<path d="M14 4h4.5a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', code: '<path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15"/>', usb: '<path d="M12 21V5M9 7.5L12 3l3 4.5M12 17l-5-3v-3M12 14l5-2.5V9"/><circle cx="7" cy="9.5" r="1.5"/><path d="M15.5 6.5h3V9h-3z"/>', minus: '<path d="M5 12h14"/>',
   pin: '<path d="M9 4h6l-1 5 3 3H7l3-3zM12 12v8"/>', trash: '<path d="M4.5 7h15M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
   bolt: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>', calc: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11.5h1M12 11.5h0M15.5 11.5h0M8.5 15.5h1M15.5 15.5h0"/>',
@@ -130,7 +130,9 @@ export const TILES = {
   'doodle-files': T(Y, `<path d="M12 16h8l3 3h13v14H12z" fill="${C}" stroke="${O}" stroke-width="2.4" stroke-linejoin="round"/>`),
   'doodle-terminal': T(O, `<path d="M15 19l5 5-5 5M24 30h9" ${L(Y)}/>`),
   'doodle-store': T(Y, `<path d="M14 19h20l-2 15H16z" ${L(O)}/><path d="M19 19a5 5 0 0 1 10 0" ${L(O)}/>`),
+  'doodle-made': T(O, `<path d="M14 19h20l-2 15H16z" ${L(Y)}/><path d="M19 19a5 5 0 0 1 10 0" ${L(Y)}/><path d="M20 27q4 3.5 8 0" ${L(C)}/>`),
   'doodle-installer': T(O, `<path d="M24 12v15M18 21l6 6 6-6M14 34h20" ${L(Y)}/>`),
+  'doodle-preview': T(C, `<path d="M10 24s5-8.5 14-8.5S38 24 38 24s-5 8.5-14 8.5S10 24 10 24z" ${L(O)}/><circle cx="24" cy="24" r="3.6" fill="${O}"/>`),
   'doodle-setup': T(Y, `<path d="M16 25l6 6 10-13" ${L(O)}/>`),
 };
 export const tile = id => TILES[id] || null;

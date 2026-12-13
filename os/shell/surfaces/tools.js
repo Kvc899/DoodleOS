@@ -123,9 +123,27 @@ export function install(ui) {
   CMDS.workspaces = () => (ui.mode() === 'spaces' ? close() : spaces());
   on('workspaces', () => ui.mode() === 'spaces' && spaces(true));
 
+  // ---------------------------------------------------------------- Night Light in the Control Center: on/off, when and how warm
+  CMDS['cc-night'] = n => {
+    const box = $('#ccfocus'), set = v => { Object.assign(n, v); draw(); return api('sys/display', { action: 'night_light', ...v }).catch(say); };
+    const draw = () => {
+      const w = Math.round((6000 - n.night_temp) / 35);
+      box.classList.remove('hidden');
+      box.innerHTML = `<label class="row">${ic('sun')} Night Light <span class="grow"></span><input type="checkbox" class="switch" data-n="on" ${n.night_light ? 'checked' : ''} aria-label="Night Light"></label>
+        <div class="row" style="margin-top:8px;gap:6px">${[['sunset', 'Sunset'], ['fixed', 'Set times'], ['always', 'All day']].map(([v, t]) => `<button class="btn small${n.night_when === v ? ' primary' : ''}" data-w="${v}" aria-pressed="${n.night_when === v}" style="min-height:28px;padding:0 10px;font-size:12px">${t}</button>`).join('')}</div>
+        ${n.night_when === 'fixed' ? `<div class="row" style="margin-top:8px;gap:6px"><input class="field" type="time" data-n="from" value="${esc(n.night_from)}" aria-label="From" style="min-width:0"><span class="muted">to</span><input class="field" type="time" data-n="to" value="${esc(n.night_to)}" aria-label="To" style="min-width:0"></div>` : ''}
+        <label style="margin-top:10px">Warmth</label><input type="range" min="0" max="100" value="${w}" data-n="warm" style="--p:${w}%" aria-label="Warmth">`;
+    };
+    box.onclick = e => { e.stopPropagation(); const w = e.target.closest('[data-w]'); if (w) set({ night_when: w.dataset.w, night_light: true }); };
+    box.oninput = e => { if (e.target.dataset.n === 'warm') e.target.style.setProperty('--p', e.target.value + '%'); };
+    box.onchange = e => { const k = e.target.dataset.n, v = e.target.value;
+      if (k === 'on') set({ night_light: e.target.checked }); else if (k === 'warm') set({ night_temp: 6000 - v * 35, night_light: true }); else if (v) set({ ['night_' + k]: v }); };
+    draw();
+  };
+
   // ---------------------------------------------------------------- focus modes in the Control Center
   CMDS['cc-focus'] = async () => {
-    const f = await api('sys/focus').catch(() => ({ modes: [] })), box = $('#ccfocus');
+    const f = await api('sys/focus').catch(() => ({ modes: [] })), box = $('#ccfocus'); box.oninput = box.onchange = null;
     box.classList.remove('hidden');
     box.innerHTML = `<label>${ic('moon')} Focus</label>${f.modes.map(m => `<button class="it" data-m="${esc(m.id)}" data-min="0"><span class="gl">${ic(m.icon)}</span><span class="t"><b>${esc(m.name)}</b></span></button>`).join('')}
       <div class="row" style="margin-top:6px;gap:6px"><span class="muted small">For</span>${[[0, 'Until I stop'], [30, '30 min'], [60, '1 hour'], [120, '2 hours']].map(([v, t], i) => `<button class="btn small${i ? '' : ' primary'}" data-for="${v}" style="min-height:26px;padding:0 9px;font-size:12px">${t}</button>`).join('')}</div>`;

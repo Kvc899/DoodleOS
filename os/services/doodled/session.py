@@ -1,6 +1,7 @@
 """Turns settings into the session's config files: labwc (windows, keyboard,
 trackpad, shortcuts), GTK appearance, idle/lock timers and night light."""
 import os
+import re
 import signal
 import subprocess
 import time
@@ -30,6 +31,7 @@ SHORTCUTS = [
     ("W-S-r", "doodlectl record", "Start or stop a screen recording"),
     ("W-w", "doodlectl writer", "Writing helper for the selected text"),
     ("W-S-space", "doodlectl voice", "Voice control"),
+    ("W-A-s", "doodlectl reader", "Screen reader on or off"),
     ("W-z", "doodlectl snap", "Window layouts"),
     ("W-Tab", "doodlectl workspaces", "Workspaces"),
     ("W-S-a", "doodlectl ask-screen", "Ask AI about the screen"),
@@ -168,7 +170,7 @@ def environment():
     inp = store.get("input")
     return "\n".join([
         f"XKB_DEFAULT_LAYOUT={inp['layout']}", f"XKB_DEFAULT_VARIANT={inp['variant']}",
-        "XKB_DEFAULT_OPTIONS=compose:ralt", "XCURSOR_THEME=Adwaita", "XCURSOR_SIZE=24",
+        "XKB_DEFAULT_OPTIONS=compose:ralt", "XCURSOR_THEME=Adwaita", f"XCURSOR_SIZE={int(store.get('access')['cursor'])}",
         "XDG_CURRENT_DESKTOP=DoodleOS:wlroots", "XDG_SESSION_DESKTOP=doodleos",
         "MOZ_ENABLE_WAYLAND=1", "QT_QPA_PLATFORM=wayland;xcb", "GDK_BACKEND=wayland,x11",
         "SDL_VIDEODRIVER=wayland,x11", "ELECTRON_OZONE_PLATFORM_HINT=auto", "_JAVA_AWT_WM_NONREPARENTING=1", ""])
@@ -221,9 +223,41 @@ def idle():
 def night_light():
     if store.DEV:
         return
-    d = store.get("display")
-    _write(store.CONF / "nightlight.env", f"TEMP={int(d['night_temp'])}\n")
-    _q("systemctl", "--user", "restart" if d["night_light"] else "stop", "doodle-nightlight.service")
+    args = night_args(store.get("display"))
+    _write(store.CONF / "nightlight.env", f'ARGS="{args or ""}"\n')
+    _q("systemctl", "--user", "restart" if args else "stop", "doodle-nightlight.service")
+
+TONES = {"warmer": 5200, "standard": 6500, "cooler": 7600}       # Settings › Displays › Colour tone, for the whole day
+
+def place():
+    """Roughly where this is, for the sunset: the weather's place, or else the time zone's own city (a file on this computer)."""
+    p = store.get("weather").get("place")
+    if p and "lat" in p:
+        return float(p["lat"]), float(p["lon"])
+    try:
+        tz = os.path.realpath("/etc/localtime").split("zoneinfo/")[1]
+        for line in open("/usr/share/zoneinfo/zone1970.tab", encoding="utf-8"):
+            f = line.rstrip("\n").split("\t")
+            if len(f) > 2 and f[2] == tz:
+                m = re.match(r"([+-])(\d{2})(\d{2})(?:\d{2})?([+-])(\d{3})(\d{2})", f[1])
+                return (int(m[2]) + int(m[3]) / 60) * (-1 if m[1] == "-" else 1), (int(m[5]) + int(m[6]) / 60) * (-1 if m[4] == "-" else 1)
+    except (OSError, IndexError, TypeError):
+        pass
+    return None
+
+def night_args(d):
+    """What wlsunset gets, or None when the screen shows its own colours all day."""
+    tone = max(3000, min(int(d.get("tone", 6500)), 9000))
+    warm = min(max(2000, min(int(d["night_temp"]), 6000)), tone - 1)
+    if not d["night_light"]:
+        return None if tone == 6500 else f"-T {tone} -t {tone - 1} -S 07:00 -s 19:00"
+    if d.get("night_when") == "always":
+        return f"-T {warm + 1} -t {warm} -S 07:00 -s 19:00"
+    here = place() if d.get("night_when") == "sunset" else None
+    if here and abs(here[0]) < 66:                       # nearer the poles the sun may not set at all: the hours count there
+        return f"-T {tone} -t {warm} -l {here[0]:.1f} -L {here[1]:.1f}"
+    ok = lambda t, other: t if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(t)) else other
+    return f"-T {tone} -t {warm} -S {ok(d.get('night_to'), '07:00')} -s {ok(d.get('night_from'), '19:00')}"
 
 def theme_clock():
     """In 'auto' appearance, switch light/dark at 7:00 and 19:00."""

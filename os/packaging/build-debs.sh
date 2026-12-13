@@ -18,7 +18,7 @@ mkdir -p "$D/DEBIAN" "$D/usr/lib/doodle/doodled" "$D/usr/lib/doodle/protocols" "
 cp -r "$OS/session/root/." "$D/"
 install -m644 "$OS"/services/doodled/*.py "$D/usr/lib/doodle/doodled/"
 install -m755 "$OS/services/doodled/doodled.py" "$D/usr/lib/doodle/doodled/doodled.py"
-for b in doodle-shell doodle-app doodlectl doodle-windows doodle-greeter; do install -m755 "$OS/session/bin/$b" "$D/usr/bin/$b"; done
+for b in doodle-shell doodle-app doodlectl doodle-windows doodle-greeter doodle-preview; do install -m755 "$OS/session/bin/$b" "$D/usr/bin/$b"; done
 # doodlerunner, doodle-admin, doodle-open and Doodle Antivirus are native programs: doodleos-core (build-core.sh)
 # The SDK: apps made for DoodleOS (.doodle), their runtime, the developer tool and its templates
 install -Dm644 "$OS/sdk/lib/doodlepkg.py" "$D/usr/lib/doodle/sdk/doodlepkg.py"
@@ -144,10 +144,10 @@ Depends: doodleos-core (>= 1.04), cups, cups-client, cups-filters, avahi-daemon,
  xdg-desktop-portal-gtk, network-manager, wpasupplicant, wireless-regdb, bluez, pipewire, pipewire-pulse, wireplumber, libspa-0.2-bluetooth, power-profiles-daemon,
  packagekit, packagekit-tools, flatpak, bubblewrap, btrfs-progs, fonts-inter, adwaita-icon-theme, dbus-user-session, libglib2.0-bin,
  desktop-file-utils, xdg-utils, systemd-zram-generator, plymouth, plymouth-themes, libgl1-mesa-dri, libegl-mesa0, libglx-mesa0, mesa-vulkan-drivers,
- wf-recorder, pulseaudio-utils, pipewire-bin, pciutils, mesa-utils, udisks2, poppler-utils, python3-numpy, restic, efibootmgr, wtype
+ wf-recorder, pulseaudio-utils, pipewire-bin, pciutils, mesa-utils, udisks2, poppler-utils, python3-numpy, restic, efibootmgr, wtype, systemd-coredump, libgtk-4-media-gstreamer, gir1.2-gdkpixbuf-2.0
 Recommends: nautilus, gnome-text-editor, loupe, showtime, papers, file-roller, gnome-disk-utility, gnome-calculator, foot,
  chromium, chromium-l10n, gnome-snapshot, baobab, fonts-noto-core, fonts-noto-color-emoji, fonts-noto-cjk,
- gstreamer1.0-plugins-good, gstreamer1.0-libav, firmware-linux-free
+ gstreamer1.0-plugins-good, gstreamer1.0-libav, firmware-linux-free, orca, speech-dispatcher-espeak-ng
 Description: DoodleOS desktop
  A calm, modern desktop with built-in on-device AI: top bar, dock, Spotlight search,
  Launchpad, clipboard history, Control Center, Settings, App Store and login screen.

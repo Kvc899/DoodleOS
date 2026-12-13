@@ -3,44 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>App Store</title>
 <link rel="stylesheet" href="../../ui/kit.css">
-<style>
-body{display:grid;grid-template-columns:220px minmax(0,1fr);background:var(--win)}
-nav{border-right:1px solid var(--line);background:var(--bg);height:100vh;overflow:auto;padding:14px 8px}
-nav .sec{font-size:11px;font-weight:600;color:var(--soft);margin:14px 10px 4px}
-nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;color:inherit;text-decoration:none;font-weight:500}
-nav a:hover{background:var(--hover)}nav a.on{background:var(--y);color:#403A1B}
-nav a .ic{width:17px;height:17px}
-main{height:100vh;overflow:auto}
-.top{position:sticky;top:0;z-index:2;background:color-mix(in srgb,var(--win) 97%,transparent);padding:14px 28px;border-bottom:1px solid var(--line)}
-.top .field{max-width:520px}
-.wrap{padding:22px 28px 40px;max-width:1200px}
-h1{margin-bottom:4px}h2{margin:26px 0 12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
-.card{display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;background:var(--raise);box-shadow:0 0 0 1px var(--line);text-align:left;width:100%}
-.card:hover{box-shadow:0 0 0 1px var(--line),0 6px 20px var(--sh)}
-.card img,.hero img.icon{width:56px;height:56px;border-radius:14px;flex:none;object-fit:contain}
-.card .lbl{flex:1;min-width:0}.card b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--soft);font-size:12.5px;line-height:1.35}
-.get{min-width:64px;min-height:30px;border-radius:99px;font-weight:600;font-size:13px}
-.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
-.cat{padding:16px;border-radius:16px;background:var(--cream);color:#403A1B;font-weight:600;text-align:left}
-.cat:nth-child(3n+2){background:var(--y)}.cat:nth-child(3n){background:var(--chip);color:var(--ink)}
-.hero{display:flex;gap:18px;align-items:center;margin-bottom:18px}.hero img.icon{width:96px;height:96px;border-radius:24px}
-.hero .lbl{flex:1}.hero h1{font-size:30px}
-.shots{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
-.shots img{flex:none;height:300px;border-radius:14px;box-shadow:0 0 0 1px var(--line);scroll-snap-align:start;background:var(--chip)}
-.desc p{margin:0 0 10px;max-width:72ch}.desc ul{margin:0 0 10px;padding-left:20px;max-width:72ch}
-.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:18px}
-.fact{padding:12px 14px;border-radius:14px;background:var(--raise);box-shadow:0 0 0 1px var(--line)}.fact small{display:block;color:var(--soft);font-size:12px}
-.note{margin-top:28px;padding:14px 16px;border-radius:16px;background:var(--chip);display:flex;gap:12px;align-items:center}
-.ring{--p:0;width:28px;height:28px;border-radius:50%;background:conic-gradient(var(--y) calc(var(--p)*1%),var(--chip) 0);display:inline-grid;place-items:center}
-.ring::after{content:"";width:20px;height:20px;border-radius:50%;background:var(--raise)}
-.empty{padding:40px 0;color:var(--soft)}
-</style>
+<link rel="stylesheet" href="store.css">
 </head><body>
 <nav aria-label="App Store">
   <a href="#" data-r="">Discover</a>
   <a href="#installed" data-r="installed">Installed</a>
+  <a href="#doodle" data-r="doodle">Made for DoodleOS</a>
   <div class="sec">Categories</div>
   <div id="catnav"></div>
 </nav>

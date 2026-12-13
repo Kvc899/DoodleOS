@@ -8,6 +8,7 @@
 //!   snapshot LABEL                      rollback SNAPSHOT   (undo an update: the system goes back, your files stay)
 //!   update       (installs every system update; a snapshot comes first)
 //!   clean-system                        install-wine | remove-wine
+//!   door sync|close
 //!   firewall on|off                     auto-updates on|off      av-update
 use std::ffi::{CStr, CString};
 use std::io::{BufRead, Write};
@@ -421,6 +422,43 @@ fn main() {
             quiet("apt-get", &["purge", "-y", "-q", "wine", "wine64", "wine32:i386", "libwine", "libwine:i386", "fonts-wine"]);
             run("apt-get", &["autoremove", "--purge", "-y", "-q"]);
         }
+        // Developer mode. Only packages that weren't there before are written down, so "off" never removes somebody's own.
+        "dev-tools" => {
+            const LIST: &str = "/var/lib/doodle/dev-tools";
+            match arg(&a, 1) {
+                "on" => {
+                    let want = ["git", "python3-venv", "python3-pip", "nodejs", "npm", "build-essential"];
+                    let new: Vec<&str> = want.iter().copied().filter(|p| !quiet("dpkg", &["-s", p])).collect();
+                    if new.is_empty() {
+                        return;
+                    }
+                    run("apt-get", &["update", "-q"]);
+                    let mut args = vec!["install", "-y", "-q", "--no-install-recommends"];
+                    args.extend(&new);
+                    let _ = std::fs::create_dir_all("/var/lib/doodle");
+                    let before = std::fs::read_to_string(LIST).unwrap_or_default();
+                    run("apt-get", &args);
+                    let mut all: Vec<&str> = before.split_whitespace().chain(new.iter().copied()).collect();
+                    all.sort_unstable();
+                    all.dedup();
+                    if std::fs::write(LIST, all.join("\n") + "\n").is_err() {
+                        die("The list of tools couldn't be saved.");
+                    }
+                }
+                "off" => {
+                    let l = std::fs::read_to_string(LIST).unwrap_or_default();
+                    let p: Vec<&str> = l.split_whitespace().filter(|p| p.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))).collect();
+                    if !p.is_empty() {
+                        let mut args = vec!["remove", "-y", "-q"];
+                        args.extend(&p);
+                        run("apt-get", &args);
+                        run("apt-get", &["autoremove", "-y", "-q"]);
+                    }
+                    let _ = std::fs::remove_file(LIST);
+                }
+                _ => die("dev-tools on|off"),
+            }
+        }
         "firewall" => match arg(&a, 1) {
             "on" => {
                 run("systemctl", &["enable", "--now", "doodle-firewall.service"]);
@@ -430,6 +468,21 @@ fn main() {
             }
             _ => die("firewall on|off"),
         },
+        "door" => {
+            // Settings › Sync: lets the other computer in through the firewall, for an hour at most.
+            let door = |what: &str, extra: &str| {
+                let e = format!("{{ tcp . 17171{extra}, udp . 17171{extra} }}");
+                let _ = Command::new("/usr/sbin/nft").args([what, "element", "inet", "doodle_firewall", "doors", &e]).stderr(Stdio::null()).status();
+            };
+            match arg(&a, 1) {
+                "sync" => {
+                    door("delete", "");
+                    door("add", " timeout 1h");
+                }
+                "close" => door("delete", ""),
+                _ => die("door sync|close"),
+            }
+        }
         "auto-updates" => match arg(&a, 1) {
             "on" => auto_updates(true),
             "off" => auto_updates(false),

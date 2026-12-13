@@ -1,5 +1,9 @@
 import { $, $$, api, on, ic, esc, fmtBytes, appIcon, followLook, host } from '../../ui/kit.js';
 import { PANES, install, powerTop, powerAct, aiMore, aiAct } from './more.js';
+import './more2.js';
+import './account.js';
+import './backup.js';
+import './sync.js';
 followLook();
 
 // ---------------------------------------------------------------- navigation
@@ -51,7 +55,7 @@ async function show(quiet) {
   if (quiet === true && busy) return;
   if (!TITLES[id]) { location.hash = '#wifi'; return; }
   document.title = TITLES[id] + ' · Settings';
-  const src = { look: 'settings/look', dock: 'settings/dock', access: 'settings/look', keyboard: 'sys/region' }[id] || 'sys/' + id;
+  const src = { look: 'settings/look', dock: 'settings/dock', keyboard: 'sys/region' }[id] || 'sys/' + id;
   if (quiet !== true) $('#pane').innerHTML = `<h1>${TITLES[id]}</h1><div class="row muted"><span class="spin"></span> ${id === 'hardware' ? 'Looking at every part…' : 'Loading…'}</div>`;
   try { const d = PANES[id] ? await PANES[id].load() : await api(src); if (pane() !== id) return; data = d; } catch (e) { data = {}; $('#pane').innerHTML = `<h1>${TITLES[id]}</h1>`; return err(e); }
   if (id === 'keyboard') Object.assign(data, await api('sys/shortcuts').catch(() => ({})));
@@ -117,8 +121,11 @@ const P = {
       row('Size of text and apps', 'Bigger is easier to read', seg('scale:' + o.name, [[1, '100%'], [1.25, '125%'], [1.5, '150%'], [1.75, '175%'], [2, '200%']], o.scale)) +
       row('Rotation', '', sel('rot:' + o.name, [['normal', 'Standard'], ['90', '90°'], ['180', '180°'], ['270', '270°']], o.transform)) +
       ((d.outputs.length > 1) ? row('Use this display', '', sw('en:' + o.name, o.enabled)) : ''))).join('') +
-    group('Night Light', row('Night Light', 'Warmer colours in the evening (7 pm – 7 am) are easier on your eyes', sw('night', d.night_light)) +
-      row('Warmth', '', rng('temp', 2500, 6000, 100, 8500 - d.night_temp))),
+    group('Night Light', row('Night Light', 'Warmer colours in the evening are easier on your eyes', sw('night', d.night_light)) +
+      row('When', d.night_when === 'sunset' && !d.sunset ? 'Choose a place for the weather first (Settings › Widgets)' : d.night_when === 'sunset' ? 'Worked out on this computer from your time zone or weather place' : '', sel('nwhen', [['sunset', 'Sunset to sunrise'], ['fixed', 'At set times'], ['always', 'All day']], d.night_when)) +
+      (d.night_when === 'fixed' ? `<div class="item"><span class="lbl">From</span><input class="field sm" style="min-width:0" type="time" data-k="nfrom" value="${esc(d.night_from)}" aria-label="From"><span class="muted">to</span><input class="field sm" style="min-width:0" type="time" data-k="nto" value="${esc(d.night_to)}" aria-label="To"></div>` : '') +
+      row('Warmth', '', rng('temp', 2500, 6000, 100, 8500 - d.night_temp))) +
+    group('Colour tone', row('All day', 'How the whole screen looks outside of night hours', seg('tone', [[5200, 'Warmer'], [6500, 'Standard'], [7600, 'Cooler']], d.tone))),
   look: d => group('Appearance', row('Style', '', seg('theme', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], d.theme)) +
       `<div class="item"><span class="lbl">Auto switches to dark at 7 pm and back to light at 7 am.</span></div>`) +
     group('Wallpaper', `<div class="wp">${[['glow', 'Sunny glow'], ['sunrise', 'Sunrise'], ['dots', 'Dots'], ['plain', 'Plain']].map(([v, t]) =>
@@ -217,7 +224,10 @@ const P = {
       (ins?.state === 'error' ? `<p class="err">${esc(ins.error)}</p>` : '') + undoGroup(d);
   },
   access: d => group('Seeing', row('Larger text', '', sw('large', d.text_size === 'large')) + row('Increase contrast', '', sw('high_contrast', d.high_contrast)) +
-      row('Zoom', 'Super + plus and Super + minus magnify the screen', '')) + group('Motion', row('Reduce motion', 'Turns off animations', sw('reduce_motion', d.reduce_motion))),
+      row('Zoom', 'Magnifies the whole screen; it follows the mouse', `<span class="kbd">Super + plus</span> <span class="kbd">Super + minus</span>`) +
+      row('Mouse pointer', 'Open apps change the next time they start', seg('cursor', [[24, 'Normal'], [32, 'Large'], [48, 'Larger'], [64, 'Huge']], d.cursor))) +
+    group('Hearing the screen', row('Screen reader', d.reader_there ? 'Reads out windows, buttons and text as you move through them. Super + Alt + S turns it on or off from anywhere' : 'Orca isn’t installed', sw('reader', d.reader, d.reader_there ? '' : 'disabled'))) +
+    group('Without the keyboard or mouse', row('Voice control', 'Say what to do', `<span class="kbd">Super + Shift + Space</span>`)) + group('Motion', row('Reduce motion', 'Turns off animations', sw('reduce_motion', d.reduce_motion))),
   antivirus,
   about: d => `<div class="group hero"><span class="big" style="display:grid;place-items:center;width:64px;height:64px;border-radius:18px;background:var(--y);color:#403A1B">${ic('display', 'big')}</span>
       <span class="lbl"><h2>${esc(d.name)}</h2><small class="muted">${esc(d.os)}</small></span></div>` +
@@ -310,13 +320,14 @@ const HANDLERS = {
     vol: v => sys('sound', 'volume', { value: v / 100 }), invol: v => sys('sound', 'volume', { value: v / 100, input: true }) },
   display: {
     bright: v => api('sys/display', { action: 'brightness', value: +v }), 'bright:live': v => { clearTimeout(HANDLERS.t); HANDLERS.t = setTimeout(() => api('sys/display', { action: 'brightness', value: +v }), 50); },
-    night: v => sys('display', 'night_light', { night_light: v }), temp: v => sys('display', 'night_light', { night_temp: 8500 - v }),
+    night: v => sys('display', 'night_light', { night_light: v }), temp: v => sys('display', 'night_light', { night_temp: 8500 - v }), nwhen: v => sys('display', 'night_light', { night_when: v }), tone: v => sys('display', 'night_light', { tone: +v }),
+    nfrom: v => v && sys('display', 'night_light', { night_from: v }), nto: v => v && sys('display', 'night_light', { night_to: v }),
     '*': (v, el, k) => { const [what, name] = k.split(':'); if (!name) return;
       const arg = { mode: { mode: v }, scale: { scale: +v }, rot: { transform: v }, en: { enabled: v } }[what];
       if (arg) sys('display', 'apply', { name, ...arg }); },
   },
   look: { theme: v => look({ theme: v }), wallpaper: v => look({ wallpaper: v }), text_size: v => look({ text_size: v }) },
-  access: { large: v => look({ text_size: v ? 'large' : 'normal' }), high_contrast: v => look({ high_contrast: v }), reduce_motion: v => look({ reduce_motion: v }) },
+  access: { cursor: v => sys('access', '', { cursor: +v }), reader: v => sys('access', '', { reader: v }), ...Object.fromEntries([['large', v => ({ text_size: v ? 'large' : 'normal' })], ['high_contrast', v => ({ high_contrast: v })], ['reduce_motion', v => ({ reduce_motion: v })]].map(([k, f]) => [k, v => api('settings/look', f(v)).then(() => show(true)).catch(err)])) },
   dock: {
     dsize: v => api('dock', { size: +v }).then(show), autohide: v => api('dock', { autohide: v }).then(show),
     unpin: id => api('dock', { id, pin: false }).then(show),

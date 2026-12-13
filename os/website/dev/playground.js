@@ -71,14 +71,29 @@
     }
   }
 
+  async function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(text); return true; } catch {}
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.className = 'skip';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
+    ta.remove();
+    return ok;
+  }
+
   nameIn.addEventListener('input', update);
   checks.forEach(c => c.addEventListener('change', update));
-  copyBtn.addEventListener('click', () => {
-    navigator.clipboard.writeText(codeEl.textContent || '').then(() => {
-      copyBtn.textContent = 'Copied!';
-      copyBtn.classList.add('done');
-      setTimeout(() => { copyBtn.textContent = 'Copy'; copyBtn.classList.remove('done'); }, 1800);
-    }).catch(() => {});
+  copyBtn.addEventListener('click', async () => {
+    if (!(await copyText(codeEl.textContent || ''))) return;
+    copyBtn.textContent = 'Copied!';
+    copyBtn.classList.add('done');
+    setTimeout(() => { copyBtn.textContent = 'Copy'; copyBtn.classList.remove('done'); }, 1800);
   });
 
   update();

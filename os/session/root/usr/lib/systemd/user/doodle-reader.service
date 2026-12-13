@@ -1,0 +1,16 @@
+[Unit]
+Description=Screen reader (Orca)
+PartOf=graphical-session.target doodle-session.target
+After=graphical-session.target
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+# Orca listens to the keyboard through X11 (Xwayland); asked to use Wayland it stops at once, because only GNOME has what it needs there.
+UnsetEnvironment=WAYLAND_DISPLAY
+Environment=GDK_BACKEND=x11
+ExecStart=/usr/bin/orca --replace
+Restart=on-failure
+RestartSec=2
+# Orca doesn't always stop when asked
+TimeoutStopSec=2

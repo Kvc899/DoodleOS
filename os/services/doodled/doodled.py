@@ -26,12 +26,21 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 sys.path.insert(0, str(Path(__file__).parent))
+import access  # noqa: E402
+import account  # noqa: E402
 import actions  # noqa: E402
+import appperms  # noqa: E402
 import apps    # noqa: E402
 import av      # noqa: E402
 import appstore  # noqa: E402
+import backup  # noqa: E402
+import builds  # noqa: E402
 import capture  # noqa: E402
 import clip    # noqa: E402
+import cloud   # noqa: E402
+import crash   # noqa: E402
+import devmode  # noqa: E402
+import dstore  # noqa: E402
 import energy  # noqa: E402
 import filesearch  # noqa: E402
 import focus   # noqa: E402
@@ -43,6 +52,7 @@ import sdk     # noqa: E402
 import session  # noqa: E402
 import shortcuts  # noqa: E402
 import store   # noqa: E402
+import terminal  # noqa: E402
 import voice   # noqa: E402
 import widgets  # noqa: E402
 import writer  # noqa: E402
@@ -70,7 +80,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 
 # Parts with their own addresses: each may have GET {path: fn(query)}, POST {path: fn(body)} and
 # SECTION {name: (get, act)} for /api/sys/<name>. A ValueError's words are shown to the person.
-FEATURES = [actions, capture, filesearch, focus, hardware, voice, widgets, writer]
+FEATURES = [access, account, actions, appperms, backup, builds, capture, crash, devmode, dstore, filesearch, focus, hardware, terminal, voice, widgets, writer]
 GETS, POSTS, SECTIONS = {}, {}, {}
 for _m in FEATURES:
     GETS.update(getattr(_m, "GET", {}))
@@ -83,6 +93,9 @@ SETTINGS_PANES = [
     ("look", "Appearance", "appearance dark light theme wallpaper accent text size"), ("dock", "Dock & Bar", "dock bar pinned apps autohide"),
     ("notifications", "Notifications", "notifications do not disturb alerts"), ("focus", "Focus", "focus modes work gaming quiet notifications hide apps schedule"),
     ("files", "File Search", "file search contents index meaning find documents spotlight private folders"), ("widgets", "Widgets", "widgets weather calendar notes stats clock desktop"), ("windows", "Windows & Workspaces", "window tiling snap layouts workspaces virtual desktops gap"),
+    ("appperms", "App Permissions", "app permissions camera microphone location files internet access revoke flatpak sandbox"), ("crash", "Crash Reports", "crash report problem send log bug feedback"),
+    ("developer", "Developer", "developer mode git python node npm sdk code programming tools compiler"),
+    ("backup", "Backup", "backup usb drive restore files versions time machine copy save"), ("sync", "Sync", "sync another computer copy clone key new computer move transfer same settings apps files"), ("account", "Doodle Account", "account sign in devices recovery password cloud reviews"),
     ("power", "Battery & Power", "battery power sleep lock energy profile low power mode health charge limit usage"),
     ("input", "Mouse & Trackpad", "mouse trackpad touchpad scroll tap pointer speed"), ("keyboard", "Keyboard", "keyboard layout shortcuts repeat language input"),
     ("time", "Date & Time", "date time clock timezone 24-hour"), ("region", "Language & Region", "language region locale"),
@@ -208,6 +221,13 @@ def notify(title, body):
     else:
         subprocess.Popen(["notify-send", "-a", "DoodleOS", title, body])
 
+def crash_notice(c):
+    """A crash: one quiet message with a button. Nothing is sent from here."""
+    r = subprocess.run(["notify-send", "-a", "DoodleOS", "-i", "dialog-warning", "-t", "20000", "-A", "default=See the report", f"{c['name']} stopped by itself",
+                        "Click here to send a report, so it gets fixed."], capture_output=True, text=True, timeout=3600, check=False)
+    if r.stdout.strip() == "default":
+        open_settings("crash")
+
 # Windows with nothing to print, and what to say instead. Every other app gets its own print shortcut, Ctrl+P.
 CANT_PRINT = {"org.gnome.Nautilus": "Open the file first, then press Super + P.",
               "foot": "Terminal has no print command. Copy the text into Text Editor, then press Super + P."}
@@ -299,6 +319,7 @@ def status_loop():
         f = focus.active()
         st["focus"] = {"id": f["id"], "name": f["name"], "icon": f["icon"]} if f else None
         st["low_power"] = store.get("low_power")["on"]
+        st["night"] = {k: v for k, v in store.get("display").items() if k.startswith("night")}
         st["recording"] = capture.state()["recording"]
         if st != _status:
             _status = st
@@ -530,6 +551,9 @@ class H(SimpleHTTPRequestHandler):
                 return self._json(200, _status)          # always the background copy: never wait on system tools here
             if p == "clipboard":
                 return self._json(200, clip.items())
+            if p == "dstore/icon":
+                data, mime = dstore.icon(q)
+                return self._bytes(data, mime)
             if p == "clipboard/image":
                 f, mime = clip.image_file(q.get("id", ""))
                 return self._file(f, mime) if f else self._json(404, {"error": "not found"})
@@ -595,7 +619,9 @@ class H(SimpleHTTPRequestHandler):
             return self._json(500, {"error": str(e)})
 
     def _file(self, path, mime):
-        data = Path(path).read_bytes()
+        return self._bytes(Path(path).read_bytes(), mime)
+
+    def _bytes(self, data, mime):
         self.send_response(200)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
@@ -665,6 +691,9 @@ class H(SimpleHTTPRequestHandler):
                 return self._json(200, open_path(a["path"], b.get("allow")))
             elif t == "instant":
                 return self._json(200, run_instant(a.get("q", "")) or {})
+            elif t == "store":
+                if not DEV:
+                    subprocess.Popen(["doodle-app", "store", str(a.get("id", ""))], start_new_session=True)
             elif t == "web":
                 url = a.get("url", "")
                 if not url.startswith("https://"):
@@ -952,15 +981,20 @@ def main():
     signal.signal(signal.SIGTERM, gone)
     signal.signal(signal.SIGINT, gone)
     apps.scan()
-    capture.notify = notify
+    capture.notify = access.hooks["notify"] = notify
+    terminal.hooks["model"] = lambda: (RUNNER + "/v1/chat/completions", TOKEN)
+    crash.hooks["notify"] = crash_notice
+    crash.hooks["send"] = lambda d: bool(cloud.server()) if d is None else cloud.call("POST", "/crash", d, sign=False)
+    backup.hooks.update(notify=notify, busy=lambda: store.get("low_power")["on"], apply=lambda: (session.apply_all(), access.apply()), apps=lambda: [{"id": a["id"], "name": a["name"]} for a in appstore.installed()])
+    builds.hooks.update(apply=lambda: (session.apply_all(), access.apply()), apps=lambda: [{"id": a["id"], "name": a["name"]} for a in appstore.installed()], made=lambda: [{"id": a["id"], "name": a["name"]} for a in dstore.here()["apps"]])
     store.status_soon = _status_now.set
     sdk.AI_ASK, sdk.OPEN_URL = ai_app_ask, open_url
     for fn in (apps.watcher, apps.window_watcher, file_indexer, status_loop, session.theme_clock, sdk.serve, shortcuts.watcher,
-               focus.watcher, energy.watcher):
+               focus.watcher, energy.watcher, crash.watcher, backup.watcher, builds.watcher):
         threading.Thread(target=fn, daemon=True).start()
     models.resume_unfinished()
     if not DEV:
-        threading.Thread(target=session.apply_all, daemon=True).start()
+        threading.Thread(target=lambda: (session.apply_all(), access.apply()), daemon=True).start()
         threading.Thread(target=first_run, daemon=True).start()
         threading.Thread(target=printer_watcher, daemon=True).start()
         threading.Thread(target=filesearch.watcher, daemon=True).start()

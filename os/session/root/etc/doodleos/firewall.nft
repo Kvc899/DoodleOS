@@ -7,6 +7,11 @@ table inet doodle_firewall
 delete table inet doodle_firewall
 
 table inet doodle_firewall {
+	set doors {
+		type inet_proto . inet_service
+		flags timeout
+		comment "opened for a while by Settings > Sync, closes by itself"
+	}
 	chain input {
 		type filter hook input priority filter; policy drop;
 		ct state established,related accept
@@ -18,5 +23,6 @@ table inet doodle_firewall {
 		udp dport 5353 accept comment "mDNS: printers, speakers and other devices"
 		udp dport { 53, 67 } accept comment "Hotspot: only answered while you share a connection"
 		tcp dport 53 accept comment "Hotspot DNS"
+		meta l4proto . th dport @doors accept
 	}
 }

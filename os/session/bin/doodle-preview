@@ -1,0 +1,296 @@
+#!/usr/bin/python3
+"""Quick Look: press Space on a file in Files and see it without opening an app. Space or Escape closes it, the arrow keys
+go to the next file, Enter opens the file in its app.
+
+Files (Nautilus) asks for it over D-Bus (org.gnome.NautilusPreviewer2). It also works by itself: doodle-preview FILE"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import zipfile
+
+sys.path.insert(0, "/usr/lib/doodle/doodled")
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
+
+import textof  # noqa: E402
+
+NAME, PATH = "org.gnome.NautilusPreviewer", "/org/gnome/NautilusPreviewer"
+XML = """<node><interface name="org.gnome.NautilusPreviewer2">
+<method name="ShowFile"><arg type="s" name="FileUri" direction="in"/><arg type="s" name="WindowHandle" direction="in"/><arg type="b" name="CloseIfAlreadyShown" direction="in"/></method>
+<method name="Close"/><property name="Visible" type="b" access="read"/><property name="ParentHandle" type="s" access="read"/>
+<signal name="SelectionEvent"><arg type="u" name="Direction"/></signal></interface></node>"""
+CSS = b""".ql{background:@window_bg_color;}.ql-foot{padding:10px 14px;}.ql-name{font-weight:700;font-size:15px;}.ql-sub{opacity:.65;font-size:13px;}
+.ql textview{padding:14px;background:transparent;}.ql textview text{background:transparent;}.ql-page{margin:10px 18px;border-radius:6px;background:#fff;}.ql button.open{background:#F5E636;color:#403A1B;border-radius:99px;padding:6px 16px;font-weight:700;}"""
+CODE = re.compile(r"\.(py|js|mjs|ts|c|h|cpp|rs|go|java|sh|css|json|ya?ml|toml|xml|html?|sql|rb|php|lua|ini|conf|log|diff|patch|csv|tsv)$", re.I)
+
+def size(n):
+    for u in ("bytes", "KB", "MB", "GB", "TB"):
+        if n < 1000 or u == "TB":
+            return f"{n:.0f} {u}" if u in ("bytes", "KB") or n >= 100 else f"{n:.1f} {u}"
+        n /= 1000
+
+class Look(Adw.Application):
+    def __init__(self, service):
+        super().__init__(application_id="org.doodleos.Preview", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE | Gio.ApplicationFlags.NON_UNIQUE)
+        self.service, self.win, self.file, self.n, self.conn, self.tmp, self.media = service, None, None, 0, None, None, None
+        self.connect("command-line", self.start)
+
+    def start(self, _app, cl):
+        self.hold()
+        p = Gtk.CssProvider()
+        p.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, 800)
+        a = cl.get_arguments()[1:]
+        if self.service:
+            Gio.bus_own_name(Gio.BusType.SESSION, NAME, 0, self.on_bus, None, lambda *_: self.quit())
+            GLib.timeout_add_seconds(600, self.idle)
+        elif a:
+            self.show(Gio.File.new_for_commandline_arg(a[-1]))
+        else:
+            print("doodle-preview FILE")
+            self.quit()
+        return 0
+
+    def idle(self):
+        if not self.win:
+            self.quit()                                # starts again by itself when Files asks
+        return True
+
+    def on_bus(self, conn, _name):
+        self.conn = conn
+        info = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
+        conn.register_object(PATH, info, self.call, lambda c, s, p, i, k: GLib.Variant("b", bool(self.win)) if k == "Visible" else GLib.Variant("s", ""), None)
+
+    def call(self, _c, _s, _p, _i, method, args, inv):
+        if method == "ShowFile":
+            uri, _handle, toggle = args.unpack()
+            f = Gio.File.new_for_uri(uri)
+            if toggle and self.win and self.file and f.equal(self.file):
+                self.close()
+            else:
+                self.show(f)
+        else:
+            self.close()
+        inv.return_value(None)
+
+    def said(self):
+        if self.conn:
+            self.conn.emit_signal(None, PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                                  GLib.Variant("(sa{sv}as)", ("org.gnome.NautilusPreviewer2", {"Visible": GLib.Variant("b", bool(self.win))}, [])))
+
+    # ---- the window
+    def close(self, *_):
+        w, self.win = self.win, None
+        self.stop()
+        if w:
+            w.destroy()
+            self.said()
+        if not self.service:
+            self.quit()
+        return True
+
+    def stop(self):
+        self.n += 1
+        if self.media:
+            self.media.set_playing(False)
+            self.media = None
+        if self.tmp:
+            self.tmp.cleanup()
+            self.tmp = None
+
+    def key(self, _c, val, _code, mod):
+        if val in (Gdk.KEY_space, Gdk.KEY_Escape):
+            self.close()
+        elif val in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self.open()
+        elif val in (Gdk.KEY_Up, Gdk.KEY_Down, Gdk.KEY_Left, Gdk.KEY_Right) and self.conn and not mod & Gdk.ModifierType.SHIFT_MASK:
+            d = {Gdk.KEY_Up: Gtk.DirectionType.UP, Gdk.KEY_Down: Gtk.DirectionType.DOWN, Gdk.KEY_Left: Gtk.DirectionType.LEFT, Gdk.KEY_Right: Gtk.DirectionType.RIGHT}[val]
+            self.conn.emit_signal(None, PATH, "org.gnome.NautilusPreviewer2", "SelectionEvent", GLib.Variant("(u)", (int(d),)))
+        else:
+            return False
+        return True
+
+    def open(self, *_):
+        f, app = self.file, self.app
+        self.close()
+        if app:
+            return app.launch([f], None) and None
+        subprocess.Popen(["doodle-open" if os.path.exists("/usr/bin/doodle-open") else "xdg-open", f.get_path() or f.get_uri()], start_new_session=True)
+
+    def show(self, f):
+        self.stop()
+        self.file = f
+        new = not self.win
+        if new:
+            w = self.win = Adw.ApplicationWindow(application=self, title="Quick Look")
+            w.add_css_class("ql")
+            k = Gtk.EventControllerKey()
+            k.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+            k.connect("key-pressed", self.key)
+            w.add_controller(k)
+            w.connect("close-request", self.close)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            self.area = Adw.Bin(vexpand=True, hexpand=True)
+            foot = Gtk.Box(spacing=12, css_classes=["ql-foot"])
+            t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+            self.name = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, css_classes=["ql-name"])
+            self.sub = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["ql-sub"])
+            t.append(self.name)
+            t.append(self.sub)
+            b = Gtk.Button(label="Open", css_classes=["open"], valign=Gtk.Align.CENTER)
+            b.connect("clicked", self.open)
+            foot.append(t)
+            foot.append(b)
+            self.button = b
+            handle = Gtk.WindowHandle(child=foot)      # drag it by the bottom
+            box.append(self.area)
+            box.append(handle)
+            w.set_content(box)
+        try:
+            i = f.query_info("standard::*,time::modified", 0, None)
+        except GLib.Error:
+            return self.close()
+        kind, path = i.get_content_type() or "", f.get_path()
+        self.name.set_text(i.get_display_name())
+        when = i.get_modification_date_time()
+        line = [Gio.content_type_get_description(kind), size(i.get_size()) if i.get_file_type() != Gio.FileType.DIRECTORY else "", when.to_local().format("%e %B %Y, %H:%M").strip() if when else ""]
+        self.sub.set_text(" · ".join(x for x in line if x))
+        self.code = bool(path and CODE.search(path))     # a script opens to be read, not to be run
+        app = Gio.AppInfo.get_default_for_type("text/plain" if self.code else kind, False)
+        self.app = app if self.code else None
+        self.button.set_label(f"Open with {app.get_name()}" if app and len(app.get_name()) < 24 else "Open")
+        w, h = 720, 560
+        try:
+            size_ = self.fill(kind, path, i, self.n)
+            w, h = size_ or (w, h)
+        except (OSError, GLib.Error, ValueError) as e:
+            self.plain(i, str(e)[:120])
+        mon = Gdk.Display.get_default().get_monitors().get_item(0).get_geometry()
+        self.win.set_default_size(min(w, int(mon.width * 0.86)), min(h, int(mon.height * 0.76)))
+        self.win.present()
+        if new:
+            self.said()
+
+    # ---- what's in it
+    def fill(self, kind, path, info, n):
+        if not path:
+            return self.plain(info, "This file isn’t on this computer.")
+        if info.get_file_type() == Gio.FileType.DIRECTORY:
+            return self.folder(info, path, n)
+        if kind.startswith("image/"):
+            mon = Gdk.Display.get_default().get_monitors().get_item(0).get_geometry()
+            _f, iw, ih = GdkPixbuf.Pixbuf.get_file_info(path)
+            mw, mh = int(mon.width * 0.8), int(mon.height * 0.78) - 60
+            if iw and (iw > mw * 2 or ih > mh * 2):    # a huge photo: only as many pixels as the screen can show
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, mw * 2, mh * 2, True)
+            else:
+                pb = GdkPixbuf.Pixbuf.new_from_file(path)
+            pb = pb.apply_embedded_orientation() or pb
+            iw, ih = (iw, ih) if iw else (pb.get_width(), pb.get_height())
+            if (pb.get_width() > pb.get_height()) != (iw > ih):
+                iw, ih = ih, iw
+            self.sub.set_text(f"{self.sub.get_text()} · {iw} × {ih}")
+            self.area.set_child(Gtk.Picture(paintable=Gdk.Texture.new_for_pixbuf(pb), content_fit=Gtk.ContentFit.SCALE_DOWN if max(iw, ih) < 200 else Gtk.ContentFit.CONTAIN))
+            s = min(1, mw / iw, mh / ih)
+            return max(360, int(iw * s)), max(220, int(ih * s)) + 60
+        if kind.startswith(("video/", "audio/")):
+            self.media = Gtk.MediaFile.new_for_filename(path)
+            self.media.set_playing(True)
+            if kind.startswith("audio/"):
+                b = self.big(info.get_icon(), info.get_display_name())
+                b.append(Gtk.MediaControls(media_stream=self.media, margin_start=40, margin_end=40))
+                self.area.set_child(b)
+                return 560, 360
+            self.area.set_child(Gtk.Video(media_stream=self.media, autoplay=True))
+            return 960, 600
+        if kind == "application/pdf":
+            return self.pdf(path, n)
+        if kind.startswith("text/") or Gio.content_type_is_a(kind, "text/plain") or CODE.search(path):
+            with open(path, "rb") as f:
+                t = f.read(300_000).decode("utf-8", errors="replace")
+            return self.text(t, bool(CODE.search(path)))
+        if textof.can(path):
+            self.area.set_child(Adw.Spinner() if hasattr(Adw, "Spinner") else Gtk.Spinner(spinning=True))
+            def work():
+                t = textof.text(path, 200_000)
+                GLib.idle_add(lambda: self.n == n and (self.text(t, False) if t.strip() else self.plain(info, "There is no text in it.")) and False)
+            threading.Thread(target=work, daemon=True).start()
+            return 720, 640
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as z:
+                names = z.namelist()
+            return self.text(f"{len(names)} files in it\n\n" + "\n".join(names[:2000]), True)
+        return self.plain(info, "")
+
+    def big(self, icon, title):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, valign=Gtk.Align.CENTER, halign=Gtk.Align.FILL)
+        b.append(Gtk.Image(gicon=icon, pixel_size=128))
+        b.append(Gtk.Label(label=title, css_classes=["title-2"], ellipsize=Pango.EllipsizeMode.MIDDLE, margin_start=20, margin_end=20))
+        return b
+
+    def plain(self, info, why):
+        b = self.big(info.get_icon(), info.get_display_name())
+        b.append(Gtk.Label(label=why or "Nothing to show for this kind of file.", css_classes=["ql-sub"], wrap=True))
+        self.area.set_child(b)
+        return 520, 400
+
+    def folder(self, info, path, n):
+        b = self.big(info.get_icon(), info.get_display_name())
+        l = Gtk.Label(label="Counting…", css_classes=["ql-sub"])
+        b.append(l)
+        self.area.set_child(b)
+        def work():
+            total = files = 0
+            end = time.time() + 20
+            for root, _d, fs in os.walk(path):
+                for f in fs:
+                    try:
+                        total += os.lstat(os.path.join(root, f)).st_size
+                        files += 1
+                    except OSError:
+                        pass
+                if self.n != n or time.time() > end:
+                    break
+            GLib.idle_add(lambda: self.n == n and l.set_text(f"{files:,} {'file' if files == 1 else 'files'} · {size(total)}" + (" and more" if time.time() > end else "")) and False)
+        threading.Thread(target=work, daemon=True).start()
+        return 520, 400
+
+    def text(self, t, code):
+        v = Gtk.TextView(editable=False, cursor_visible=False, monospace=code, wrap_mode=Gtk.WrapMode.NONE if code else Gtk.WrapMode.WORD_CHAR, pixels_inside_wrap=2)
+        v.get_buffer().set_text(t.replace("\0", "�"))
+        self.area.set_child(Gtk.ScrolledWindow(child=v))
+        return 760, 660
+
+    def pdf(self, path, n):
+        self.tmp = tmp = tempfile.TemporaryDirectory(prefix="doodle-look-")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.area.set_child(Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        def page(f):
+            if self.n == n:
+                try:
+                    box.append(Gtk.Picture(paintable=Gdk.Texture.new_from_filename(f), content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True, css_classes=["ql-page"], height_request=940))
+                except GLib.Error:
+                    pass
+            return False
+        def work():
+            for p in range(1, 31):                     # the first 30 pages; the app has the rest
+                if self.n != n:
+                    return
+                out = f"{tmp.name}/{p}"
+                r = subprocess.run(["pdftoppm", "-png", "-singlefile", "-r", "100", "-f", str(p), "-l", str(p), path, out], capture_output=True, timeout=60, check=False)
+                if r.returncode or not os.path.exists(out + ".png"):
+                    return
+                GLib.idle_add(page, out + ".png")
+        threading.Thread(target=work, daemon=True).start()
+        return 760, 860
+
+if __name__ == "__main__":
+    service = "--service" in sys.argv
+    sys.exit(Look(service).run([a for a in sys.argv if a != "--service"]))

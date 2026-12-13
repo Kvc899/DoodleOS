@@ -18,7 +18,7 @@ S = {
               "volume": 0.55, "muted": False, "in_volume": 0.8, "in_muted": False},
     "display": {"outputs": [{"name": "eDP-1", "label": "Built-in display", "enabled": True, "scale": 1.5, "transform": "normal", "x": 0, "y": 0, "builtin": True,
                              "modes": [{"w": 2560, "h": 1600, "hz": 60.0, "current": True, "preferred": True}, {"w": 1920, "h": 1200, "hz": 60.0, "current": False, "preferred": False}]}],
-                "brightness": 70, "night_light": False, "night_temp": 4000},
+                "brightness": 70, "night_light": False, "night_temp": 4000, "night_when": "fixed", "night_from": "19:00", "night_to": "07:00", "tone": 6500, "sunset": True},
     "power": {"batteries": [{"pct": 83, "status": "Discharging", "health": 94, "cycles": 112, "minutes": 312, "watts": 7.4, "limit": 100, "model": None}], "profile": "balanced",
               "profiles": ["power-saver", "balanced", "performance"]},
     "time": {"timezone": "Europe/Istanbul", "ntp": True, "synced": True,
@@ -87,7 +87,7 @@ def act(section, a, x):
                 if d["id"] == x["id"]: d["default"] = True
     elif section == "display":
         if a == "brightness": s["brightness"] = int(x["value"])
-        if a == "night_light": store.update("display", {k: x[k] for k in ("night_light", "night_temp") if k in x}); s.update({k: x[k] for k in ("night_light", "night_temp") if k in x})
+        if a == "night_light": store.update("display", {k: x[k] for k in x if k.startswith("night") or k == "tone"}); s.update({k: x[k] for k in x if k.startswith("night") or k == "tone"})
         if a == "apply":
             for o in s["outputs"]:
                 if o["name"] == x["name"]:

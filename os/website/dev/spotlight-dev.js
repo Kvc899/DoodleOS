@@ -1,12 +1,12 @@
 (function(){
   const SITE = document.querySelector('a[href$="/docs/sdk"]')?.href.replace(/\/docs\/sdk$/, '') || 'https://doodleos.kvchub.com';
   const ITEMS = [
-    {g:'On This Page', t:'Quick Start (SDK 1.0.3)', s:'Install doodle-sdk on macOS, Windows, or Linux and run your first app', u:'#start', b:'Start'},
-    {g:'On This Page', t:'Interactive doodle.json Playground', s:'Toggle permissions and preview the live DoodleOS Install dialog', u:'#playground', b:'Live'},
-    {g:'On This Page', t:'App Check', s:'How DoodleOS verifies signatures, hashes, and developer keys offline', u:'#appcheck', b:'Trust'},
-    {g:'On This Page', t:'Signing & Doodle Signature', s:'Generate an Ed25519 key, pack a .doodle file, and notarize', u:'#sign', b:'Sign'},
-    {g:'On This Page', t:'window.doodle API Reference', s:'Files, storage, notifications, clipboard, print, look, and local AI', u:'#api', b:'API'},
-    {g:'On This Page', t:'Pre-Publish Checklist', s:'Check manifest, privacy declarations, key backup, and notarization', u:'#ship', b:'Ship'},
+    {g:'On This Page', t:'Quick Start (SDK 1.0.3)', s:'Install doodle-sdk on macOS, Windows, or Linux and run your first app', u:'/#start', b:'Start'},
+    {g:'On This Page', t:'Interactive doodle.json Playground', s:'Toggle permissions and preview the live DoodleOS Install dialog', u:'/#playground', b:'Live'},
+    {g:'On This Page', t:'App Check', s:'How DoodleOS verifies signatures, hashes, and developer keys offline', u:'/#appcheck', b:'Trust'},
+    {g:'On This Page', t:'Signing & Doodle Signature', s:'Generate an Ed25519 key, pack a .doodle file, and notarize', u:'/#sign', b:'Sign'},
+    {g:'On This Page', t:'window.doodle API Reference', s:'Files, storage, notifications, clipboard, print, look, and local AI', u:'/#api', b:'API'},
+    {g:'On This Page', t:'Pre-Publish Checklist', s:'Check manifest, privacy declarations, key backup, and notarization', u:'/#ship', b:'Ship'},
     {g:'Guides & Deep Dives', t:'Learn to Code with DoodleOS', s:'Beginner-friendly interactive guide to building your first app', u:'/learn', b:'Guide'},
     {g:'Guides & Deep Dives', t:'Inside DoodleOS’s Capability Sandbox', s:'WebKit bubblewrap, bwrap --unshare-net, and doodled IPC', u:SITE + '/blog/capability-sandbox.html', b:'Blog'},
     {g:'Guides & Deep Dives', t:'The Anatomy of doodle.json', s:'Permissions, host allowlists, CSP compilation, and window chrome', u:SITE + '/blog/doodle-json-manifest.html', b:'Blog'},

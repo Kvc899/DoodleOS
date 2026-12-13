@@ -78,10 +78,11 @@ def listen(b=None):
             raise ValueError("Already listening.")
         f = _file()
         f.unlink(missing_ok=True)
-        os.close(os.open(f, os.O_CREAT | os.O_RDWR, 0o600))
-        p = _now["proc"] = subprocess.Popen(["pw-record", "--rate", str(RATE), "--channels", "1", "--format", "s16", "--raw", str(f)] if _raw_ok() else
-                                            ["parec", "--rate", str(RATE), "--channels", "1", "--format", "s16le", "--file-format=raw", str(f)],
-                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        out = os.open(f, os.O_CREAT | os.O_WRONLY, 0o600)     # both programs write plain sound to their output, not to a named file
+        p = _now["proc"] = subprocess.Popen(["pw-record", "--rate", str(RATE), "--channels", "1", "--format", "s16", "--raw", "-"] if _raw_ok() else
+                                            ["parec", "--rate", str(RATE), "--channels", "1", "--format", "s16le", "--raw"],
+                                            stdout=out, stderr=subprocess.DEVNULL)
+        os.close(out)
         _now["cancel"] = False
     short, start, spoke = bool(b.get("short")), time.time(), False
     try:
@@ -137,7 +138,7 @@ def words(raw, model_path, lang="auto"):
         f.setframerate(RATE)
         f.writeframes(raw + b"\0" * RATE)        # half a second of silence at the end helps the last word
     try:
-        r = subprocess.run([ENGINE, "-m", model_path, "-f", str(w), "-l", lang if re.fullmatch(r"[a-z]{2,3}|auto", lang) else "auto", "-nt", "-np", "-t", str(max(2, min(8, (os.cpu_count() or 4) * 3 // 4)))],
+        r = subprocess.run([ENGINE, "-m", model_path, "-f", str(w), "-l", lang if re.fullmatch(r"[a-z]{2,3}|auto", lang) else "auto", "-nt", "-np", "-nf", "-t", str(max(2, min(8, (os.cpu_count() or 4) * 3 // 4)))],
                            capture_output=True, text=True, timeout=90, check=False)
     except subprocess.TimeoutExpired:
         raise ValueError("Understanding that took too long on this computer.")

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Quick Look
+Comment=See a file without opening it (Space in Files)
+Exec=doodle-preview %f
+Icon=doodle-preview
+NoDisplay=true
+StartupWMClass=org.doodleos.Preview

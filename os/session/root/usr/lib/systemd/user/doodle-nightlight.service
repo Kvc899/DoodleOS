@@ -1,12 +1,12 @@
 [Unit]
 StartLimitIntervalSec=30
 StartLimitBurst=5
-Description=Night Light (warmer colours from 7 pm to 7 am)
+Description=Night Light and colour tone (Settings › Displays)
 PartOf=graphical-session.target doodle-session.target
 After=graphical-session.target
 ConditionPathExists=%h/.config/doodle/nightlight.env
 
 [Service]
 EnvironmentFile=%h/.config/doodle/nightlight.env
-ExecStart=/usr/bin/wlsunset -T 6500 -t ${TEMP} -S 07:00 -s 19:00
+ExecStart=/usr/bin/wlsunset $ARGS
 Restart=on-failure

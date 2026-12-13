@@ -61,6 +61,7 @@ A workspace is a desktop of its own, with its own windows.
 |:--|:--|
 | `Super` and `+` | Zoom in (magnifier) |
 | `Super` and `−` | Zoom out |
+| `Super + Alt + S` | Screen reader on or off |
 
 ## Keys on the keyboard
 

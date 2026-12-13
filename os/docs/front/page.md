@@ -10,9 +10,10 @@
 [![Version %%VERSION%%](https://img.shields.io/badge/version-%%VERSION%%-F5E636?style=for-the-badge&labelColor=403A1B)](%%REPO%%/releases)
 [![Intel, AMD and ARM64](https://img.shields.io/badge/runs_on-Intel_·_AMD_·_ARM64-F5E636?style=for-the-badge&labelColor=403A1B)](#-set-it-up)
 [![Built on Debian 13](https://img.shields.io/badge/built_on-Debian_13-F5E636?style=for-the-badge&labelColor=403A1B&logo=debian&logoColor=FFF8A8)](https://www.debian.org)
+[![SDK](https://img.shields.io/badge/SDK-Mac_·_Windows_·_Linux-F5E636?style=for-the-badge&labelColor=403A1B)](%%DEV%%/)
 [![Free for personal use](https://img.shields.io/badge/free_for-personal_use-F5E636?style=for-the-badge&labelColor=403A1B)](LICENSE)
 
-### [⬇️ Download](#%EF%B8%8F-download) &nbsp;·&nbsp; [🚀 Set it up](#-set-it-up) &nbsp;·&nbsp; [📸 See it](#-see-it) &nbsp;·&nbsp; [⌨️ Shortcuts](#%EF%B8%8F-shortcuts) &nbsp;·&nbsp; [🧩 Code it](#-how-to-code-it) &nbsp;·&nbsp; [🌐 Website](%%SITE%%/)
+### [⬇️ Download](#%EF%B8%8F-download) &nbsp;·&nbsp; [🚀 Set it up](#-set-it-up) &nbsp;·&nbsp; [📸 See it](#-see-it) &nbsp;·&nbsp; [🛡️ Security](#%EF%B8%8F-how-it-keeps-you-safe) &nbsp;·&nbsp; [✨ Local AI](#-built-in-local-ai) &nbsp;·&nbsp; [⌨️ Shortcuts](#%EF%B8%8F-shortcuts) &nbsp;·&nbsp; [🧩 Code it](#-how-to-code-it) &nbsp;·&nbsp; [🌐 Website](%%SITE%%/) &nbsp;·&nbsp; [📝 Blog](%%SITE%%/blog/)
 
 </div>
 
@@ -24,6 +25,18 @@ No ads, no subscription and no account. You can keep Windows next to it, and try
   <img src="os/docs/front/cards-light.png" alt="Find anything. Protected from day one. An AI that stays home. Thousands of apps. Updates you can undo. Make your own apps." width="100%">
 </picture>
 
+### At a glance: how DoodleOS compares
+
+| What matters day to day | **DoodleOS %%VERSION%%** | Windows 11 | macOS | Ubuntu |
+|:--|:--|:--|:--|:--|
+| **Online account or telemetry required** | **Never** | Pushes Microsoft account | Optional Apple ID | None |
+| **Install without a USB stick** | **Yes** (from Windows & Linux) | Upgrade only | Mac hardware only | Needs USB stick |
+| **Kernel-level offline switch per app** | **Built in** (`bwrap --unshare-net`) | Firewall rules only | Needs 3rd-party tool | Flatpak only |
+| **100% on-device AI (optional)** | **Built in** (Gemma 4, off by default) | Cloud Copilot | Apple Silicon only | Manual setup |
+| **One-click undo for system updates** | **Settings & boot menu** (Btrfs snapshots) | 10-day rollback | Needs Time Machine | Manual |
+| **Built-in antivirus & encrypted quarantine** | **ClamAV + Doodle heuristics** | Defender | XProtect | Not included |
+| **Cost & source code** | **Free · readable on GitHub** | Paid & closed | Closed | Free & open |
+
 ## ⬇️ Download
 
 | Your computer | Download | Check it |
@@ -32,7 +45,27 @@ No ads, no subscription and no account. You can keep Windows next to it, and try
 | 🍎 **ARM64 computer, or a virtual machine on an Apple-silicon Mac** | [**doodleos-%%RELEASE%%-arm64.iso**](%%BASE%%/doodleos-%%RELEASE%%-arm64.iso) · 1.7 GB | [SHA-256](%%BASE%%/doodleos-%%RELEASE%%-arm64.iso.sha256) |
 
 **You need** a 64-bit computer that starts with UEFI, 4 GB of memory (8 GB for the AI) and 32 GB of disk space.
-**[Will it work on my computer?](%%SITE%%/hardware)** Once installed, DoodleOS updates itself to the newest version, %%VERSION%%.
+**[Will it work on my computer? Take the 20-second hardware check →](%%SITE%%/hardware)** Once installed, DoodleOS updates itself to the newest version, %%VERSION%%.
+
+<details>
+<summary><b>🔍 How to verify your ISO download (SHA-256)</b></summary>
+
+Compare the hash printed by your system with the `.sha256` link in the table above:
+
+```powershell
+# Windows (PowerShell)
+Get-FileHash .\doodleos-%%RELEASE%%-amd64.iso
+```
+
+```sh
+# macOS
+shasum -a 256 doodleos-%%RELEASE%%-arm64.iso
+
+# Linux
+sha256sum doodleos-%%RELEASE%%-amd64.iso
+```
+
+</details>
 
 > [!TIP]
 > On Windows or Linux you don't need to download anything here, and you don't need a USB stick. One line does it all: see below.
@@ -91,6 +124,7 @@ No ads, no subscription and no account. You can keep Windows next to it, and try
 
 * **Apple silicon (M1 and later):** run it in a virtual machine. [UTM](https://mac.getutm.app) is free: make a new virtual machine, choose **Virtualize**, then **Linux**, and pick the **arm64** ISO. Give it 4 GB of memory or more and a 32 GB disk. Running it directly on the Mac isn't ready yet.
 * **Intel Macs:** use a USB stick with the **amd64** ISO, and hold <kbd>Option</kbd> at start-up.
+* **Chromebooks (unlocked with MrChromebox):** stock Chromebooks lock out other systems, **but** an Intel or AMD Chromebook flashed with [MrChromebox UEFI firmware](https://docs.mrchromebox.tech/) boots the **amd64** ISO from a USB stick like a regular laptop (test audio and trackpad in the live session first).
 
 ### In the installer
 
@@ -149,6 +183,7 @@ DoodleOS saves a copy of the system before each update. Your own files are never
 | <kbd>Super</kbd> + <kbd>E</kbd> | 📁 Open Files | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> | ✨ Ask the AI about the screen |
 | <kbd>Super</kbd> + <kbd>B</kbd> | 🌐 Open the web browser | <kbd>Super</kbd> + <kbd>←</kbd> / <kbd>→</kbd> | 🪟 Put a window on one half |
 | <kbd>Super</kbd> + <kbd>T</kbd> | ⬛ Open a terminal | <kbd>Super</kbd> + <kbd>L</kbd> | 🔒 Lock the screen |
+| <kbd>Super</kbd> + <kbd>W</kbd> | ✍️ Writing helper for selected text | <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd> | 🔊 Screen reader on or off |
 
 ## 🛡️ How it keeps you safe
 
@@ -165,6 +200,22 @@ Before a program opens for the first time, **App Check** looks at where it came 
 * **Yours to check:** the code is right here. [How it all fits together](os/README.md#how-it-fits-together)
 
 **🪟 Windows programs:** open an `.exe` and DoodleOS asks first, then runs it with Wine in the sandbox. Many work well. Some don't, especially games with anti-cheat.
+
+## ✨ Built-in Local AI
+
+DoodleOS includes an **optional** local AI powered by Google's open **Gemma 4** models (Apache 2.0). Nothing is downloaded until you turn it on in **Settings › AI**, your prompts never leave your computer, and idle models unload from memory automatically so your RAM stays free.
+
+| Model | Download | Memory needed | Best for |
+|:--|--:|--:|:--|
+| **Gemma 4 E2B** | 3.4 GB | 8 GB RAM | Fast Spotlight answers, timers, spelling & grammar fixes |
+| **Gemma 4 E4B** | 5.2 GB | 12 GB RAM | Everyday writing, summarizing emails, screen Q&A (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd>) |
+| **Gemma 4 12B** | 7.2 GB | 16 GB RAM | Sharp writing, vision questions & coding explanations |
+| **Gemma 4 26B-A4B** | 15.0 GB | 24 GB RAM | Mixture-of-Experts speed on long PDFs and deeper reasoning |
+| **Gemma 4 31B** | 18.0 GB | 32 GB+ RAM | Maximum on-device reasoning |
+
+* **Ask from Spotlight:** open <kbd>Super</kbd> + <kbd>Space</kbd> and press <kbd>Tab</kbd>.
+* **Ask about your screen:** press <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> and drag around any window, chart or error message.
+* **Per-app consent:** apps cannot talk to the local AI unless they declare `"ai"` in `doodle.json` and you approve their request.
 
 ## 🧩 How to code it
 
@@ -347,7 +398,7 @@ You get the ISO and its packages in `~/doodle-out`. The [developer README](os/RE
 <details><summary><b>Can I keep Windows?</b></summary><br>Yes. Choose <b>Install alongside</b>. A menu at each start lets you pick DoodleOS or Windows.</details>
 <details><summary><b>Do I have to use the AI?</b></summary><br>No. Nothing is downloaded until you pick a model, and you can delete it any time.</details>
 <details><summary><b>What if I change my mind during the install?</b></summary><br>Nothing on your disks is erased until you press <b>Install</b>. Before that, just restart.</details>
-<details><summary><b>Will it work on my computer?</b></summary><br>Most PCs from the last ten years should work. The <a href="%%SITE%%/hardware">hardware page</a> has the details. Start it from a USB stick to find out: you can try Wi-Fi, sound and graphics before you install anything.</details>
+<details><summary><b>Will it work on my computer?</b></summary><br>Most PCs from the last ten years should work, and Intel/AMD Chromebooks unlocked with MrChromebox UEFI firmware work too. The <a href="%%SITE%%/hardware">hardware page</a> has an interactive 20-second compatibility check and the full driver list. Start it from a USB stick to find out: you can try Wi-Fi, sound and graphics before you install anything.</details>
 
 **Found a problem, or have an idea?** [Open an issue](%%REPO%%/issues). It helps to say which computer you have.
 
@@ -363,6 +414,10 @@ You get the ISO and its packages in `~/doodle-out`. The [developer README](os/RE
 | [Keyboard shortcuts](os/docs/guide/shortcuts.md) | [Terminal commands](os/docs/guide/terminal.md) | [window.doodle](os/docs/guide/api.md) |
 | [Apps](os/docs/guide/apps.md) and [the AI](os/docs/guide/ai.md) | [Every setting](os/docs/guide/settings.md) | [Linux apps](os/docs/APPS.md) |
 | [Devices and printing](os/docs/guide/devices.md) | [All DoodleOS websites](os/docs/guide/links.md) | [Build DoodleOS](os/docs/guide/build.md) |
+
+**📝 From the [DoodleOS Blog](%%SITE%%/blog/):**
+* **For Everyone:** [What's new in 1.03 & 1.04](%%SITE%%/blog/1-03-release.html) · [Switching without a USB stick](%%SITE%%/blog/switching-without-usb.html) · [How DoodleOS keeps you safe](%%SITE%%/blog/staying-safe.html) · [Private local AI](%%SITE%%/blog/local-ai.html) · [Updates you can undo](%%SITE%%/blog/updates-and-rollbacks.html)
+* **For Developers:** [Inside the capability sandbox](%%SITE%%/blog/capability-sandbox.html) · [Your first SDK app](%%SITE%%/blog/first-sdk-app.html) · [Why WebKit + GTK4](%%SITE%%/blog/webkit-gtk4.html) · [Anatomy of `doodle.json`](%%SITE%%/blog/doodle-json-manifest.html) · [Talking to `window.doodle`](%%SITE%%/blog/window-doodle-api.html) · [Ed25519 signing & key continuity](%%SITE%%/blog/signing-and-notarizing.html)
 
 ## 📄 License
 
@@ -388,5 +443,5 @@ So this is source you can read and build, but not "open source" in the official 
 <a href="%%SITE%%/"><img src="os/website/public/img/logo.svg" width="72" alt="DoodleOS"></a>
 <br><br>
 <b>Ready for a brighter computer?</b><br>
-<a href="#-set-it-up">Set it up</a> · <a href="%%SITE%%/">doodleos.kvchub.com</a>
+<a href="#-set-it-up">Set it up</a> · <a href="%%SITE%%/">doodleos.kvchub.com</a> · <a href="%%SITE%%/hardware">Hardware check</a> · <a href="%%SITE%%/blog/">Blog</a> · <a href="%%DEV%%/">Developers</a>
 </div>

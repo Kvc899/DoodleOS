@@ -29,6 +29,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
 APPS = {  # name: (title, width, height, mode)
     "settings": ("Settings", 1000, 700, "window"),
     "store": ("App Store", 1080, 740, "window"),
+    "doodlestore": ("Doodle Store", 1080, 740, "window"),
     "installer": ("Install", 900, 760, "maximized"),
     "setup": ("Welcome", 900, 700, "fullscreen"),
 }

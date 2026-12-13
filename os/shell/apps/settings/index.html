@@ -42,6 +42,10 @@ main{height:100vh;overflow:auto}
 .item .st{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--chip);flex:none}.item .st .ic{width:14px;height:14px}.item .st.ok{background:var(--y);color:#403A1B}.item .st.bad{background:var(--danger);color:#fff}.item .st.none{opacity:.5}
 textarea.field{width:100%;resize:vertical;padding:10px 12px;height:auto}
 @media(max-width:700px){body{grid-template-columns:1fr}nav{display:none}}
+.report{white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,monospace;max-height:260px;overflow:auto;margin:0 0 10px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.aico{width:30px;height:30px;display:grid;place-items:center;flex:none}.item.col{flex-direction:column;align-items:stretch}
+.form{display:flex;flex-direction:column;gap:8px}.form .btn{align-self:flex-end}.face{width:38px;height:38px;border-radius:50%;background:var(--y);color:#403A1B;display:grid;place-items:center;font-weight:700}.code{font:600 20px/1.5 ui-monospace,monospace;letter-spacing:.06em;padding:14px;border-radius:12px;background:color-mix(in srgb,var(--ink) 7%,transparent);user-select:all;margin:10px 0}.btn.danger{background:#C8402F;color:#fff}
+.filerow{background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%}.filerow.lbl{flex:1}.sticky{position:sticky;bottom:0;padding:12px 4px;background:var(--bg,inherit)}.meter{display:block;height:6px;border-radius:6px;background:var(--chip);overflow:hidden}.meter i{display:block;height:100%;background:var(--y)}
 </style></head><body>
 <nav aria-label="Settings sections">
   <div class="search"><input class="field" id="find" placeholder="Search settings" aria-label="Search settings"></div>

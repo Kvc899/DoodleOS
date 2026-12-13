@@ -1,0 +1,5 @@
+#!/bin/sh
+# What the Terminal starts: your own shell. Bash (the normal one) also gets "ask" and Alt + Enter, the AI that writes commands.
+S=$(getent passwd "$(id -u)" | cut -d: -f7); S=${S:-/bin/bash}; export SHELL="$S"
+[ "${S##*/}" = bash ] && exec "$S" --rcfile /usr/share/doodle/terminal.bashrc
+exec "$S"

@@ -3,6 +3,8 @@
 export XDG_CURRENT_DESKTOP=DoodleOS:wlroots XDG_SESSION_DESKTOP=doodleos XDG_SESSION_TYPE=wayland
 export MOZ_ENABLE_WAYLAND=1 QT_QPA_PLATFORM="wayland;xcb" GDK_BACKEND=wayland,x11 SDL_VIDEODRIVER=wayland,x11
 export ELECTRON_OZONE_PLATFORM_HINT=auto _JAVA_AWT_WM_NONREPARENTING=1 XCURSOR_THEME=Adwaita XCURSOR_SIZE=24
+# Settings DoodleOS brings for apps like the Terminal. A person's own files in ~/.config still win.
+export XDG_CONFIG_DIRS=/etc/doodleos/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}
 # The system keyboard layout, until the person's own settings load.
 if [ -r /etc/default/keyboard ]; then . /etc/default/keyboard; export XKB_DEFAULT_LAYOUT="$XKBLAYOUT" XKB_DEFAULT_VARIANT="$XKBVARIANT"; fi
 # Anything left from an earlier session in this login (log out, log back in) is stopped first, and fully,

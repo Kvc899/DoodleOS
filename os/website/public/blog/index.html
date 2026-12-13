@@ -41,14 +41,16 @@
       <h1>Stories, guides &amp; deep dives</h1>
       <p class="lead">Plain-English guides for everyday people, alongside architecture and SDK notes for developers building on DoodleOS.</p>
       <div class="blog-tabs" role="tablist" aria-label="Filter articles">
-        <button class="blog-tab on" data-filter="all" role="tab" aria-selected="true">All articles</button>
-        <button class="blog-tab" data-filter="everyone" role="tab" aria-selected="false">For Everyone</button>
-        <button class="blog-tab" data-filter="dev" role="tab" aria-selected="false">For Developers</button>
+        <button class="blog-tab on" data-filter="all" role="tab" aria-selected="true">All articles (15)</button>
+        <button class="blog-tab" data-filter="everyone" role="tab" aria-selected="false">For Everyone (9)</button>
+        <button class="blog-tab" data-filter="dev" role="tab" aria-selected="false">For Developers (6)</button>
+        <div class="blog-find"><input type="search" id="blog-q" placeholder="Filter articles by keyword…" aria-label="Filter articles by keyword" autocomplete="off"></div>
       </div>
     </div>
   </section>
 
   <div class="wrap">
+    <p class="blog-empty" id="blog-empty" aria-live="polite">No articles matched that filter. Try “USB”, “AI”, “sandbox”, or “SDK”.</p>
     <a class="feat" href="/blog/1-03-release.html" data-group="everyone">
       <div>
         <span class="pill">Featured · Release %%VERSION%%</span>
@@ -183,16 +185,46 @@
   </div>
 </footer>
 <script>
-document.querySelectorAll('.blog-tab').forEach(btn=>{
-  btn.addEventListener('click',()=>{
-    document.querySelectorAll('.blog-tab').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-selected','false')});
-    btn.classList.add('on');btn.setAttribute('aria-selected','true');
-    const f=btn.dataset.filter;
-    document.querySelectorAll('[data-group]').forEach(el=>{
-      el.classList.toggle('is-hidden', f!=='all' && el.dataset.group!==f);
+(function(){
+  let curF = 'all';
+  const qIn = document.getElementById('blog-q');
+  const emptyEl = document.getElementById('blog-empty');
+  const feat = document.querySelector('.feat');
+  const secs = Array.from(document.querySelectorAll('.blog-sec'));
+
+  function apply(){
+    const q = (qIn?.value || '').trim().toLowerCase();
+    let total = 0;
+    if (feat) {
+      const okG = curF === 'all' || feat.dataset.group === curF;
+      const okQ = !q || feat.textContent.toLowerCase().includes(q);
+      feat.classList.toggle('is-hidden', !(okG && okQ));
+      if (okG && okQ) total++;
+    }
+    secs.forEach(sec => {
+      const okG = curF === 'all' || sec.dataset.group === curF;
+      let vis = 0;
+      sec.querySelectorAll('.bcard').forEach(card => {
+        const okQ = !q || card.textContent.toLowerCase().includes(q);
+        const show = okG && okQ;
+        card.classList.toggle('is-hidden', !show);
+        if (show) { vis++; total++; }
+      });
+      sec.classList.toggle('is-hidden', vis === 0);
+    });
+    if (emptyEl) emptyEl.classList.toggle('show', total === 0);
+  }
+
+  document.querySelectorAll('.blog-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.blog-tab').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-selected', 'false'); });
+      btn.classList.add('on'); btn.setAttribute('aria-selected', 'true');
+      curF = btn.dataset.filter;
+      apply();
     });
   });
-});
+  if (qIn) qIn.addEventListener('input', apply);
+})();
 </script>
 <script src="/js/spotlight.js" defer></script>
 </body>

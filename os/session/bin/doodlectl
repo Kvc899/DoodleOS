@@ -14,6 +14,10 @@
   doodlectl app-shortcut APP ID        an app's own keyboard shortcut was pressed
   doodlectl open FILE                  open a file (asks first for programs from other systems)
   doodlectl ask "question"             ask the AI and print the answer
+  doodlectl command "what you want"    a terminal command for it (only shown, never run)
+  doodlectl cloud ADDRESS|off          use your own DoodleOS cloud (services/cloud/run-local.sh)
+  doodlectl publish FILE.doodle        send your app to the Doodle Store (needs a Doodle Account)
+  doodlectl reader                     screen reader on or off
   doodlectl volume up|down|mute | mic-mute | brightness up|down    change it and show the level
   doodlectl status                     print the system status as JSON
   doodlectl clip-changed               (used by the clipboard watcher)"""
@@ -88,6 +92,30 @@ def level(what, how=None):
     if new.isdigit():
         idf.write_text(new)
 
+def command(words):
+    """The Terminal's AI: the command goes to stdout (the Terminal puts it on the line), what it does and warnings to the screen."""
+    tty = sys.stderr.isatty()
+    c = lambda code, t: f"\033[{code}m{t}\033[0m" if tty else t
+    if tty:
+        print(c(2, "Thinking…"), end="\r", file=sys.stderr, flush=True)
+    port, token = (RUN / "port").read_text().strip(), (RUN / "token").read_text().strip()
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/terminal/ask", json.dumps({"text": words, "folder": os.getcwd()}).encode(),
+                                 {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=200) as r:
+            d = json.load(r)
+    except urllib.error.HTTPError as e:
+        sys.exit("\033[K" * tty + json.loads(e.read() or b"{}").get("error", "The AI couldn't answer."))
+    if tty:
+        print("\033[K", end="", file=sys.stderr)
+    if d["does"]:
+        print(c(2, d["does"]), file=sys.stderr)
+    for w in d["risks"]:
+        print(c("1;31", "Careful: ") + w, file=sys.stderr)
+    if not d["command"]:
+        sys.exit(1)
+    print(d["command"])
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__.strip())
@@ -103,6 +131,16 @@ def main(argv):
             print(r["path"])
     elif cmd == "record":
         call("capture/toggle", {})
+    elif cmd == "cloud":
+        r = call("cloud/use", {"url": rest[0] if rest else ""})["server"]
+        print("DoodleOS cloud: " + (r or "none"))
+    elif cmd == "publish" and rest:
+        r = call("dstore/publish", {"path": os.path.abspath(rest[0])})
+        print(f"{r['id']} {r['version']} is sent. It shows up in the Doodle Store when it has been looked at.")
+    elif cmd == "reader":
+        print("on" if call("access/reader", {})["on"] else "off")
+    elif cmd == "command" and rest:
+        command(" ".join(rest))
     elif cmd == "writer":
         call("writer/open", {})
     elif cmd == "focus":

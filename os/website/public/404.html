@@ -4,17 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Page not found · DoodleOS</title>
+<meta name="theme-color" content="#F2F1E6">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/spotlight.css">
+<link rel="stylesheet" href="/louvre.css">
 </head>
 <body>
-<main class="wrap lost">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="DoodleOS home"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a>
+    <nav aria-label="Pages"><a href="/#spotlight">Features</a><a href="/#install">Install</a><a href="/hardware">Hardware</a><a href="/docs/">Docs</a><a href="/blog/">Blog</a></nav>
+    <a class="btn sun small" href="/#download">Download</a>
+  </div>
+</header>
+<main id="main" class="wrap lost">
   <div>
     <img src="/img/logo.svg" alt="" width="76" height="76">
     <h1>This page wandered off.</h1>
-    <p class="lead">There’s nothing at this address. The DoodleOS home page has everything.</p>
-    <a class="btn sun" href="/">Go to DoodleOS</a>
+    <p class="lead">There’s nothing at this address. The DoodleOS home page has everything—or press <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd> to search.</p>
+    <div class="lost-links">
+      <a class="btn sun" href="/">Go to DoodleOS</a>
+      <a class="btn ghost" href="/docs/">Read the Docs</a>
+      <a class="btn ghost" href="/hardware">Hardware Check</a>
+      <a class="btn ghost" href="/blog/">Read the Blog</a>
+    </div>
   </div>
 </main>
+<script src="/js/spotlight.js" defer></script>
 </body>
 </html>

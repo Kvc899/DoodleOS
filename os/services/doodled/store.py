@@ -23,7 +23,7 @@ DEFAULTS = {
     "power": {"lock_after_min": 5, "screen_off_min": 10, "sleep_after_min": 30, "lock_on_sleep": True},
     "input": {"natural_scroll": True, "tap_to_click": True, "pointer_speed": 0.0, "repeat_rate": 30,
               "repeat_delay": 400, "layout": "us", "variant": ""},
-    "display": {"night_light": False, "night_temp": 4000, "outputs": {}},
+    "display": {"night_light": False, "night_temp": 4000, "night_when": "fixed", "night_from": "19:00", "night_to": "07:00", "tone": 6500, "outputs": {}},
     "notifications": {"dnd": False},
     "compat": {"ask_every_time": False},
     "antivirus": {"realtime": True},
@@ -42,8 +42,10 @@ DEFAULTS = {
     "backup": {"drive": None, "every": "day", "folders": ["Documents", "Pictures", "Music", "Videos", "Desktop", "Downloads"], "last": 0, "keep": 12},
     "gaming": {"overlay": False, "auto_focus": True, "performance": True},
     "phone": {"enabled": False, "notifications": True, "clipboard": True, "files": True},
-    "account": {"sync": {"look": True, "settings": True, "apps": True}},
     "theme": {"accent": "yellow", "icons": "", "current": None},
+    "access": {"cursor": 24, "reader": False, "zoom": 2.0},
+    "developer": {"on": False},
+    "crash": {"always": False},
     "setup_done": False,
 }
 
@@ -74,6 +76,14 @@ def reload():
 
 def get(section):
     return settings().get(section)
+
+def replace(section, values):
+    """Like update, but what isn't in values goes back to the default instead of staying."""
+    global _settings
+    settings()
+    with _lock:
+        _settings[section] = copy.deepcopy(DEFAULTS.get(section, {}))
+    return update(section, values)
 
 def update(section, values):
     """Merge values into a settings section, save atomically, and tell every surface."""

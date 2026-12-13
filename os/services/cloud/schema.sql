@@ -1,10 +1,9 @@
 -- The DoodleOS cloud's tables (Cloudflare D1). No email addresses, no names, no IP addresses: an account is a user name,
--- a check value for its password, and blobs only the person's own computers can read.
+-- a check value for its password, and locked messages only the family's own computers can read.
 create table if not exists accounts(id text primary key, user text unique not null, auth text not null, salt text not null, wrap text not null,
   rauth text not null, rwrap text not null, made integer not null, blocked integer not null default 0);
 create table if not exists sessions(token text primary key, account text not null, device text not null, made integer not null, seen integer not null);
 create index if not exists sessions_account on sessions(account);
-create table if not exists items(account text not null, name text not null, v integer not null, data text not null, at integer not null, primary key(account, name));
 create table if not exists boxes(id text primary key, account text not null, made integer not null);
 create table if not exists letters(n integer primary key autoincrement, box text not null, lane text not null, data text not null, at integer not null);
 create index if not exists letters_box on letters(box, lane, n);
@@ -16,3 +15,5 @@ create table if not exists themes(id text primary key, account text not null, us
 create table if not exists likes(theme text not null, account text not null, primary key(theme, account));
 create table if not exists reports(what text not null, id text not null, account text not null, why text not null, at integer not null, primary key(what, id, account));
 create table if not exists rates(k text primary key, n integer not null, until integer not null);
+create table if not exists crashes(n integer primary key autoincrement, title text not null, body text not null, version text not null, at integer not null);
+create index if not exists crashes_at on crashes(at);

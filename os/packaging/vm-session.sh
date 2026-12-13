@@ -4,7 +4,7 @@
 #   vm-session.sh            (re)start the session        vm-session.sh shot FILE    take a screenshot
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 if [ "$1" = shot ]; then . /tmp/doodle-wl.env; export WAYLAND_DISPLAY; exec grim "$2"; fi
-pkill -x labwc; for i in $(seq 20); do pgrep -x labwc >/dev/null || break; sleep 0.25; done
+pkill -x labwc; for i in $(seq 60); do pgrep -x labwc >/dev/null || break; sleep 0.25; done
 systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service >/dev/null 2>&1
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1 WLR_LIBINPUT_NO_DEVICES=1
 setsid nohup doodle-session > /tmp/labwc.log 2>&1 < /dev/null &

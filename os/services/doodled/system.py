@@ -239,6 +239,8 @@ def sound_act(a, x):
     return sound_get()
 
 # ---------------------------------------------------------------- Displays
+NIGHT = ("night_light", "night_temp", "night_when", "night_from", "night_to", "tone")
+
 def display_get():
     try:
         outs = json.loads(quiet("wlr-randr", "--json") or "[]")
@@ -255,7 +257,7 @@ def display_get():
     bl = quiet("brightnessctl", "-m", "-c", "backlight").strip().split(",")
     bright = int(bl[3].rstrip("%")) if len(bl) > 3 else None
     cfg = store.get("display")
-    return {"outputs": res, "brightness": bright, "night_light": cfg["night_light"], "night_temp": cfg["night_temp"]}
+    return {"outputs": res, "brightness": bright, **{k: cfg[k] for k in NIGHT}, "sunset": session.place() is not None}
 
 def display_act(a, x):
     if a == "brightness":
@@ -282,7 +284,8 @@ def display_act(a, x):
         outs[name] = {k: x[k] for k in ("enabled", "mode", "scale", "transform", "x", "y") if k in x}
         store.update("display", {"outputs": outs})
     elif a == "night_light":
-        store.update("display", {k: x[k] for k in ("night_light", "night_temp") if k in x})
+        store.update("display", {k: x[k] for k in NIGHT if k in x})
+        store.status_soon()
         session.night_light()
     return display_get()
 
