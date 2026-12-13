@@ -13,7 +13,7 @@ DEV = os.environ.get("DOODLE_DEV") == "1"   # development on a non-DoodleOS mach
 
 DEFAULTS = {
     "look": {"theme": "auto", "text_size": "normal", "high_contrast": False, "reduce_motion": False,
-             "wallpaper": "glow", "clock_24h": False, "show_seconds": False},
+             "wallpaper": "glow", "accent": "#F5E636", "clock_24h": False, "show_seconds": False},
     "dock": {"pinned": ["org.gnome.Nautilus.desktop", "chromium.desktop", "org.gnome.TextEditor.desktop",
                         "doodle-store.desktop", "foot.desktop", "doodle-settings.desktop"],
              "size": 52, "autohide": False, "position": "bottom"},
@@ -42,7 +42,7 @@ DEFAULTS = {
     "backup": {"drive": None, "every": "day", "folders": ["Documents", "Pictures", "Music", "Videos", "Desktop", "Downloads"], "last": 0, "keep": 12},
     "gaming": {"overlay": False, "auto_focus": True, "performance": True},
     "phone": {"enabled": False, "notifications": True, "clipboard": True, "files": True},
-    "theme": {"accent": "yellow", "icons": "", "current": None},
+    "theme": {"icons": "", "current": None, "before": None},
     "access": {"cursor": 24, "reader": False, "zoom": 2.0},
     "developer": {"on": False},
     "crash": {"always": False},

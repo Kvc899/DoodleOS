@@ -32,3 +32,7 @@ h1{margin-bottom:4px}h2{margin:26px 0 12px}
 .stars{color:var(--star,#C79A00);letter-spacing:1px;white-space:nowrap}[data-theme=dark] .stars{--star:#F5E636}.rate button{background:none;border:0;font-size:26px;line-height:1;padding:2px;color:var(--soft);cursor:pointer}.rate button.on{color:#E0B400}
 .rev{padding:14px 0;border-top:1px solid var(--line)}.rev p{margin:6px 0 0;max-width:72ch;white-space:pre-wrap}.perm{margin:0;padding-left:20px}
 .empty{padding:40px 0;color:var(--soft)}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.tcard{border-radius:16px;background:var(--raise);box-shadow:0 0 0 1px var(--line);overflow:hidden}.tcard .row{padding:10px 12px}.tcard .lbl{flex:1}.tcard b{display:block}.tcard small{color:var(--soft)}
+.tart{height:150px;background-size:cover;background-position:center;position:relative}.tdock{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:5px;padding:5px;border-radius:9px;background:var(--glass)}.tdock i{width:16px;height:16px;border-radius:5px;background:var(--chip)}
+.like .ic{width:16px;height:16px}.like.on .ic{fill:currentColor}.err.good{color:inherit;background:var(--chip);padding:10px 14px;border-radius:12px}

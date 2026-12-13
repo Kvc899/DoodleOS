@@ -8,7 +8,7 @@
 //!   snapshot LABEL                      rollback SNAPSHOT   (undo an update: the system goes back, your files stay)
 //!   update       (installs every system update; a snapshot comes first)
 //!   clean-system                        install-wine | remove-wine
-//!   door sync|close
+//!   door sync|close                      boot-windows
 //!   firewall on|off                     auto-updates on|off      av-update
 use std::ffi::{CStr, CString};
 use std::io::{BufRead, Write};
@@ -468,6 +468,22 @@ fn main() {
             }
             _ => die("firewall on|off"),
         },
+        "boot-windows" => {
+            // The next start, and only that one, goes to the Windows that's on this computer.
+            let out = Command::new("efibootmgr").output().unwrap_or_else(|_| die("efibootmgr is missing"));
+            let text = String::from_utf8_lossy(&out.stdout).into_owned();
+            let entry = text.lines().find_map(|l| {
+                let (id, name) = l.strip_prefix("Boot")?.split_at_checked(4)?;
+                let name = name.trim_start_matches('*').trim_start();
+                (id.chars().all(|c| c.is_ascii_hexdigit()) && name.starts_with("Windows Boot Manager")).then(|| id.to_string())
+            });
+            match entry {
+                Some(id) => {
+                    run("efibootmgr", &["-q", "-n", &id]);
+                }
+                None => die("There's no Windows on this computer."),
+            }
+        }
         "door" => {
             // Settings › Sync: lets the other computer in through the firewall, for an hour at most.
             let door = |what: &str, extra: &str| {

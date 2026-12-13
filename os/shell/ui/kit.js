@@ -59,6 +59,9 @@ export async function applyLook(s) {
   r.dataset.text = a.text_size || 'normal';
   r.dataset.contrast = a.high_contrast ? 'high' : 'normal';
   r.dataset.motion = a.reduce_motion ? 'reduce' : 'normal';
+  const c = /^#[0-9a-f]{6}$/i.test(a.accent || '') && a.accent.toUpperCase() !== '#F5E636' ? a.accent : '';
+  c ? r.style.setProperty('--y', c) : r.style.removeProperty('--y');
+  c ? r.style.setProperty('--cream', `color-mix(in srgb, ${c} 45%, #fff)`) : r.style.removeProperty('--cream');
   return a;
 }
 export function followLook() { applyLook(); on('look', d => applyLook(d.look)) }

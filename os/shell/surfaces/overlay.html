@@ -71,7 +71,7 @@ html,body{background:transparent;overflow:hidden}
 /* capture: drag an area, or pick a window or the whole screen */
 #capture{inset:0;border-radius:0;box-shadow:none;animation:none;cursor:crosshair;background:rgba(0,0,0,.28)}
 #capture.sel{background:transparent}#capture.off{background:rgba(0,0,0,.12);cursor:default}
-#capbox{position:absolute;display:none;border:2px solid #F5E636;border-radius:3px;box-shadow:0 0 0 9999px rgba(0,0,0,.34)}
+#capbox{position:absolute;display:none;border:2px solid var(--y);border-radius:3px;box-shadow:0 0 0 9999px rgba(0,0,0,.34)}
 #capbox span{position:absolute;left:0;top:calc(100% + 6px);padding:2px 8px;border-radius:7px;background:var(--olive);color:var(--paper);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #capbar{position:absolute;left:50%;bottom:96px;translate:-50% 0;display:flex;align-items:center;gap:8px;padding:8px;border-radius:18px;cursor:default;box-shadow:0 20px 60px var(--sh);flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
 #capbar .m{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 12px;border-radius:12px;font-size:11px;font-weight:500;min-width:62px}#capbar .m:hover{background:var(--hover)}#capbar .m.on{background:var(--y);color:#403A1B}
@@ -81,7 +81,7 @@ html,body{background:transparent;overflow:hidden}
 /* layouts and workspaces */
 .askc{white-space:normal;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;background:var(--raise);max-width:460px;text-align:left}
 .askc b{display:block;font:600 15px var(--f-head)}.askc small{display:block;color:var(--soft);font-size:13px;margin-top:3px;overflow-wrap:anywhere;max-height:8em;overflow:auto}.askc .row{margin-top:10px;gap:8px}.askc.danger{border-color:var(--danger)}
-.stepl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--soft);margin:4px 0;white-space:normal;text-align:left}.stepl .ic{width:16px;height:16px;color:light-dark(#7c8a1c,#F5E636)}.stepl.no .ic{color:var(--soft)}
+.stepl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--soft);margin:4px 0;white-space:normal;text-align:left}.stepl .ic{width:16px;height:16px;color:light-dark(#7c8a1c,var(--y))}.stepl.no .ic{color:var(--soft)}
 #talk{left:50%;bottom:130px;translate:-50% 0;width:min(520px,calc(100vw - 24px));padding:22px;text-align:center}
 #talk h2{margin:14px 0 4px;font-size:20px}#talk .talkb{justify-content:center;margin-top:14px}#talkans{font-size:15px;line-height:1.55;max-height:34vh;overflow:auto;user-select:text;white-space:pre-wrap}#talkans .askc{margin-inline:auto}
 #talk .mic{--lv:0;position:relative;width:72px;height:72px;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:var(--y);color:#403A1B}#talk .mic .ic{width:30px;height:30px}#talk .mic i{position:absolute;inset:0;border-radius:50%;background:var(--y);opacity:.35;z-index:-1;transform:scale(calc(1 + var(--lv)*.9));transition:transform .12s}
@@ -90,7 +90,7 @@ html,body{background:transparent;overflow:hidden}
 #writer .wh{gap:8px;margin-bottom:10px}#writer textarea{width:100%;resize:vertical;height:auto;padding:10px 12px;line-height:1.5}.wjobs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.wjobs .ic{width:15px;height:15px}.wtr{display:inline-flex;gap:4px}.wtr select{width:auto}
 #whowt{width:100%}#wout{display:none;white-space:pre-wrap;user-select:text;line-height:1.55;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line);max-height:34vh;overflow:auto}#wout.on{display:block}#wacts{margin-top:10px;gap:8px}
 #layouts,#spaces{left:50%;top:22vh;translate:-50% 0;padding:16px;width:max-content;max-width:calc(100vw - 24px)}
-#capture input[type=checkbox]{accent-color:#F5E636;width:16px;height:16px}
+#capture input[type=checkbox]{accent-color:var(--y);width:16px;height:16px}
 .lays{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:12px}
 .lay{width:132px;height:84px;border-radius:12px;background:var(--chip);padding:5px;position:relative}
 .lay button{position:absolute;border-radius:6px;background:var(--raise);border:1.5px solid var(--line);font-size:11px;font-weight:600;color:var(--soft)}

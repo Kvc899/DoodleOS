@@ -1,6 +1,7 @@
 // App Store: browse Flathub, install per user (no password), open and remove.  Routes: #, #installed, #cat/ID, #search/Q, #app/ID
 import { $, $$, api, on, ic, esc, followLook, host } from '../../ui/kit.js';
 import { doodle } from './doodle.js';
+import { themes } from './themes.js';
 
 // An app's website from the catalog, only if it's a real web address (never javascript: or anything else).
 function webLink(url) {
@@ -125,7 +126,7 @@ on('store', d => {
   refresh(d.id);
 });
 const D = doodle({ view, num, fail });
-ROUTES.doodle = () => D.list(); ROUTES.dapp = D.app;
+ROUTES.doodle = () => D.list(); ROUTES.themes = themes({ view }).list; ROUTES.dapp = D.app;
 addEventListener('hashchange', route);
 api('store/installed').then(l => l.forEach(a => installed.add(a.id))).catch(() => {});
 if (!cats.length) api('store/home').then(d => { cats = d.categories; drawCats(); }).catch(() => {});

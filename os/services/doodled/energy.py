@@ -180,8 +180,9 @@ def low_power(on, by="you"):
     store.broadcast({"type": "status"})
 
 def saving():
-    """True while big background jobs should wait."""
-    return bool(store.get("low_power")["on"])
+    """True while big background jobs should wait: low-power mode, or a game is running."""
+    import gaming
+    return bool(store.get("low_power")["on"]) or gaming.busy()
 
 def watcher():
     if store.DEV:

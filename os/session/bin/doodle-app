@@ -56,6 +56,13 @@ def server():
         time.sleep(0.1)
     sys.exit("doodled isn't running")
 
+def accent():
+    try:
+        c = json.loads((Path.home() / ".config/doodle/settings.json").read_text())["look"]["accent"]
+        return c if re.fullmatch(r"#[0-9A-Fa-f]{6}", c) else "#F5E636"
+    except (OSError, ValueError, KeyError, TypeError):
+        return "#F5E636"
+
 class App(Adw.Application):
     def __init__(self, name):
         super().__init__(application_id=f"org.doodleos.{name.capitalize()}", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
@@ -78,7 +85,7 @@ class App(Adw.Application):
         title, w, h, mode = APPS[self.name]
         # Native dialogs and buttons in DoodleOS yellow, like the pages themselves
         css = Gtk.CssProvider()
-        css.load_from_string(":root{--accent-bg-color:#F5E636;--accent-fg-color:#403A1B}")
+        css.load_from_string(":root{--accent-bg-color:%s;--accent-fg-color:#403A1B}" % accent())
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.win = Adw.ApplicationWindow(application=self, title=title, default_width=w, default_height=h)
         ucm = WebKit.UserContentManager()

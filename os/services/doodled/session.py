@@ -200,6 +200,16 @@ def _q(*args):
     except (OSError, subprocess.TimeoutExpired):
         pass
 
+GNOME = {"yellow": (48, 0.9), "orange": (28, 0.9), "red": (4, 0.8), "pink": (335, 0.6), "purple": (285, 0.5), "blue": (214, 0.75), "teal": (190, 0.6), "green": (120, 0.4)}
+
+def gnome_accent(c):
+    """Apps made for GNOME only know nine names for colours: the nearest one."""
+    import colorsys
+    h, _l, s = colorsys.rgb_to_hls(*(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    if s < 0.35:
+        return "slate" if abs(h * 360 - 45) > 40 else "yellow"
+    return min(GNOME, key=lambda n: min(abs(GNOME[n][0] - h * 360), 360 - abs(GNOME[n][0] - h * 360)))
+
 def look():
     """Apply appearance to GTK/libadwaita apps and window decorations."""
     if store.DEV:
@@ -208,7 +218,10 @@ def look():
     dark = dark_now()
     _q("gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark" if dark else "prefer-light")
     _q("gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", "Adwaita-dark" if dark else "Adwaita")
-    _q("gsettings", "set", "org.gnome.desktop.interface", "accent-color", "yellow")
+    _q("gsettings", "set", "org.gnome.desktop.interface", "accent-color", gnome_accent(lk["accent"]))
+    a = lk["accent"]
+    _write(LABWC / "themerc-override", f"menu.items.active.bg.color: {a}\nsnapping.overlay.region.bg.color: {a}55\nsnapping.overlay.edge.bg.color: {a}55\n"
+                                       f"snapping.overlay.region.border.color: {a}\nsnapping.overlay.edge.border.color: {a}\n")
     _q("gsettings", "set", "org.gnome.desktop.interface", "text-scaling-factor", "1.15" if lk["text_size"] == "large" else "1.0")
     _q("gsettings", "set", "org.gnome.desktop.interface", "enable-animations", "false" if lk["reduce_motion"] else "true")
     _q("gsettings", "set", "org.gnome.desktop.interface", "font-name", "Inter 10")

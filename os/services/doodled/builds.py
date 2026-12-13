@@ -427,7 +427,12 @@ def _run(job, w=None):
     try:
         for attempt in range(6):
             try:
-                w = w or _connect(job["address"], job["key"])
+                if not w:
+                    try:
+                        w = _connect(job["address"], job["key"])
+                    except (ConnectionError, socket.timeout, ValueError):
+                        if job["step"] != "apps":
+                            raise                               # only the apps are missing: they come from the stores, not from there
                 _work(job, w)
                 break
             except (ConnectionError, socket.timeout, struct.error) as e:
@@ -459,6 +464,9 @@ def _ask(w, d):
     return w
 
 def _work(job, w):
+    if job["step"] == "apps":
+        _get_apps(job, w)
+        return
     raw = _ask(w, {"op": "recipe"}).recv()
     if key_of(raw) != job["key"]:
         raise ValueError("What arrived isn't the backup this key is from.")
@@ -471,10 +479,8 @@ def _work(job, w):
     if job["step"] == "files":
         _get_files(job, w, r)
         hooks["apply"]()                                        # the wallpaper may be one of the files
-        _step(job, step="apps")
-    _get_apps(job, w, r)
-    _ask(w, {"op": "done"}).hear()
-    w.s.close()
+        _step(job, step="apps", apps=r["apps"], made_for=r.get("made_for", []))
+    _get_apps(job, w)
 
 def _fits(new, old):
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
@@ -571,11 +577,19 @@ def _get_files(job, w, r):
                     part.close()
                     Path(part.name).unlink(missing_ok=True)
 
-def _get_apps(job, w, r):
-    """One after the other from the stores. The other computer hears from us all the time, so the backup stays locked there."""
+def _get_apps(job, w):
+    """One after the other from the stores. The other computer hears from us all the time, so the backup stays locked there;
+    if it's switched off meanwhile, the apps come anyway."""
+    def tell(op):
+        nonlocal w
+        try:
+            if w:
+                _ask(w, {"op": op}).hear()
+        except (OSError, ValueError, struct.error):
+            w = None
     here = {a["id"] for a in hooks["apps"]()}
     made = {a["id"] for a in hooks["made"]()}
-    todo = [(a, appstore) for a in r["apps"] if a["id"] not in here and appstore.ID_RE.fullmatch(str(a["id"]))] + [(a, dstore) for a in r.get("made_for", []) if a["id"] not in made and dstore.APP.match(str(a["id"]))]
+    todo = [(a, appstore) for a in job["apps"] if a["id"] not in here and appstore.ID_RE.fullmatch(str(a["id"]))] + [(a, dstore) for a in job.get("made_for", []) if a["id"] not in made and dstore.APP.match(str(a["id"]))]
     for n, (a, shop) in enumerate(todo):
         _say(what=f"{str(a['name'])[:60]} ({n + 1} of {len(todo)} apps)", pct=70 + int(29 * n / len(todo)))
         shop._jobs.pop(a["id"], None)
@@ -588,8 +602,10 @@ def _get_apps(job, w, r):
                     raise ValueError("stopped")
                 quiet += 1
                 if quiet % 10 == 0:
-                    _ask(w, {"op": "alive"}).hear()
+                    tell("alive")
                 j = shop._jobs.get(a["id"]) or {}
+                if quiet % 3 == 0 and j.get("pct"):
+                    _say(what=f"{str(a['name'])[:60]}: {j['pct']}% ({n + 1} of {len(todo)} apps)", pct=70 + int(29 * (n + j["pct"] / 100) / len(todo)))
                 if j.get("state") in ("done", "error"):
                     ok = j["state"] == "done"
                     break
@@ -597,6 +613,9 @@ def _get_apps(job, w, r):
             pass
         if not ok and a["name"] not in job.get("missing", []):
             job.setdefault("missing", []).append(str(a["name"])[:60])
+    tell("done")
+    if w:
+        w.s.close()
 
 def stop(_b=None):
     _stop.set()

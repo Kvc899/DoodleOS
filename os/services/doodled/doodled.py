@@ -44,6 +44,7 @@ import dstore  # noqa: E402
 import energy  # noqa: E402
 import filesearch  # noqa: E402
 import focus   # noqa: E402
+import gaming  # noqa: E402
 import hardware  # noqa: E402
 import install  # noqa: E402
 import models  # noqa: E402
@@ -53,6 +54,7 @@ import session  # noqa: E402
 import shortcuts  # noqa: E402
 import store   # noqa: E402
 import terminal  # noqa: E402
+import themes  # noqa: E402
 import voice   # noqa: E402
 import widgets  # noqa: E402
 import writer  # noqa: E402
@@ -80,7 +82,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 
 # Parts with their own addresses: each may have GET {path: fn(query)}, POST {path: fn(body)} and
 # SECTION {name: (get, act)} for /api/sys/<name>. A ValueError's words are shown to the person.
-FEATURES = [access, account, actions, appperms, backup, builds, capture, crash, devmode, dstore, filesearch, focus, hardware, terminal, voice, widgets, writer]
+FEATURES = [access, account, actions, appperms, backup, builds, capture, crash, devmode, dstore, filesearch, focus, gaming, hardware, terminal, themes, voice, widgets, writer]
 GETS, POSTS, SECTIONS = {}, {}, {}
 for _m in FEATURES:
     GETS.update(getattr(_m, "GET", {}))
@@ -101,7 +103,7 @@ SETTINGS_PANES = [
     ("time", "Date & Time", "date time clock timezone 24-hour"), ("region", "Language & Region", "language region locale"),
     ("users", "Users", "users accounts password admin login"), ("privacy", "Privacy & Security", "privacy security permissions camera microphone sandbox clipboard app check open anyway blocked"),
     ("antivirus", "Virus Protection", "antivirus virus malware quarantine scan threat clamav protection"),
-    ("ai", "AI", "ai assistant gemma model download"), ("compat", "Windows & Mac Apps", "wine windows exe mac app darling compatibility games steam"),
+    ("ai", "AI", "ai assistant gemma model download"), ("gaming", "Gaming", "gaming games steam proton play fps overlay mangohud anti-cheat performance restart windows dual boot"), ("compat", "Windows & Mac Apps", "wine windows exe mac app darling compatibility games steam"),
     ("defaults", "Default Apps", "default browser mail apps open with"), ("storage", "Storage", "storage disk space clean trash"),
     ("updates", "Software Update", "update upgrade security"), ("access", "Accessibility", "accessibility contrast zoom magnifier motion screen reader text size"),
     ("about", "About", "about computer name version hardware check compatibility"),
@@ -143,10 +145,9 @@ def search(q):
         return []
     res = []
     all_apps = apps.all_apps()
-    if "fortnite" in s or "valorant" in s:
-        res.append({"group": "Good to know", "title": "This game can't run on Linux",
-                    "sub": "Its anti-cheat blocks Linux. Play it with cloud gaming in the browser instead.", "glyph": "info",
-                    "act": {"type": "web", "url": "https://www.xbox.com/play"}})
+    no = gaming.blocked(s)
+    if no:
+        res.append({"group": "Good to know", "title": f"{no['name']} doesn't work on DoodleOS", "sub": no["why"], "glyph": "game", "act": {"type": "settings", "pane": "gaming"}})
     r = route(q, [a["name"] for a in all_apps])
     if r:
         res.append({"group": "Instant answer", "title": r["text"], "sub": "No AI needed", "glyph": "bolt", "act": {"type": "instant", "q": q}})
@@ -554,6 +555,9 @@ class H(SimpleHTTPRequestHandler):
             if p == "dstore/icon":
                 data, mime = dstore.icon(q)
                 return self._bytes(data, mime)
+            if p == "themes/picture":
+                data, mime = themes.picture(q)
+                return self._bytes(data, mime)
             if p == "clipboard/image":
                 f, mime = clip.image_file(q.get("id", ""))
                 return self._file(f, mime) if f else self._json(404, {"error": "not found"})
@@ -778,6 +782,10 @@ class H(SimpleHTTPRequestHandler):
             store.broadcast({"type": "dock"})
             return self._json(200, store.get("dock"))
         if p == "settings/look":
+            if "accent" in b:
+                b["accent"] = themes.accent(b["accent"])
+            if {"accent", "wallpaper"} & set(b):                    # changed by hand: it isn't the theme any more
+                store.update("theme", {"current": None})
             v = store.update("look", {k: b[k] for k in store.DEFAULTS["look"] if k in b})
             session.look()
             return self._json(200, v)
@@ -985,12 +993,13 @@ def main():
     terminal.hooks["model"] = lambda: (RUNNER + "/v1/chat/completions", TOKEN)
     crash.hooks["notify"] = crash_notice
     crash.hooks["send"] = lambda d: bool(cloud.server()) if d is None else cloud.call("POST", "/crash", d, sign=False)
-    backup.hooks.update(notify=notify, busy=lambda: store.get("low_power")["on"], apply=lambda: (session.apply_all(), access.apply()), apps=lambda: [{"id": a["id"], "name": a["name"]} for a in appstore.installed()])
+    backup.hooks.update(notify=notify, busy=lambda: store.get("low_power")["on"] or gaming.busy(), apply=lambda: (session.apply_all(), access.apply()), apps=lambda: [{"id": a["id"], "name": a["name"]} for a in appstore.installed()])
+    themes.hooks.update(apply=lambda: (apps.forget_icons(), session.look(), store.broadcast({"type": "apps"}), store.broadcast({"type": "dock"})))
     builds.hooks.update(apply=lambda: (session.apply_all(), access.apply()), apps=lambda: [{"id": a["id"], "name": a["name"]} for a in appstore.installed()], made=lambda: [{"id": a["id"], "name": a["name"]} for a in dstore.here()["apps"]])
     store.status_soon = _status_now.set
     sdk.AI_ASK, sdk.OPEN_URL = ai_app_ask, open_url
     for fn in (apps.watcher, apps.window_watcher, file_indexer, status_loop, session.theme_clock, sdk.serve, shortcuts.watcher,
-               focus.watcher, energy.watcher, crash.watcher, backup.watcher, builds.watcher):
+               focus.watcher, energy.watcher, crash.watcher, backup.watcher, builds.watcher, gaming.watcher):
         threading.Thread(target=fn, daemon=True).start()
     models.resume_unfinished()
     if not DEV:

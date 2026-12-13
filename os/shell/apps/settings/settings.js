@@ -4,6 +4,8 @@ import './more2.js';
 import './account.js';
 import './backup.js';
 import './sync.js';
+import './gaming.js';
+import { asData } from '../store/themes.js';
 followLook();
 
 // ---------------------------------------------------------------- navigation
@@ -128,8 +130,9 @@ const P = {
     group('Colour tone', row('All day', 'How the whole screen looks outside of night hours', seg('tone', [[5200, 'Warmer'], [6500, 'Standard'], [7600, 'Cooler']], d.tone))),
   look: d => group('Appearance', row('Style', '', seg('theme', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], d.theme)) +
       `<div class="item"><span class="lbl">Auto switches to dark at 7 pm and back to light at 7 am.</span></div>`) +
+    group('Colour', `<div class="item"><div class="accents" role="group" aria-label="Colour">${ACCENTS.map(([c, n]) => `<button data-k="accent" data-v="${c}" style="background:${c}" class="${d.accent === c ? 'on' : ''}" title="${n}" aria-label="${n}" aria-pressed="${d.accent === c}"></button>`).join('')}<label title="Your own colour" class="${ACCENTS.some(a => a[0] === d.accent) ? '' : 'on'}"><input type="color" data-k="accent" value="${esc(d.accent)}" aria-label="Your own colour"></label></div></div>` + row('Themes', 'Colours, wallpapers and icons made by others', '<button class="btn" data-k="themes">Open</button>')) +
     group('Wallpaper', `<div class="wp">${[['glow', 'Sunny glow'], ['sunrise', 'Sunrise'], ['dots', 'Dots'], ['plain', 'Plain']].map(([v, t]) =>
-      `<button data-k="wallpaper" data-v="${v}" class="${d.wallpaper === v ? 'on' : ''}" title="${t}" aria-label="${t}"><span style="${WP[v]}"></span></button>`).join('')}</div>`) +
+      `<button data-k="wallpaper" data-v="${v}" class="${d.wallpaper === v ? 'on' : ''}" title="${t}" aria-label="${t}"><span style="${WP[v]}"></span></button>`).join('')}</div>` + row('Your own picture', d.wallpaper.startsWith('/') ? esc(d.wallpaper.split('/').pop()) : 'PNG, JPEG or WebP', '<button class="btn" data-k="wp_own">Choose…</button><input type="file" id="wpfile" data-k="wp_file" accept="image/png,image/jpeg,image/webp" hidden>')) +
     group('Text', row('Text size', '', seg('text_size', [['normal', 'Default'], ['large', 'Large']], d.text_size))),
   dock: d => group('Dock', row('Icon size', '', rng('dsize', 40, 72, 2, d.size)) + row('Hide the Dock automatically', 'It slides up when you move the pointer to the bottom', sw('autohide', d.autohide))) +
     group('Kept in the Dock', (d.pinned || []).map((id, i) => { const a = (d.apps || []).find(x => x.id === id) || { id, name: id }; return `<div class="item">${appIcon(a, 28)}<span class="lbl">${esc(a.name)}</span>
@@ -195,7 +198,7 @@ const P = {
       row('Forget after', '', sel('clip_forget', [[0, 'Never (pinned items stay)'], [1, '1 hour'], [24, '1 day'], [168, '1 week']], d.clipboard.forget_after_hours))),
   compat: d => group('Windows apps (.exe)', row(`${ic('window')} Windows translator`, d.wine ? 'Installed. Open any .exe to run it.' : 'Downloads the first time you open a Windows app. You can get it now too.',
       d.job?.state === 'running' ? '<span class="spin"></span>' : `<button class="btn" data-k="${d.wine ? 'remove_wine' : 'install_wine'}">${d.wine ? 'Remove' : 'Get it now'}</button>`) +
-      row('Games', 'For Windows games, install Steam from the App Store: it includes Proton, the best game translator. Games with kernel anti-cheat (Fortnite, Valorant) can’t run on Linux; use cloud gaming in the browser.')) +
+      row('Games', 'Steam, which games work, and the overlay have their own page: Gaming')) +
     group('Mac apps (.app)', row('Mac translator', d.darling ? 'Installed (experimental)' : 'Experimental and not included: most Mac apps with windows can’t run yet. Look for the Linux or web version of the app instead.')) +
     group('Safety', row('Ask every time', 'Ask for permission each time a program from another system opens, not just the first time', sw('ask_every', d.ask_every_time))),
   printers: d => group('Your printers', d.printers.length ? d.printers.map(p => row(`${ic('printer')} ${esc(p.name)}`, (p.added ? 'Added on this computer' : 'Found by itself, ready to use') + (p.chosen && d.printers.length > 1 ? ' · print windows start with this one' : ''),
@@ -300,6 +303,7 @@ const shares = () => group('Shared folders', `<div class="item"><span class="lbl
 const wired = d => (d.connections || []).length ? group('Other connections', d.connections.map(c => row(`${esc(c.name)}`, `${c.type} · ${esc(c.device || '')}`)).join('')) : '';
 const WP = { glow: 'background:radial-gradient(70% 70% at 85% 10%,#F5E636aa,transparent 62%),radial-gradient(60% 60% at 5% 100%,#FFF8A8,transparent 60%),#F2F1E6',
   sunrise: 'background:linear-gradient(170deg,#FFF8A8,#F2F1E6 55%)', dots: 'background:radial-gradient(circle at 1px 1px,rgba(64,58,27,.18) 1.2px,transparent 0) 0 0/10px 10px,#F2F1E6', plain: 'background:#F2F1E6' };
+const ACCENTS = [['#F5E636', 'Sunny'], ['#FFC46B', 'Apricot'], ['#FFB0A1', 'Coral'], ['#F7B3D2', 'Blossom'], ['#CDBBFF', 'Lilac'], ['#A9CCFF', 'Sky'], ['#9BE3D8', 'Lagoon'], ['#B9E38D', 'Meadow'], ['#E3DCC8', 'Sand']];
 function langName(l) { try { const c = l.split('.')[0].replace('_', '-'); return new Intl.DisplayNames([c], { type: 'language' }).of(c) + ` (${c})`; } catch { return l; } }
 
 // ---------------------------------------------------------------- what each control does
@@ -326,7 +330,8 @@ const HANDLERS = {
       const arg = { mode: { mode: v }, scale: { scale: +v }, rot: { transform: v }, en: { enabled: v } }[what];
       if (arg) sys('display', 'apply', { name, ...arg }); },
   },
-  look: { theme: v => look({ theme: v }), wallpaper: v => look({ wallpaper: v }), text_size: v => look({ text_size: v }) },
+  look: { theme: v => look({ theme: v }), wallpaper: v => look({ wallpaper: v }), text_size: v => look({ text_size: v }), accent: v => look({ accent: v.toUpperCase() }).catch(e => { render(); err(e); }), themes: () => api('act', { act: { type: 'store', id: 'themes' } }),
+    wp_own: () => $('#wpfile').click(), wp_file: (_v, el) => { const f = el.files[0]; if (f) asData(f).then(x => api('themes/picture', { data: x })).then(show).catch(err); } },
   access: { cursor: v => sys('access', '', { cursor: +v }), reader: v => sys('access', '', { reader: v }), ...Object.fromEntries([['large', v => ({ text_size: v ? 'large' : 'normal' })], ['high_contrast', v => ({ high_contrast: v })], ['reduce_motion', v => ({ reduce_motion: v })]].map(([k, f]) => [k, v => api('settings/look', f(v)).then(() => show(true)).catch(err)])) },
   dock: {
     dsize: v => api('dock', { size: +v }).then(show), autohide: v => api('dock', { autohide: v }).then(show),

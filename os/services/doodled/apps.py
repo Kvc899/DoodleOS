@@ -132,6 +132,10 @@ def launch(app_id, files=()):
     return a
 
 # ---------- icons ----------
+def forget_icons():
+    """The theme changed: look for every icon again."""
+    _icons.clear()
+
 def icon_path(name, size=96):
     if not name:
         return None
@@ -140,7 +144,11 @@ def icon_path(name, size=96):
     key = (name, size)
     if key in _icons:
         return _icons[key]
-    found = None
+    import themes
+    found = themes.icon(name)
+    if found:
+        _icons[key] = found
+        return found
     for base in ICON_DIRS:
         for theme in ICON_THEMES:
             for s in SIZES:

@@ -36,7 +36,7 @@ def visible(app_list):
 
 def mako_text(m):
     """The extra sections for a mode. Names are quoted the way mako wants, and odd characters are left out."""
-    out = [f"include={MAKO_BASE}", "", "[mode=focus]", "invisible=1", "", "[app-name=doodle-osd mode=focus]", "invisible=0"]
+    out = [f"include={MAKO_BASE}", f"progress-color=over {store.get('look')['accent']}", "", "[mode=focus]", "invisible=1", "", "[app-name=doodle-osd mode=focus]", "invisible=0"]
     if m:
         for a in m.get("allow") or []:
             app = apps.get(a)

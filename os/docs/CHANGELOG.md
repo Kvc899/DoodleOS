@@ -76,6 +76,7 @@ Two small updates to 1.0 followed within a day:
 
 | Version | Date | What's new |
 |:--|:--|:--|
+| 1.0.4 | 13 December 2026 | Updated SDK runtime and security hardening |
 | 1.0.3 | 12 December 2026 | The signer knows the newest DoodleOS shortcuts, so it stops you before an app asks for one of them |
 | 1.0.2 | 12 December 2026 | Problems are reported on GitHub now |
 | 1.0.1 | 12 December 2026 | Apps can print and have keyboard shortcuts. `check` finds shortcuts that aren't allowed |
