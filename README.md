@@ -17,8 +17,6 @@
 ### [⬇️ Download](#%EF%B8%8F-download) &nbsp;·&nbsp; [🚀 Set it up](#-set-it-up) &nbsp;·&nbsp; [📸 See it](#-see-it) &nbsp;·&nbsp; [🛡️ Security](#%EF%B8%8F-how-it-keeps-you-safe) &nbsp;·&nbsp; [✨ Local AI](#-built-in-local-ai) &nbsp;·&nbsp; [⌨️ Shortcuts](#%EF%B8%8F-shortcuts) &nbsp;·&nbsp; [🧩 Code it](#-how-to-code-it) &nbsp;·&nbsp; [🌐 Website](https://doodleos.kvchub.com/) &nbsp;·&nbsp; [📝 Blog](https://doodleos.kvchub.com/blog/)
 
 
-<br><br>
-<sub>🎁 Happy Holidays &amp; Happy New Year from DoodleOS · Built with care on Debian 13</sub>
 </div>
 
 > 🎄 **Happy Holidays & Warm Winter Wishes from DoodleOS!** Unwrap a calmer, faster, zero-tracking computer for yourself or a family member's laptop — 100% free, with no account and no telemetry.
@@ -281,8 +279,6 @@ doodle-sdk run todo
     <button class="btn primary">Add</button>
   </form>
   <div class="group" id="list">
-<br><br>
-<sub>🎁 Happy Holidays &amp; Happy New Year from DoodleOS · Built with care on Debian 13</sub>
 </div>
 </main>
 </body>
