@@ -1,4 +1,6 @@
-# DoodleOS: system code
+# 🎄 DoodleOS: system code · Winter 2026 Holiday Edition
+
+> ❄️ **Happy Holidays from DoodleOS!** Every piece of the desktop, native Rust security core, and on-device Gemma AI integration lives here in plain, readable code.
 
 DoodleOS is Debian 13 with its own desktop on top. We write only the parts that make it different: the
 desktop shell, the system apps, the on-device AI, the installer and the start-up pieces. Everything

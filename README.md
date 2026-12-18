@@ -7,6 +7,7 @@
 
 <br>
 
+[![Happy Holidays](https://img.shields.io/badge/%F0%9F%8E%84_Happy_Holidays-Winter_2026-1E5B3A?style=for-the-badge&labelColor=C83E2B)](https://doodleos.kvchub.com/)
 [![Version 1.05](https://img.shields.io/badge/version-1.05-F5E636?style=for-the-badge&labelColor=403A1B)](https://github.com/Kvc899/DoodleOS/releases)
 [![Intel, AMD and ARM64](https://img.shields.io/badge/runs_on-Intel_·_AMD_·_ARM64-F5E636?style=for-the-badge&labelColor=403A1B)](#-set-it-up)
 [![Built on Debian 13](https://img.shields.io/badge/built_on-Debian_13-F5E636?style=for-the-badge&labelColor=403A1B&logo=debian&logoColor=FFF8A8)](https://www.debian.org)
@@ -15,7 +16,12 @@
 
 ### [⬇️ Download](#%EF%B8%8F-download) &nbsp;·&nbsp; [🚀 Set it up](#-set-it-up) &nbsp;·&nbsp; [📸 See it](#-see-it) &nbsp;·&nbsp; [🛡️ Security](#%EF%B8%8F-how-it-keeps-you-safe) &nbsp;·&nbsp; [✨ Local AI](#-built-in-local-ai) &nbsp;·&nbsp; [⌨️ Shortcuts](#%EF%B8%8F-shortcuts) &nbsp;·&nbsp; [🧩 Code it](#-how-to-code-it) &nbsp;·&nbsp; [🌐 Website](https://doodleos.kvchub.com/) &nbsp;·&nbsp; [📝 Blog](https://doodleos.kvchub.com/blog/)
 
+
+<br><br>
+<sub>🎁 Happy Holidays &amp; Happy New Year from DoodleOS · Built with care on Debian 13</sub>
 </div>
+
+> 🎄 **Happy Holidays & Warm Winter Wishes from DoodleOS!** Unwrap a calmer, faster, zero-tracking computer for yourself or a family member's laptop — 100% free, with no account and no telemetry.
 
 **DoodleOS is a complete operating system for your PC or laptop.** It has its own desktop, settings, App Store, installer and virus protection, on top of Debian 13.
 No ads, no subscription and no account. You can keep Windows next to it, and try everything from a USB stick before anything on your computer changes.
@@ -274,7 +280,10 @@ doodle-sdk run todo
     <input class="field" id="text" placeholder="What do you need to do?">
     <button class="btn primary">Add</button>
   </form>
-  <div class="group" id="list"></div>
+  <div class="group" id="list">
+<br><br>
+<sub>🎁 Happy Holidays &amp; Happy New Year from DoodleOS · Built with care on Debian 13</sub>
+</div>
 </main>
 </body>
 </html>
@@ -473,6 +482,9 @@ So this is source you can read and build, but not "open source" in the official 
 <br>
 <a href="https://doodleos.kvchub.com/"><img src="os/website/public/img/logo.svg" width="72" alt="DoodleOS"></a>
 <br><br>
-<b>Ready for a brighter computer?</b><br>
+<b>🎄 Ready for a brighter computer this holiday season? ❄️</b><br>
 <a href="#-set-it-up">Set it up</a> · <a href="https://doodleos.kvchub.com/">doodleos.kvchub.com</a> · <a href="https://doodleos.kvchub.com/hardware">Hardware check</a> · <a href="https://doodleos.kvchub.com/blog/">Blog</a> · <a href="https://doodleos-dev.kvchub.com/">Developers</a>
+
+<br><br>
+<sub>🎁 Happy Holidays &amp; Happy New Year from DoodleOS · Built with care on Debian 13</sub>
 </div>
