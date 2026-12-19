@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Phone Relay · Away From Home · DoodleOS Cloud</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/cloud.css">
+  <script type="module" src="/phone-relay/phone.js"></script>
+</head>
+<body>
+<div class="festive-bar" role="region" aria-label="Holiday greeting">
+  <span class="festive-bar-in"><span class="festive-pill">🎄 Happy Holidays</span><span>Phone Relay · Encrypted away-from-home bridge to your DoodleOS PC</span></span>
+</div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32"><span>Phone Relay</span></a>
+    <span class="badge-status"><span class="dot"></span><span>Zero-Storage Tunnel</span></span>
+    <span class="grow"></span>
+    <nav class="nav"><a class="pill-help" href="/">← Doodle Cloud</a></nav>
+  </div>
+</header>
+
+<main class="wrap block">
+  <div class="sec-head">
+    <div>
+      <h1>Away-From-Home Phone Connect</h1>
+      <p class="sec-sub">Reach your home DoodleOS computer over 5G/LTE when you aren’t on the same Wi-Fi. Every message, clipboard item, AI question, and file chunk passes straight through RAM encrypted with <code>ECDH + AES-256-GCM</code>.</p>
+    </div>
+  </div>
+
+  <section id="pairCard" class="card" style="max-width:640px">
+    <label class="soft" for="phoneCode"><b>20-character Away-From-Home Code</b> (from <b>Settings › Phone</b>)</label>
+    <div class="filters">
+      <input id="phoneCode" class="search-in" style="flex:1;font-family:ui-monospace,monospace;text-transform:uppercase" maxlength="25" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+      <button id="btnPhoneConnect" class="btn sun" type="button">Connect Tunnel</button>
+    </div>
+    <p id="phoneStatus" class="soft"></p>
+  </section>
+
+  <section id="consolePanel" class="block" hidden>
+    <div class="grid-2">
+      <article class="card">
+        <span class="check-tag">Clipboard &amp; Quick Files</span>
+        <h3 id="pcName">Connected Computer</h3>
+        <textarea id="clipText" class="search-in" rows="3" placeholder="Paste text or a URL to beam to your home computer’s clipboard…"></textarea>
+        <div class="actions" style="justify-content:flex-start">
+          <button id="btnSendClip" class="btn sun" type="button">Send to PC Clipboard</button>
+          <button id="btnPullClip" class="btn ghost" type="button">Pull PC Clipboard</button>
+          <button id="btnListDesk" class="btn ghost" type="button">List Desktop Files</button>
+        </div>
+        <div id="filesOut" class="mt-lg"></div>
+      </article>
+
+      <article class="card">
+        <span class="check-tag">Home On-Device AI</span>
+        <h3>Ask Your Computer’s Local AI</h3>
+        <p class="soft">Runs privately on your home computer’s hardware — zero cloud AI.</p>
+        <div class="filters">
+          <input id="aiPrompt" class="search-in" style="flex:1" placeholder="Ask your home computer’s Gemma AI…">
+          <button id="btnAskAi" class="btn sun" type="button">Ask →</button>
+        </div>
+        <pre id="aiAnswer" class="cmd-block" hidden></pre>
+      </article>
+    </div>
+  </section>
+</main>
+</body>
+</html>

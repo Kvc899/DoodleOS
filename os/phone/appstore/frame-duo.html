@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<!-- One App Store picture for "iPhone duo" (the opened, fold-out screen): frame-duo.html?shot=home&t=Title&s=Subtitle
+     699×1017 at 2× = 1398×2034, or 669×951 at 3× = 2007×2853. The layout follows the window size. -->
+<html lang="en"><head><meta charset="utf-8">
+<style>
+html,body{margin:0;width:100vw;height:100vh;overflow:hidden}
+body{background:#F5E636;font-family:system-ui,-apple-system,sans-serif;color:#403A1B;position:relative}
+body::before{content:"";position:absolute;inset:auto -140px -300px -140px;height:640px;background:#FFF8A8;border-radius:50%}
+h1{position:relative;margin:52px 48px 0;font-size:42px;line-height:1.05;letter-spacing:-.8px;font-weight:800;text-align:center}
+p{position:relative;margin:12px 70px 0;font-size:19px;line-height:1.35;text-align:center;font-weight:500;opacity:.85}
+.dev{position:absolute;left:60px;right:60px;top:228px;height:900px;border-radius:36px;
+  box-shadow:0 0 0 14px #403A1B,0 0 0 16px #2a2611,0 40px 80px #403A1B55;overflow:hidden;background:#F2F1E6}
+iframe{border:0;width:100%;height:900px;display:block}
+</style></head><body>
+<script>const q = new URLSearchParams(location.search);
+document.write(`<h1>${q.get('t')}</h1><p>${q.get('s')}</p><div class="dev"><iframe src="demo.html?device=ipad&shot=${q.get('shot')}"></iframe></div>`);</script>
+</body></html>

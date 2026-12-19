@@ -35,6 +35,7 @@ kbd{font:600 .82em/1 var(--f-ui);background:var(--white);border:1px solid var(--
 
 /* top bar */
 .top{position:sticky;top:0;z-index:50;background:rgba(242,241,230,.82);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid transparent;transition:border-color .2s}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-13px;height:14px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='16' viewBox='0 0 160 16'%3E%3Cpath d='M0 1.5 Q40 9.5 80 1.5 Q120 9.5 160 1.5' fill='none' stroke='%23255E3E' stroke-width='1.5' opacity='.72'/%3E%3Crect x='18.5' y='4' width='3' height='2.5' rx='.8' fill='%23255E3E'/%3E%3Ccircle cx='20' cy='9.5' r='3.6' fill='%23E04836'/%3E%3Ccircle cx='19' cy='8.5' r='1.1' fill='%23FFD3CC' opacity='.85'/%3E%3Crect x='58.5' y='3.5' width='3' height='2.5' rx='.8' fill='%23255E3E'/%3E%3Ccircle cx='60' cy='9' r='3.6' fill='%23F5E636'/%3E%3Ccircle cx='59' cy='8' r='1.1' fill='%23FFFDF0' opacity='.9'/%3E%3Crect x='98.5' y='4' width='3' height='2.5' rx='.8' fill='%23255E3E'/%3E%3Ccircle cx='100' cy='9.5' r='3.6' fill='%2335A862'/%3E%3Ccircle cx='99' cy='8.5' r='1.1' fill='%23CEFFE0' opacity='.85'/%3E%3Crect x='138.5' y='3.5' width='3' height='2.5' rx='.8' fill='%23255E3E'/%3E%3Ccircle cx='140' cy='9' r='3.6' fill='%23F5A623'/%3E%3Ccircle cx='139' cy='8' r='1.1' fill='%23FFF6D6' opacity='.9'/%3E%3C/svg%3E") repeat-x top center;filter:drop-shadow(0 2px 5px rgba(245,190,40,.28));animation:festiveTwinkle 3.4s ease-in-out infinite alternate}
 .top.scrolled{border-bottom-color:var(--line)}
 .top .wrap{display:flex;align-items:center;gap:28px;height:68px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 20px/1 var(--f-head);letter-spacing:-.01em}
@@ -313,3 +314,47 @@ footer .about{margin-top:14px;max-width:360px}
 .news>div{padding:26px;border:1px solid var(--line);border-radius:22px;background:var(--card)}
 .news h3{font-size:22px}.news small{display:block;margin:6px 0 14px;color:var(--soft);font-size:14px}.news ul{margin:0;padding-left:18px;font-size:16px}.news li{margin:8px 0}
 @media (max-width:900px){.news{grid-template-columns:1fr}}
+
+/* DoodleOS 2.0: countdown and teaser */
+.soon{background:#141206;color:var(--paper);padding:40px 0}
+.soon .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:40px;align-items:center}
+.soon .eyebrow{color:var(--sun)}
+.soon h2{font-size:clamp(36px,5vw,58px);line-height:1.05;margin:10px 0 18px;color:var(--paper)}
+.cd{display:flex;gap:12px;flex-wrap:wrap}
+.cd span{display:grid;justify-items:center;min-width:76px;padding:10px 8px;border-radius:14px;background:rgba(245,230,54,.08);border:1px solid rgba(245,230,54,.25);font:600 12px/1.2 var(--f-ui);text-transform:uppercase;letter-spacing:.05em;color:rgba(242,241,230,.7)}
+.cd b{font:800 38px/1.1 var(--f-ui);color:var(--sun);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none}
+.cd-out{margin:14px 0 0;color:rgba(242,241,230,.7);font-size:15px}
+.soon.here .cd{display:none}.soon.here .cd-out{font-size:22px;color:var(--sun);font-weight:700}
+.soon-lead{color:rgba(242,241,230,.8);font-size:18px;margin:0 0 22px}
+.soon-go{display:flex;flex-wrap:wrap;gap:12px}
+.btn.ghost.dark{background:rgba(242,241,230,.1);color:var(--paper)}.btn.ghost.dark:hover{background:rgba(242,241,230,.18)}
+.soon-film{width:100%;aspect-ratio:16/9;border-radius:18px;background:#000;box-shadow:0 20px 60px -20px rgba(0,0,0,.8)}
+@media (max-width:820px){.soon .wrap{grid-template-columns:1fr}.cd span{min-width:64px}.cd b{font-size:30px}}
+
+/* DoodleOS, Windows and macOS */
+.vs{margin:72px auto 0;max-width:min(980px,100%);min-width:0}
+.vs h3{font-size:clamp(24px,3vw,32px);text-align:center}
+.vs-scroll{max-width:100%;min-width:0;margin-top:26px;overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+.vs table{width:100%;min-width:640px;border-collapse:collapse;font-size:15.5px}
+.vs th,.vs td{padding:15px 18px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+.vs thead th{border-top:0;font:650 17px/1.2 var(--f-head);padding-top:20px}
+.vs tbody th{font-weight:600;width:22%;color:var(--ink)}
+.vs td{color:var(--soft);width:26%}
+.vs .us{background:var(--cream);color:var(--ink);font-weight:600}
+.vs thead .us{background:var(--sun)}
+.vs-note{margin:18px auto 0;max-width:760px;text-align:center;color:var(--soft);font-size:15px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mt10{margin-top:10px}
+.mt14{margin-top:14px}
+.mt24{margin-top:24px}
+.m0{margin:0}
+
+/* Festive Holiday Edition */
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%239A9268' stroke-width='1.2' stroke-linecap='round' opacity='.25'%3E%3Cpath d='M36 28v12M30 34h12M31.8 29.8l8.4 8.4M40.2 29.8l-8.4 8.4'/%3E%3Cpath d='M184 68v10M179 73h10M180.5 69.5l7 7M187.5 69.5l-7 7'/%3E%3Cpath d='M106 154v12M100 160h12M101.8 155.8l8.4 8.4M110.2 155.8l-8.4 8.4'/%3E%3Cpath d='M212 196v10M207 201h10M208.5 197.5l7 7M215.5 197.5l-7 7'/%3E%3C/g%3E%3Ccircle cx='78' cy='88' r='2' fill='%23D4A017' opacity='.22'/%3E%3Ccircle cx='152' cy='32' r='1.8' fill='%232B7A4B' opacity='.2'/%3E%3Ccircle cx='44' cy='188' r='2.2' fill='%23C83E2B' opacity='.18'/%3E%3Ccircle cx='168' cy='138' r='1.8' fill='%23D4A017' opacity='.2'/%3E%3C/svg%3E") repeat 0 0;animation:festiveSnow 26s linear infinite}
+body.dev::before{opacity:.7}
+main,footer{position:relative;z-index:1}
+.festive-bar{position:relative;z-index:55;background:linear-gradient(90deg,#184A30 0%,#226341 50%,#184A30 100%);color:#FAF8EC;border-bottom:1px solid rgba(245,230,54,.36);padding:8px 16px;text-align:center;font:600 13.5px/1.4 var(--f-ui)}
+.festive-bar-in{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px}
+.festive-pill{display:inline-flex;align-items:center;gap:5px;background:var(--sun);color:#1E351A;font:700 11.5px/1 var(--f-ui);letter-spacing:.04em;text-transform:uppercase;padding:4px 9px;border-radius:999px}
+@keyframes festiveSnow{from{background-position:0 0}to{background-position:120px 240px}}
+@keyframes festiveTwinkle{0%{opacity:.84;filter:drop-shadow(0 2px 4px rgba(245,190,40,.2))}100%{opacity:1;filter:drop-shadow(0 2px 8px rgba(245,214,54,.46))}}

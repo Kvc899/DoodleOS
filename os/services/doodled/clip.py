@@ -1,4 +1,5 @@
-"""Clipboard history (Super+V). Stored only on this computer, never sent anywhere.
+"""Clipboard history (Super+V). Stored only on this computer. A phone that was paired gets what's copied too (phone.py), straight
+over the Wi-Fi, when its Clipboard switch is on; also when the history itself is off.
 
 The session runs `wl-paste --watch doodlectl clip-changed`; every copy pings
 /api/clipboard/changed and we read the new content here. Entries marked as
@@ -6,6 +7,7 @@ secret by password managers are skipped.
 """
 import hashlib
 import json
+import os
 import subprocess
 import threading
 import time
@@ -31,9 +33,14 @@ def _load():
     return _items
 
 def _save():
-    DIR.mkdir(parents=True, exist_ok=True)
+    DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.chmod(DIR, 0o700)
+    except OSError:
+        pass
     tmp = INDEX.with_suffix(".tmp")
-    tmp.write_text(json.dumps(_items))
+    with os.fdopen(os.open(tmp, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        f.write(json.dumps(_items))
     tmp.replace(INDEX)
 
 def _prune(cfg):
@@ -62,8 +69,9 @@ def _run(args, inp=None):
 def changed():
     """Called on every copy."""
     cfg = store.get("clipboard")
-    if not cfg.get("enabled", True) or store.DEV:
+    if store.DEV:
         return None
+    keeps = cfg.get("enabled", True)
     try:
         types = _run(["wl-paste", "--list-types"]).stdout.decode(errors="ignore").split()
     except (OSError, subprocess.TimeoutExpired):
@@ -77,8 +85,10 @@ def changed():
         if data:
             h = hashlib.sha256(data).hexdigest()[:20]
             ext = img.split("/")[1]
-            DIR.mkdir(parents=True, exist_ok=True)
-            (DIR / f"{h}.{ext}").write_bytes(data)
+            if keeps:
+                DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+                with os.fdopen(os.open(DIR / f"{h}.{ext}", os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "wb") as f:
+                    f.write(data)
             entry = {"id": h, "kind": "image", "file": f"{h}.{ext}", "mime": img, "size": len(data)}
     elif any(t.startswith("text/") or t in ("UTF8_STRING", "STRING", "TEXT") for t in types):
         data = _run(["wl-paste", "--no-newline", "--type", "text"]).stdout[:MAX_TEXT]
@@ -89,6 +99,8 @@ def changed():
     if not entry or entry["id"] == _ignore_next[0]:
         _ignore_next[0] = None
         return None
+    if not keeps:
+        return {**entry, **({"data": data} if img else {})}
     with _lock:
         _load()
         old = next((i for i in _items if i["id"] == entry["id"]), None)

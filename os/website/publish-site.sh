@@ -12,7 +12,7 @@
 # Needs: wrangler logged in to the Cloudflare account that has the domain (npx wrangler login).
 set -eu
 OS=$(cd "$(dirname "$0")/.." && pwd)
-. "$OS/packaging/release.conf"
+. "${DOODLE_RELEASE_CONF:-$OS/packaging/release.conf}"
 die() { echo "publish-site: $*" >&2; exit 1; }
 [ -n "${SITE_URL:-}" ] && [ -n "${CF_SITE_WORKER:-}" ] && [ -n "${DOWNLOADS_URL:-}" ] && [ -n "${DOWNLOADS_PAGE:-}" ] && [ -n "${DEV_SITE_URL:-}" ] && [ -n "${CF_DEV_WORKER:-}" ] && [ -n "${SDK_VERSION:-}" ] && [ -n "${SOURCE_URL:-}" ] ||
   die "set SITE_URL, CF_SITE_WORKER, DEV_SITE_URL, CF_DEV_WORKER, SDK_VERSION, SOURCE_URL, DOWNLOADS_URL and DOWNLOADS_PAGE in packaging/release.conf first."
@@ -34,6 +34,13 @@ case $DOWNLOADS_PAGE in https://github.com/*) FILES_AT=GitHub ;; *) FILES_AT='Hu
 # what's online: checksum and size of each image
 for a in amd64 arm64; do
   iso=doodleos-$RELEASE-$a.iso
+  if [ -n "${DOODLE_ISO_DIR:-}" ]; then     # for a launch: the ISOs aren't public yet, so take what's in that folder
+    sha=$(cut -d' ' -f1 "$DOODLE_ISO_DIR/$iso.sha256") && [ "$(shasum -a 256 "$DOODLE_ISO_DIR/$iso" | cut -d' ' -f1)" = "$sha" ] ||
+      die "$DOODLE_ISO_DIR/$iso doesn't match its .sha256"
+    size=$(awk -v b="$(wc -c < "$DOODLE_ISO_DIR/$iso")" 'BEGIN { printf "%.1f GB", b / 1e9 }')
+    eval "SHA_$a=\$sha SIZE_$a=\$size"
+    continue
+  fi
   sha=$(curl -fsSL "$BASE/$iso.sha256" | cut -d' ' -f1) || die "$BASE/$iso.sha256 isn't online: run packaging/publish-github.sh downloads first"
   case $sha in *[!0-9a-f]*|'') die "$BASE/$iso.sha256 doesn't hold a checksum" ;; esac
   [ ${#sha} = 64 ] || die "$BASE/$iso.sha256 doesn't hold a checksum"
@@ -73,9 +80,14 @@ case $code in
   *) die "$DEV/sdk/$WHEEL answered $code" ;;
 esac
 
+# The home page has a block for before the 2.0 launch (the countdown and teaser) and one for after (the film).
+# DOODLE_LAUNCHED=1 builds the "after" page early, to stage it (website/launch/stage.sh).
+if [ "${DOODLE_LAUNCHED:-}" = 1 ] || [ "$(date -u +%Y%m%d%H%M)" -ge 202612232100 ]; then NOT_NOW=before; else NOT_NOW=after; fi
+
 fill() {   # fill in the placeholders of the given pages, and make sure none is left
   for f in "$@"; do
     sed -e "/<!--notary:$HIDE-->/,/<!--\\/notary-->/d" -e '/^<!--notary:[a-z]*-->$/d' -e '/^<!--\/notary-->$/d' \
+        -e "/<!--launch:$NOT_NOW-->/,/<!--\\/launch-->/d" -e '/^<!--launch:[a-z]*-->$/d' -e '/^<!--\/launch-->$/d' -e "s|%%SWITCH%%|${SWITCH_URL%/}|g" \
         -e "s|%%NOTARY%%|$NOTARY|g" -e "s|%%SITE%%|$SITE|g" -e "s|%%DEV%%|$DEV|g" -e "s|%%BASE%%|$BASE|g" -e "s|%%FILES%%|${DOWNLOADS_PAGE%/}|g" -e "s|%%FILES_AT%%|$FILES_AT|g" -e "s|%%SOURCE%%|${SOURCE_URL%/}|g" -e "s|%%RELEASE%%|$RELEASE|g" -e "s|%%VERSION%%|$VERSION|g" \
         -e "s|%%SDK_WHEEL%%|$WHEEL|g" -e "s|%%SDK_SHA%%|$WHEEL_SHA|g" -e "s|%%SDK_VERSION%%|$SDK_VERSION|g" \
         -e "s|%%AMD64_SHA%%|$SHA_amd64|g" -e "s|%%AMD64_SIZE%%|$SIZE_amd64|g" \
@@ -92,7 +104,24 @@ mkdir -p "$DEST/install"
 cp "$OS/install/from-windows.ps1" "$OS/install/from-linux.sh" "$DEST/install/"
 python3 "$OS/website/make-guide.py" docs "$DEST" "$DEV" "$SOURCE_URL"     # the documentation, from docs/*.md
 python3 "$OS/website/make-guide.py" news "$DEST/index.html"            # the newest versions, from docs/CHANGELOG.md
-fill "$DEST/index.html" "$DEST/hardware.html" "$DEST/404.html" "$DEST"/docs/*.html
+fill "$DEST/index.html" "$DEST/hardware.html" "$DEST/phone-connect.html" "$DEST/phone-connect-support.html" "$DEST/help.html" "$DEST/press.html" "$DEST/404.html" "$DEST"/docs/*.html "$DEST"/blog/*.html
+# a sitemap, so search engines find every page (and robots.txt says where it is)
+python3 - "$DEST" "$SITE" <<'PY'
+import sys, datetime
+from pathlib import Path
+dest, site = Path(sys.argv[1]), sys.argv[2].rstrip("/")
+day = datetime.date.today().isoformat()
+urls = []
+for f in sorted(dest.rglob("*.html")):
+    rel = f.relative_to(dest).as_posix()
+    if rel.startswith(("_", "phone/")) or rel == "404.html" or "noindex" in f.read_text(encoding="utf-8", errors="ignore")[:3000]:
+        continue
+    path = "/" + (rel[:-len("index.html")] if rel.endswith("index.html") else rel[:-5])
+    urls.append(f"  <url><loc>{site}{path}</loc><lastmod>{day}</lastmod></url>")
+(dest / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n", encoding="utf-8")
+print(f"sitemap.xml: {len(urls)} pages")
+PY
+printf '\nSitemap: %s/sitemap.xml\n' "$SITE" >> "$DEST/robots.txt"
 
 # the developer site: its own pages, plus what it shares with the main site
 P=$OS/website/public
@@ -102,6 +131,13 @@ cp -R "$P/fonts" "$DEVDEST/"
 cp "$P/style.css" "$P/motion.css" "$P/favicon.svg" "$P/robots.txt" "$P/404.html" "$DEVDEST/"
 cp "$P/img/logo.svg" "$P/img/og.jpg" "$DEVDEST/img/"
 cp "$P/js/appcheck.js" "$DEVDEST/js/"
+# The page for addresses that don't exist is the main site's: here its links and the files it needs go to the main site
+python3 - "$DEVDEST/404.html" <<'PY'
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1]); here = ("/style.css", "/motion.css", "/favicon.svg", "/fonts/", "/img/logo.svg", "/img/og.jpg", "/js/appcheck.js")
+p.write_text(re.sub(r'((?:href|src)=")(/[^"/][^"]*|/)(")', lambda m: m.group(0) if m.group(2).startswith(here) else m.group(1) + "%%SITE%%" + m.group(2) + m.group(3), p.read_text(encoding="utf-8")), encoding="utf-8")
+PY
 sed -n '1,/^$/p' "$P/_headers" | sed '/^$/d' > "$DEVDEST/_headers"     # the security headers, not the install/ rules
 mkdir "$DEVDEST/sdk"
 cp "$SDKTMP/$WHEEL" "$OS/sdk/install/install.sh" "$OS/sdk/install/install.ps1" "$DEVDEST/sdk/"
@@ -120,19 +156,15 @@ fill "$DEVDEST/index.html" "$DEVDEST/learn.html" "$DEVDEST/404.html" "$DEVDEST/s
 
 if [ -n "$LOCAL" ]; then echo "Websites built in $DEST and $DEVDEST (not uploaded)."; exit 0; fi
 
-deploy() {   # deploy WORKER DIR URL
-  cfg=$(dirname "$2")/$1-wrangler.json
-  cat > "$cfg" <<EOF
-{
-  "name": "$1",
-  "compatibility_date": "2026-12-01",
-  "assets": { "directory": "$2", "not_found_handling": "404-page", "html_handling": "auto-trailing-slash" },
-  "routes": [ { "pattern": "$(host "$3")", "custom_domain": true } ],
-  "workers_dev": false
-}
-EOF
-  npx --yes wrangler deploy --config "$cfg"
+# Until the 2.0 launch, the sites hold the launch, staged (website/launch/stage.sh): publishing as usual would take it away.
+if [ "$(date -u +%Y%m%d%H%M)" -lt 202612232100 ] && [ -z "${DOODLE_LAUNCH_DIR+x}" ]; then
+  die "the 2.0 launch is staged on the sites until 2026-12-23 21:00 UTC; publishing now would remove it. Use website/launch/stage.sh."
+fi
+deploy() {   # deploy WORKER DIR URL [LAUNCH_DIR]: through launch/build.py (videos in parts, and the files that wait for the launch)
+  out=$(dirname "$2")/$1-deploy
+  python3 "$OS/website/launch/build.py" --name "$1" --host "$(host "$3")" "$2" ${4:+"$4"} "$out"
+  npx --yes wrangler deploy --config "$out/wrangler.json"
   echo "Published: $3/"
 }
-deploy "$CF_SITE_WORKER" "$DEST" "$SITE"
-deploy "$CF_DEV_WORKER" "$DEVDEST" "$DEV"
+deploy "$CF_SITE_WORKER" "$DEST" "$SITE" "${DOODLE_LAUNCH_DIR:-}"
+deploy "$CF_DEV_WORKER" "$DEVDEST" "$DEV" "${DOODLE_LAUNCH_DEV_DIR:-}"

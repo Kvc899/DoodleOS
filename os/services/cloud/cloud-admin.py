@@ -41,6 +41,22 @@ def call(method, path, body=None, raw=False):
     except OSError as e:
         sys.exit(f"{BASE} can't be reached: {e}")
 
+def famous(app, name):
+    """Apps on Flathub with the same id or name. In the App Store they're side by side, so a copycat would fool people."""
+    try:
+        r = urllib.request.Request("https://flathub.org/api/v2/search", json.dumps({"query": name, "filters": []}).encode(), {"Content-Type": "application/json", "User-Agent": "DoodleOS"})
+        with urllib.request.urlopen(r, timeout=15) as f:
+            hits = json.load(f).get("hits", [])
+    except (OSError, ValueError):
+        return None
+    plain = lambda t: re.sub(r"[^a-z0-9]", "", str(t).lower())
+    return [f"{h.get('name')} ({h.get('app_id')})" for h in hits if h.get("app_id") == app or plain(h.get("name")) == plain(name)]
+
+def categories(m):
+    """The manifest's categories (the app menu's words) as the App Store's, so the app is under Games, Productivity and so on."""
+    have = [str(c).lower() for c in m.get("categories") or ["Utility"]]
+    return sorted({"audiovideo" if c in ("audio", "video") else c for c in have})
+
 day = lambda t: time.strftime("%d %b %H:%M", time.localtime(t))
 
 def fetch(app, version):
@@ -74,6 +90,8 @@ def main(a):
         print(f"{s['name']} {s['version']} by {s['developer']}\n{s['description']}\nDoodle Signature: {'yes, ' + str(p.notary.get('issued')) if p.notary else 'NO'}\nRevoked: {p.revoked or 'no'}\nCan use:")
         for x in s["permissions"]:
             print(f"  - {x['text']}: {x['purpose']}")
+        same = famous(p.id, s["name"])
+        print("Couldn't ask Flathub if a known app has this name. Look yourself." if same is None else f"CAREFUL: a known app has this name or id: {', '.join(same)}. Is it really the same developer?" if same else "No app on Flathub has this name.")
         print(f"The file: {f}\nTry it on DoodleOS before you say yes.")
     elif c == "yes" and len(a) == 3:
         _f, p, sha = fetch(a[1], a[2])
@@ -81,7 +99,7 @@ def main(a):
             sys.exit("It has no Doodle Signature: computers would refuse it.")
         m, s = p.manifest, p.summary()
         listing = {"name": m["name"], "summary": m.get("description", "")[:300], "about": m.get("about", "")[:4000], "developer": m["developer"], "website": m.get("website", "") if str(m.get("website", "")).startswith("https://") else "",
-                   "permissions": [x["text"] for x in s["permissions"]], "privacy": s["privacy"]["text"], "category": m.get("category", "")}
+                   "permissions": [x["text"] for x in s["permissions"]], "privacy": s["privacy"]["text"], "categories": categories(m)}
         call("POST", f"/app/{a[1]}/{a[2]}", {"ok": True, "sha256": sha, "listing": listing, "icon": base64.b64encode(p.icon_bytes()).decode()})
         print("It's in the store.")
     elif c == "no" and len(a) == 4:

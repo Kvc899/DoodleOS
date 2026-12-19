@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Family Limits · Browser Controls · DoodleOS Cloud</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/cloud.css">
+  <script type="module" src="/family/family.js"></script>
+</head>
+<body>
+<div class="festive-bar" role="region" aria-label="Holiday greeting">
+  <span class="festive-bar-in"><span class="festive-pill">🎄 Happy Holidays</span><span>DoodleOS Family · End-to-end encrypted screen-time controls</span></span>
+</div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32"><span>Family Controls</span></a>
+    <span class="badge-status"><span class="dot"></span><span>End-to-End Locked</span></span>
+    <span class="grow"></span>
+    <nav class="nav"><a class="pill-help" href="/">← Doodle Cloud</a></nav>
+  </div>
+</header>
+
+<main class="wrap block">
+  <div class="sec-head">
+    <div>
+      <h1>Family Controls From Your Phone</h1>
+      <p class="sec-sub">Approve extra screen time or update bedtime from any phone or browser. Your 20-character Family pairing code unlocks letters locally using <code>scrypt + AES-256-GCM</code> and is never sent to the server.</p>
+    </div>
+  </div>
+
+  <section class="card" style="max-width:640px">
+    <label class="soft" for="famCode"><b>20-character Family Pairing Code</b> (from <b>Settings › Family</b>)</label>
+    <div class="filters">
+      <input id="famCode" class="search-in" style="flex:1;font-family:ui-monospace,monospace;text-transform:uppercase" maxlength="25" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+      <button id="btnFamOpen" class="btn sun" type="button">Open Mailbox</button>
+    </div>
+    <p id="famStatus" class="soft"></p>
+  </section>
+
+  <section id="famPanel" class="block" hidden>
+    <div class="grid-2">
+      <article class="card">
+        <span class="check-tag">Child’s Computer</span>
+        <h3 id="childTitle">Connected DoodleOS</h3>
+        <p id="childStats" class="soft">Waiting for the child’s computer to post its status…</p>
+        <div id="asksBox" class="mt-lg"></div>
+      </article>
+
+      <article class="card">
+        <span class="check-tag">Quick Actions</span>
+        <h3>Grant Bonus Time Today</h3>
+        <p class="soft">Sends an encrypted <code>more</code> letter straight to the child’s DoodleOS computer:</p>
+        <div class="actions" style="justify-content:flex-start">
+          <button class="btn sun" type="button" data-more="15">+15 min</button>
+          <button class="btn ghost" type="button" data-more="30">+30 min</button>
+          <button class="btn ghost" type="button" data-more="60">+1 hour</button>
+        </div>
+
+        <h3 style="margin-top:16px">Daily Limit &amp; Bedtime</h3>
+        <div class="filters">
+          <label class="soft">Daily minutes <input id="limitMins" class="search-in" type="number" min="15" max="720" step="15" value="120" style="width:96px"></label>
+          <label class="soft">Bedtime <input id="bedStart" class="search-in" type="time" value="21:00" style="width:120px"></label>
+          <button id="btnSavePatch" class="btn ghost" type="button">Send Limits</button>
+        </div>
+        <p id="actionMsg" class="soft"></p>
+      </article>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Phone
+Comment=Your phone's messages, photos and files on this computer
+Exec=doodle-app phone
+Icon=doodle-phone
+Categories=Utility;Network;
+Keywords=android;sms;text;messages;photos;notifications;mirror;connect;call;
+StartupWMClass=org.doodleos.Phone
+StartupNotify=true

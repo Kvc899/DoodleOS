@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only taps and short messages, to notice "Copy". canRetrieveWindowContent is off: it can't read the screen, and it can't tap or type. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/clips_about" android:summary="@string/clips_short"
+    android:accessibilityEventTypes="typeViewClicked|typeNotificationStateChanged|typeWindowStateChanged|typeAnnouncement"
+    android:accessibilityFeedbackType="feedbackGeneric" android:notificationTimeout="50" android:canRetrieveWindowContent="false"
+    android:settingsActivity="org.doodleos.connect.Main"/>

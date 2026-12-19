@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!-- One App Store picture: a caption above the app. frame.html?shot=home&t=Title&s=Subtitle (440×956 at 3× = 1320×2868) -->
+<html lang="en"><head><meta charset="utf-8">
+<style>
+html,body{margin:0;width:440px;height:956px;overflow:hidden}
+body{background:#F5E636;font-family:system-ui,-apple-system,sans-serif;color:#403A1B;position:relative}
+body::before{content:"";position:absolute;inset:auto -120px -260px -120px;height:620px;background:#FFF8A8;border-radius:50%}
+h1{position:relative;margin:58px 34px 0;font-size:34px;line-height:1.08;letter-spacing:-.6px;font-weight:800;text-align:center}
+p{position:relative;margin:12px 40px 0;font-size:17px;line-height:1.35;text-align:center;font-weight:500;opacity:.85}
+.ph{position:absolute;left:50%;top:236px;width:440px;height:956px;margin-left:-220px;transform:scale(.72);transform-origin:top center;border-radius:62px;
+  box-shadow:0 0 0 11px #403A1B,0 0 0 13px #2a2611,0 40px 80px #403A1B55;overflow:hidden;background:#F2F1E6}
+iframe{border:0;width:440px;height:956px;display:block}
+</style></head><body>
+<script>const q = new URLSearchParams(location.search);
+document.write(`<h1>${q.get('t')}</h1><p>${q.get('s')}</p><div class="ph"><iframe src="demo.html?shot=${q.get('shot')}"></iframe></div>`);</script>
+</body></html>

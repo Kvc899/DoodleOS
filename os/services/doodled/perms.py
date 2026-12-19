@@ -2,6 +2,7 @@
 Decisions are tied to the exact file (path, inode, size, change time), so a changed file asks again."""
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 
@@ -24,9 +25,10 @@ def load():
         return {}
 
 def _save(d):
-    store.CONF.mkdir(parents=True, exist_ok=True)
+    store.CONF.mkdir(parents=True, exist_ok=True, mode=0o700)
     tmp = FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(d, indent=1))
+    with os.fdopen(os.open(tmp, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        f.write(json.dumps(d, indent=1))
     tmp.replace(FILE)
 
 def saved(path):
@@ -68,9 +70,10 @@ def ai_decision(app):
 def ai_set(app, name, allow):
     d = _ai_load()
     d[app] = {"name": name, "allow": bool(allow), "at": int(time.time())}
-    store.CONF.mkdir(parents=True, exist_ok=True)
+    store.CONF.mkdir(parents=True, exist_ok=True, mode=0o700)
     tmp = AI_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(d, indent=1))
+    with os.fdopen(os.open(tmp, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        f.write(json.dumps(d, indent=1))
     tmp.replace(AI_FILE)
 
 def ai_listing():

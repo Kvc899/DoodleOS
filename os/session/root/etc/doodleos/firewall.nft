@@ -10,7 +10,7 @@ table inet doodle_firewall {
 	set doors {
 		type inet_proto . inet_service
 		flags timeout
-		comment "opened for a while by Settings > Sync, closes by itself"
+		comment "opened for a while by Settings > Sync (closes by itself) or for a linked phone"
 	}
 	chain input {
 		type filter hook input priority filter; policy drop;
@@ -26,3 +26,6 @@ table inet doodle_firewall {
 		meta l4proto . th dport @doors accept
 	}
 }
+
+# What Settings opened for good, like the phone link (doodle-admin door phone)
+include "/etc/doodleos/doors.d/*.nft"

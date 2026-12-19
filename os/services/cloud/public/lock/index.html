@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Remote Lock · Lost Laptop Signal · DoodleOS Cloud</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/cloud.css">
+  <script type="module" src="/lock/lock.js"></script>
+</head>
+<body>
+<div class="festive-bar" role="region" aria-label="Holiday greeting">
+  <span class="festive-bar-in"><span class="festive-pill">🎄 Happy Holidays</span><span>Remote Lock · Burn-on-delivery emergency lock signal</span></span>
+</div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32"><span>Remote Lock</span></a>
+    <span class="badge-status"><span class="dot"></span><span>Burn-on-Delivery Signal</span></span>
+    <span class="grow"></span>
+    <nav class="nav"><a class="pill-help" href="/">← Doodle Cloud</a></nav>
+  </div>
+</header>
+
+<main class="wrap block">
+  <div class="sec-head">
+    <div>
+      <h1>Lock a Misplaced DoodleOS Laptop</h1>
+      <p class="sec-sub">Left your laptop at a café or hotel? Send an end-to-end encrypted lock signal and optional return message. If the laptop is online it locks immediately; if asleep, the single encrypted signal self-destructs the moment it’s delivered.</p>
+    </div>
+  </div>
+
+  <section class="card" style="max-width:620px">
+    <label class="soft" for="lockCode"><b>20-character Emergency Lock Code</b> (saved from <b>Settings › Remote Lock</b>)</label>
+    <input id="lockCode" class="search-in" style="font-family:ui-monospace,monospace;text-transform:uppercase" maxlength="25" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+
+    <label class="soft" for="lockNote"><b>Message to show on the lock screen (optional)</b></label>
+    <input id="lockNote" class="search-in" maxlength="160" placeholder="If found, please call or text +1 …">
+
+    <div class="actions" style="justify-content:flex-start;margin-top:6px">
+      <button id="btnSendLock" class="btn sun" type="button">Lock My Computer Now</button>
+    </div>
+    <p id="lockStatus" class="soft"></p>
+  </section>
+</main>
+</body>
+</html>

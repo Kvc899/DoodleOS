@@ -1,8 +1,10 @@
 # DoodleOS's default apps. People change them in Settings › Default Apps (that's saved in their own
 # ~/.config/mimeapps.list, which wins over this file).
 [Default Applications]
+application/pdf=org.gnome.Papers.desktop
 x-scheme-handler/http=chromium.desktop
 x-scheme-handler/https=chromium.desktop
 text/html=chromium.desktop
 application/xhtml+xml=chromium.desktop
 inode/directory=org.gnome.Nautilus.desktop
+text/calendar=doodle-calendar.desktop

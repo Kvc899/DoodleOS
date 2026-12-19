@@ -320,6 +320,25 @@ class InstallerPlanTests(unittest.TestCase):
             with self.assertRaises(self.m.Fail):
                 self.m.validate(bad)
 
+    def test_installer_app_hidden_and_unpinned_when_not_live(self):
+        import apps, store
+        with tempfile.TemporaryDirectory() as td:
+            desk = Path(td) / "doodle-installer.desktop"
+            desk.write_text("[Desktop Entry]\nType=Application\nName=Install DoodleOS\nExec=doodle-app installer\nIcon=doodle-installer\n")
+            with mock.patch.object(store, "is_live", return_value=False):
+                self.assertIsNone(apps._parse(desk))
+            with mock.patch.object(store, "is_live", return_value=True):
+                parsed = apps._parse(desk)
+                self.assertIsNotNone(parsed)
+                self.assertEqual(parsed["name"], "Install DoodleOS")
+            conf = Path(td) / "conf"
+            conf.mkdir()
+            (conf / "settings.json").write_text('{"dock": {"pinned": ["doodle-installer.desktop", "foot.desktop"]}}')
+            with mock.patch.object(store, "CONF", conf), mock.patch.object(store, "DEV", False), mock.patch.object(store, "is_live", return_value=False):
+                store.reload()
+                self.assertEqual(store.get("dock")["pinned"], ["foot.desktop"])
+            store.reload()
+
 class NetworkTest(unittest.TestCase):
     def test_share_address(self):
         import system

@@ -96,7 +96,7 @@ def _flatpaks():
     for line in _out("flatpak", "list", "--app", "--columns=application,name").splitlines():
         i, _, n = line.partition("\t")
         if APP_RE.match(i.strip()):
-            out.append((i.strip(), n.strip() or i, parse(_out("flatpak", "info", "--show-permissions", i.strip()))))
+            out.append((i.strip(), n.strip() or i, parse(_out("flatpak", "info", "-M", i.strip()))))
     return sorted(dict((x[0], x) for x in out).values(), key=lambda x: x[1].lower())
 
 def listing(_q=None):
@@ -132,7 +132,7 @@ def listing(_q=None):
                     "items": [{"kind": p["name"], "name": p["text"], "on": p["state"] == "granted", "text": p["purpose"] + (" · Asks the first time" if p["state"] == "prompt" else ""), "fixed": p["name"] == "files"} for p in a["perms"]]})
     for k, p in perms.listing():
         out.append({"id": k, "kind": "program", "name": p["name"], "icon": "application-x-executable", "changed": True, "what": {"windows": "Windows app", "mac": "Mac app"}.get(p["kind"], "Program"),
-                    "items": [{"kind": x, "name": {"net": "Internet", "docs": "Documents", "devices": "Microphone and camera", "x11": "Older display system"}[x], "on": x in p["allow"], "text": ""} for x in ("net", "docs", "devices")]})
+                    "items": [{"kind": x, "name": {"net": "Internet", "docs": "Documents", "devices": "Microphone and camera", "x11": "Older display system"}[x], "on": x in p["allow"], "text": ""} for x in ("net", "docs", "devices", "x11")]})
     open_ = 0 if store.DEV else len([a for a in apps.all_apps() if not (a.get("path") or "").startswith(("/var/lib/flatpak", str(store.HOME) + "/.local/share/flatpak")) and not a["id"].startswith("doodle")])
     return {"apps": out, "unsandboxed": open_}
 
@@ -153,7 +153,7 @@ def _set_store(app, kind, on):
         _portal_set({"camera": "devices"}.get(kind, kind), kind, app, {"location": "EXACT"}.get(kind, "yes") if on else {"location": "NONE"}.get(kind, "no"))
         return
     if kind == "files":
-        own = holes(parse(_out("flatpak", "info", "--show-permissions", app)))["files"]
+        own = holes(parse(_out("flatpak", "info", "-M", app)))["files"]
         args = [(f"--filesystem={f}" if on else f"--nofilesystem={f.partition(':')[0]}") for f in own]
     else:
         args = (OPEN if on else CLOSE)[kind]

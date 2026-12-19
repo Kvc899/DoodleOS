@@ -1,4 +1,4 @@
-// The DoodleOS cloud: accounts, the Doodle Store, shared themes, family messages and the remote-help relay.
+// The DoodleOS cloud: accounts, apps for the App Store, shared themes, family messages and the remote-help relay.
 //
 // What it can't do matters as much as what it does:
 //   * It never gets a password. The computer turns the password into two keys; one signs in (kept here only as a hash), the
@@ -125,7 +125,8 @@ on('POST', '/account/delete', async (req, env) => {         // everything goes, 
 // ---------------------------------------------------------------- family: locked letters between a parent's computer and a child's
 on('POST', '/box', async (req, env) => {
   const s = await account(req, env), n = await env.DB.prepare('select count(*) c from boxes where account = ?').bind(s.account).first(); need(n.c < 20, 'Too many computers');
-  const id = random(16); await env.DB.prepare('insert into boxes values (?, ?, ?)').bind(id, s.account, now()).run(); return json({ id });
+  // The id is half of the hash of the code that the child's computer gets typed in; the other half is the key and never comes here.
+  const id = (await read(req)).id; need(/^[0-9a-f]{32}$/.test(id || ''), 'Bad box'); need((await env.DB.prepare('insert or ignore into boxes values (?, ?, ?)').bind(id, s.account, now()).run()).meta.changes, 'Try again', 409); return json({ id });
 });
 const box = async (env, id) => { need(/^[0-9a-f]{32}$/.test(id) && await env.DB.prepare('select 1 from boxes where id = ?').bind(id).first(), 'This computer isn’t connected any more', 404); };
 on('POST', '/box/:id/:lane', async (req, env, p) => {
@@ -142,18 +143,18 @@ on('GET', '/box/:id/:lane', async (req, env, p) => {
 });
 on('DELETE', '/box/:id', async (req, env, p) => { const s = await account(req, env); await env.DB.batch([env.DB.prepare('delete from letters where box in (select id from boxes where id = ? and account = ?)').bind(p.id, s.account), env.DB.prepare('delete from boxes where id = ? and account = ?').bind(p.id, s.account)]); return json({ ok: true }); });
 
-// ---------------------------------------------------------------- the Doodle Store
+// ---------------------------------------------------------------- apps for the App Store
 const card = a => ({ ...JSON.parse(a.listing), id: a.id, version: a.version, size: a.size, sha256: a.sha256, changed: a.changed, downloads: a.downloads, rating: a.votes ? Math.round(10 * a.stars / a.votes) / 10 : null, votes: a.votes });
 async function recount(env, app) { await env.DB.prepare('update apps set stars = (select coalesce(sum(stars), 0) from reviews where app = ?1 and hidden = 0), votes = (select count(*) from reviews where app = ?1 and hidden = 0) where id = ?1').bind(app).run(); }
 on('GET', '/store', async (req, env) => {
   const q = new URL(req.url).searchParams, s = (q.get('q') || '').trim().slice(0, 60).toLowerCase(), sort = { new: 'made desc', top: '(stars + 12.0) / (votes + 4) desc, votes desc', popular: 'downloads desc' }[q.get('sort')] || 'downloads desc';
   const like = '%' + s.replace(/[\\%_]/g, '\\$&') + '%';
-  const l = await env.DB.prepare(`select * from apps where state = 'ok' and (?1 = '%%' or lower(listing) like ?1 escape '\\' or id like ?1 escape '\\') order by ${sort} limit 60`).bind(like).all();
+  const l = await env.DB.prepare(`select * from apps where state = 'ok' and (?1 = '%%' or lower(listing) like ?1 escape '\\' or id like ?1 escape '\\') and (?2 = '' or exists (select 1 from json_each(apps.listing, '$.categories') c where c.value = ?2)) order by ${sort} limit 60`).bind(like, (q.get('cat') || '').slice(0, 30)).all();
   return json({ apps: l.results.map(card) }, 200, { 'Cache-Control': 'public, max-age=120' });
 });
 on('GET', '/store/mine', async (req, env) => { const s = await account(req, env), l = await env.DB.prepare('select app, version, state, note, at from uploads where account = ? order by at desc limit 50').bind(s.account).all(); return json({ uploads: l.results }); });
 on('GET', '/store/:id', async (req, env, p) => {
-  const a = await env.DB.prepare("select * from apps where id = ? and state = 'ok'").bind(p.id).first(); need(a, 'That app isn’t in the Doodle Store', 404);
+  const a = await env.DB.prepare("select * from apps where id = ? and state = 'ok'").bind(p.id).first(); need(a, 'That app isn’t in the App Store', 404);
   const s = await account(req, env, false), l = await env.DB.prepare('select user, stars, body, version, at, account from reviews where app = ? and hidden = 0 order by at desc limit 50').bind(p.id).all();
   return json({ ...card(a), reviews: l.results.map(({ account: x, ...r }) => ({ ...r, mine: !!s && x === s.account })) });
 });
@@ -164,7 +165,7 @@ on('GET', '/store/:id/icon', async (req, env, p) => {
   return new Response(r.value, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } });
 });
 on('GET', '/store/:id/file', async (req, env, p) => {
-  const a = await env.DB.prepare("select * from apps where id = ? and state = 'ok'").bind(p.id).first(); need(a, 'That app isn’t in the Doodle Store', 404);
+  const a = await env.DB.prepare("select * from apps where id = ? and state = 'ok'").bind(p.id).first(); need(a, 'That app isn’t in the App Store', 404);
   const f = await env.FILES.get(`app/${p.id}/${a.version}`, 'arrayBuffer'); need(f, 'The app’s file is missing', 404);
   try { await limit(env, `dl|${p.id}|${await who(req, env)}`, 1, DAY); await env.DB.prepare('update apps set downloads = downloads + 1 where id = ?').bind(p.id).run(); } catch { /* counted today already */ }
   return new Response(f, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${p.id}.doodle"`, 'X-Content-Type-Options': 'nosniff' } });
@@ -181,7 +182,7 @@ on('PUT', '/store/:id/:version', async (req, env, p) => {    // `doodle publish`
   return json({ ok: true, sha256: sum, state: 'pending' });
 });
 on('POST', '/store/:id/review', async (req, env, p) => {
-  const s = await account(req, env), d = await read(req), a = await env.DB.prepare("select version, account from apps where id = ? and state = 'ok'").bind(p.id).first(); need(a, 'That app isn’t in the Doodle Store', 404);
+  const s = await account(req, env), d = await read(req), a = await env.DB.prepare("select version, account from apps where id = ? and state = 'ok'").bind(p.id).first(); need(a, 'That app isn’t in the App Store', 404);
   need(a.account !== s.account, 'You can’t review your own app', 403); await limit(env, 'rev|' + s.account, 20, DAY);
   if (d.remove) await env.DB.prepare('delete from reviews where app = ? and account = ?').bind(p.id, s.account).run();
   else { need([1, 2, 3, 4, 5].includes(d.stars), 'Pick 1 to 5 stars');
@@ -263,54 +264,179 @@ on('POST', '/admin/do', async (req, env) => {               // {what: app|theme|
   return json({ ok: true });
 });
 
-// ---------------------------------------------------------------- remote help: one room, two people, nothing kept
-// The computer that shares makes the room; the helper joins with the first half of the code. Everything that goes through is
-// locked with a key made from the second half, which this server never sees.
+// ---------------------------------------------------------------- zero-storage pass-through relays (Remote Help, Doodle Drop, Phone Relay, Lost-Laptop Lock)
+// Every byte flowing through a Room is locked end-to-end on the endpoints with keys derived from secrets this server never sees.
+const PAIRS = {
+  help: ['host', 'viewer'],
+  drop: ['sender', 'receiver'],
+  phone: ['computer', 'phone'],
+};
+
+function checkRelayOrigin(req) {
+  const o = req.headers.get('Origin');
+  if (!o) return;
+  let oh = '';
+  try { oh = new URL(o).host; } catch { throw new Stop('Bad origin', 403); }
+  need(oh === new URL(req.url).host, 'Bad origin', 403);
+}
+
 on('GET', '/help/:room', async (req, env, p) => {
   need(/^[0-9]{6}$/.test(p.room), 'That code isn’t right'); need(req.headers.get('Upgrade') === 'websocket', 'Use a WebSocket', 426);
   const role = new URL(req.url).searchParams.get('role'); need(['host', 'viewer'].includes(role), 'Bad role');
   await limit(env, `help|${role}|${await who(req, env)}`, role === 'host' ? 30 : 20, 900);
-  if (role === 'viewer') { const o = req.headers.get('Origin'); need(!o || new URL(o).host === new URL(req.url).host, 'Bad origin', 403); }
-  return env.ROOMS.get(env.ROOMS.idFromName(p.room)).fetch(req);
+  if (role === 'viewer') checkRelayOrigin(req);
+  const u = new URL(req.url); u.searchParams.set('kind', 'help');
+  return env.ROOMS.get(env.ROOMS.idFromName(p.room)).fetch(new Request(u, req));
 });
+
+on('GET', '/drop/:room', async (req, env, p) => {
+  need(/^[0-9]{6}$/.test(p.room), 'That code isn’t right'); need(req.headers.get('Upgrade') === 'websocket', 'Use a WebSocket', 426);
+  const role = new URL(req.url).searchParams.get('role'); need(['sender', 'receiver'].includes(role), 'Bad role');
+  await limit(env, `drop|${role}|${await who(req, env)}`, 40, 900);
+  checkRelayOrigin(req);
+  const u = new URL(req.url); u.searchParams.set('kind', 'drop');
+  return env.ROOMS.get(env.ROOMS.idFromName('drop:' + p.room)).fetch(new Request(u, req));
+});
+
+on('GET', '/phone/:pair', async (req, env, p) => {
+  need(/^[0-9a-f]{32}$/.test(p.pair), 'Bad pairing channel'); need(req.headers.get('Upgrade') === 'websocket', 'Use a WebSocket', 426);
+  const role = new URL(req.url).searchParams.get('role'); need(['computer', 'phone'].includes(role), 'Bad role');
+  await limit(env, `phone|${role}|${await who(req, env)}`, 60, 900);
+  if (role === 'phone') checkRelayOrigin(req);
+  const u = new URL(req.url); u.searchParams.set('kind', 'phone');
+  return env.ROOMS.get(env.ROOMS.idFromName('phone:' + p.pair)).fetch(new Request(u, req));
+});
+
+on('POST', '/lock/:id', async (req, env, p) => {
+  need(/^[0-9a-f]{32}$/.test(p.id), 'Bad lock channel');
+  await limit(env, `lock|send|${await who(req, env)}`, 20, 900);
+  const d = await read(req, 4096);
+  const packet = str(d.data, 24, 2048, 'The lock signal');
+  const u = new URL(req.url); u.searchParams.set('kind', 'lock');
+  return env.ROOMS.get(env.ROOMS.idFromName('lock:' + p.id)).fetch(new Request(u, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: packet, at: now() }),
+  }));
+});
+
+on('GET', '/lock/:id', async (req, env, p) => {
+  need(/^[0-9a-f]{32}$/.test(p.id), 'Bad lock channel');
+  await limit(env, `lock|dev|${await who(req, env)}`, 120, 900);
+  const u = new URL(req.url); u.searchParams.set('kind', 'lock');
+  return env.ROOMS.get(env.ROOMS.idFromName('lock:' + p.id)).fetch(new Request(u, req));
+});
+
 export class Room {
   constructor(state) { this.state = state; }
   async fetch(req) {
-    const role = new URL(req.url).searchParams.get('role'), there = this.state.getWebSockets(role), host = this.state.getWebSockets('host');
-    if (role === 'host' && there.length) return json({ error: 'busy' }, 409);
-    if (role === 'viewer' && !host.length) return json({ error: 'Nobody is sharing with that code. Ask for a new one.' }, 404);
-    if (role === 'viewer' && there.length) return json({ error: 'Somebody is helping already.' }, 409);
+    const q = new URL(req.url).searchParams, kind = q.get('kind') || 'help';
+
+    if (kind === 'lock') {
+      const devs = this.state.getWebSockets('device');
+      if (req.method === 'POST') {
+        const msg = await req.text();
+        // Hold solely the single <2 KB encrypted lock signal until the laptop acks or polls (max 24h)
+        await this.state.storage.put('pending', msg);
+        await this.state.storage.setAlarm(Date.now() + 24 * 3600_000);
+        if (devs.length) {
+          for (const w of devs) { try { w.send(msg); } catch {} }
+          return json({ ok: true, delivered: 'live' });
+        }
+        return json({ ok: true, delivered: 'queued_until_wake' });
+      }
+      if (req.headers.get('Upgrade') !== 'websocket') {
+        const pending = await this.state.storage.get('pending');
+        if (pending) await this.state.storage.deleteAll();
+        return json({ signal: pending ? JSON.parse(pending) : null });
+      }
+      for (const old of devs) { try { old.close(1000, 'Replaced'); } catch {} }
+      const [client, server] = Object.values(new WebSocketPair());
+      this.state.acceptWebSocket(server, ['device']);
+      await this.state.storage.setAlarm(Date.now() + 24 * 3600_000);
+      const pending = await this.state.storage.get('pending');
+      if (pending) {
+        try { server.send(pending); } catch {}
+      }
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    const [firstRole, secondRole] = PAIRS[kind] || PAIRS.help;
+    const role = q.get('role'), there = this.state.getWebSockets('role:' + role), first = this.state.getWebSockets('role:' + firstRole);
+    if (role === firstRole && there.length) return json({ error: 'busy' }, 409);
+    if (role === secondRole && !first.length) return json({ error: 'Nobody is waiting on that code yet. Check the code or start the other side first.' }, 404);
+    if (role === secondRole && there.length) return json({ error: 'Another device is already connected to that code.' }, 409);
     const [client, server] = Object.values(new WebSocketPair());
-    this.state.acceptWebSocket(server, [role]);
-    if (role === 'viewer') for (const w of host) w.send('{"relay":"joined"}');
-    else await this.state.storage.setAlarm(Date.now() + 4 * 3600_000);       // a session ends after four hours at the latest
+    this.state.acceptWebSocket(server, ['role:' + role, 'kind:' + kind]);
+    if (role === secondRole) for (const w of first) w.send('{"relay":"joined"}');
+    else await this.state.storage.setAlarm(Date.now() + (kind === 'phone' ? 12 : 4) * 3600_000);
     return new Response(null, { status: 101, webSocket: client });
   }
   webSocketMessage(ws, m) {
     if ((typeof m === 'string' ? m.length : m.byteLength) > 900_000) return ws.close(1009, 'Too big');
-    const [role] = this.state.getTags(ws);
-    for (const o of this.state.getWebSockets(role === 'host' ? 'viewer' : 'host')) { try { o.send(m); } catch { /* it just left */ } }
+    const tags = this.state.getTags(ws);
+    if (tags[0] === 'device') {
+      if (m === 'ack') this.state.storage.deleteAll();
+      return;
+    }
+    const role = (tags[0] || '').replace(/^role:/, ''), kind = (tags[1] || 'kind:help').replace(/^kind:/, '');
+    const [firstRole, secondRole] = PAIRS[kind] || PAIRS.help;
+    const peerRole = role === firstRole ? secondRole : firstRole;
+    for (const o of this.state.getWebSockets('role:' + peerRole)) { try { o.send(m); } catch { /* peer left */ } }
   }
   webSocketClose(ws) {
-    const [role] = this.state.getTags(ws);
-    for (const o of this.state.getWebSockets(role === 'host' ? 'viewer' : 'host')) { try { o.send('{"relay":"left"}'); if (role === 'host') o.close(1000, 'Sharing ended'); } catch { /* gone too */ } }
+    try { ws.close(1000); } catch { /* closed already */ }
+    const tags = this.state.getTags(ws);
+    if (tags[0] === 'device') {
+      if (m === 'ack') this.state.storage.deleteAll();
+      return;
+    }
+    const role = (tags[0] || '').replace(/^role:/, ''), kind = (tags[1] || 'kind:help').replace(/^kind:/, '');
+    const [firstRole, secondRole] = PAIRS[kind] || PAIRS.help;
+    const peerRole = role === firstRole ? secondRole : firstRole;
+    for (const o of this.state.getWebSockets('role:' + peerRole)) {
+      try {
+        o.send('{"relay":"left"}');
+        if (role === firstRole && kind !== 'phone') o.close(1000, 'Session ended');
+      } catch { /* gone too */ }
+    }
   }
   webSocketError(ws) { this.webSocketClose(ws); }
-  alarm() { for (const w of this.state.getWebSockets()) w.close(1000, 'Time is up'); }
+  async alarm() {
+    await this.state.storage.deleteAll();
+    for (const w of this.state.getWebSockets()) { try { w.close(1000, 'Time is up'); } catch {} }
+  }
 }
 
 // ----------------------------------------------------------------
+const LAUNCH = Date.parse('2026-12-23T21:00:00Z');   // 24 December 2026, 00:00 in UTC+3 (same second as DoodleOS 2.0)
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' ws: wss:; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    const isOpen = env.CLOUD_OPEN === '1' || Date.now() >= LAUNCH;
     try {
       if (u.pathname.startsWith('/v1/')) {
         for (const [m, re, fn] of R) { const g = m === req.method && re.exec(u.pathname); if (g) return await fn(req, env, g.groups || {}); }
         return json({ error: 'Not found' }, 404);
       }
-      if (u.pathname === '/') return json({ name: 'DoodleOS cloud', about: 'https://doodleos.kvchub.com/' });
-      const r = new Response((await env.PAGES.fetch(req)).body, await env.PAGES.fetch(req)); r.headers.set('Content-Security-Policy', CSP); r.headers.set('Referrer-Policy', 'no-referrer'); r.headers.set('X-Content-Type-Options', 'nosniff');
+      if (u.pathname === '/v1' || (u.pathname === '/' && /\bapplication\/json\b/i.test(req.headers.get('Accept') || '') && !/\btext\/html\b/i.test(req.headers.get('Accept') || ''))) {
+        return json({ name: 'DoodleOS cloud', open: isOpen, launches: '2026-12-23T21:00:00Z', about: 'https://doodleos.kvchub.com/' });
+      }
+      if (['/soon', '/soon/', '/soon.html', '/live', '/live/', '/live.html'].includes(u.pathname)) {
+        return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' } });
+      }
+      if (!isOpen && /^\/(help|drop|family|phone-relay|lock)(\/|$)/.test(u.pathname) && !/\.woff2$/i.test(u.pathname)) {
+        return Response.redirect(new URL('/#locked', u).toString(), 302);
+      }
+      const assetReq = u.pathname === '/'
+        ? new Request(new URL(isOpen ? '/live' : '/soon', u), { method: req.method, headers: req.headers })
+        : req;
+      const p = await env.PAGES.fetch(assetReq), r = new Response(p.body, p);
+      r.headers.set('Content-Security-Policy', CSP);
+      r.headers.set('Referrer-Policy', 'no-referrer');
+      r.headers.set('X-Content-Type-Options', 'nosniff');
+      if (u.pathname === '/') r.headers.set('Cache-Control', 'no-store');
       return r;
     } catch (e) {
       if (e instanceof Stop) return json({ error: e.message }, e.status);

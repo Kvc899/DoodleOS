@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doodle Home</title>
+<meta name="description" content="The DoodleOS home page: search the web, your shortcuts and a tip a day. No account, no tracking.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='26' fill='%23F5E636'/%3E%3Cg fill='none' stroke='%23403A1B' stroke-width='6' stroke-linecap='round'%3E%3Ccircle cx='48' cy='48' r='13'/%3E%3Cpath d='M71.00 48.00L78.00 48.00M64.26 64.26L69.21 69.21M48.00 71.00L48.00 78.00M31.74 64.26L26.79 69.21M25.00 48.00L18.00 48.00M31.74 31.74L26.79 26.79M48.00 25.00L48.00 18.00M64.26 31.74L69.21 26.79'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="start.css">
+</head><body>
+<header>
+  <span class="festive-note">🎄 Happy Holidays from DoodleOS</span>
+  <a href="https://doodleos.kvchub.com/help">Help</a>
+  <a href="https://doodleos-cloud.kvchub.com/">Doodle Cloud</a>
+  <button id="edit" class="ghost" aria-label="Change this page" title="Change this page">⚙</button>
+</header>
+<main>
+  <svg class="sun" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="26" fill="#F5E636"/><g fill="none" stroke="#403A1B" stroke-width="6" stroke-linecap="round"><circle cx="48" cy="48" r="13"/><path d="M71 48h7M64.26 64.26l4.95 4.95M48 71v7M31.74 64.26l-4.95 4.95M25 48h-7M31.74 31.74l-4.95-4.95M48 25v-7M64.26 31.74l4.95-4.95"/></g></svg>
+  <h1 id="hi">Hello</h1>
+  <p id="day" class="muted"></p>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search the web" aria-label="Search the web" autocomplete="off" autofocus>
+    <button id="engine" class="pill" aria-label="Search with">DuckDuckGo</button>
+    <button id="go" class="go" aria-label="Search">→</button>
+  </div>
+  <nav id="tiles" aria-label="Shortcuts"></nav>
+  <section class="tip" aria-label="Tip of the day"><b>Tip of the day</b><span id="tip"></span><button id="more" class="ghost small">Another tip</button></section>
+  <nav class="doodle" aria-label="DoodleOS">
+    <a href="https://doodleos.kvchub.com/">DoodleOS</a><a href="https://doodleos.kvchub.com/docs/changelog">What's new</a><a href="https://doodleos.kvchub.com/docs/updates">Updates</a>
+    <a href="https://doodleos-dev.kvchub.com/">For developers</a><a href="https://doodleos-cloud.kvchub.com/">Doodle Cloud</a><a href="https://doodleos-switch.kvchub.com/">Switch a friend</a>
+  </nav>
+</main>
+<dialog id="dlg">
+  <h2>Change this page</h2>
+  <label>Search with <select id="eng"></select></label>
+  <h3>Shortcuts</h3>
+  <ul id="list"></ul>
+  <div class="add"><input id="nn" placeholder="Name" aria-label="Name"><input id="nu" placeholder="Address, like wikipedia.org" aria-label="Address"><button id="addb">Add</button></div>
+  <p class="muted small">Everything here stays in this browser. This page has no account, no ads and no tracking.</p>
+  <div class="end"><button id="reset" class="ghost">Start over</button><button id="done" class="primary">Done</button></div>
+</dialog>
+<script src="start.js"></script>
+</body></html>

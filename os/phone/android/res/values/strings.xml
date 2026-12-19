@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Doodle Phone Connect</string>
+    <string name="share">Send to computer</string>
+    <string name="tile">Send copied</string>
+    <string name="clips">Shared clipboard (Doodle Phone Connect)</string>
+    <string name="clips_short">Copy here, paste on your computer</string>
+    <string name="clips_about">When you copy something on this phone, it goes straight to your own DoodleOS computer over the Wi-Fi, so you can paste it there.\n\nFor that, this service notices when you tap “Copy”, and then looks at the clipboard. It can’t read your screen, and it can’t tap or type. Passwords that an app marks as secret stay on the phone. Nothing goes to the internet.</string>
+    <color name="ink">#403A1B</color>
+    <color name="paper">#F2F1E6</color>
+    <color name="ground">#F2F1E6</color>
+    <color name="sun">#F5E636</color>
+    <style name="Doodle" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/ink</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:statusBarColor">@color/paper</item>
+        <item name="android:navigationBarColor">@color/paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Clear" parent="@android:style/Theme.Translucent.NoTitleBar"/>
+</resources>

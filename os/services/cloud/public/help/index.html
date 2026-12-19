@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Help somebody · DoodleOS</title><link rel="stylesheet" href="/help/help.css"></head><body>
+<main id="start"><div class="card">
+  <div class="festive-chip">🎄 Happy Holidays · DoodleOS Remote Help</div><br>
+  <svg viewBox="0 0 48 48" width="56" aria-hidden="true"><path d="M8 30c-3-13 5-24 17-24s21 10 17 23c-2.5 8.5-9 12-17 12S10 38 8 30z" fill="#F5E636"/><circle cx="19" cy="22" r="2.4" fill="#403A1B"/><circle cx="30" cy="22" r="2.4" fill="#403A1B"/><path d="M19 30q5.500 4.500 11 0" stroke="#403A1B" stroke-width="2.400" fill="none" stroke-linecap="round"/></svg>
+  <h1>Help somebody</h1><p>They open <b>Settings › Remote Help</b> on their DoodleOS computer, press <b>Get help</b> and read you the code.</p>
+  <form id="f" autocomplete="off"><label>Number<input id="room" inputmode="numeric" maxlength="7" placeholder="482 913" required></label><label>Letters<input id="secret" maxlength="9" placeholder="KTRX-9PWM" autocapitalize="characters" spellcheck="false" required></label><button>See their screen</button></form>
+  <p id="msg" role="alert"></p><p class="small">What you see and type is locked between your two computers. The server in between can’t read it.</p>
+</div></main>
+<div id="view" hidden><header><b id="st">Connected</b><span class="g"></span><button id="ctl">Ask to use mouse and keyboard</button><button id="full">Full screen</button><button id="end">End</button></header><div id="stage" tabindex="0"><canvas id="c"></canvas><p id="over" hidden></p></div></div>
+<script type="module" src="/help/help.js"></script></body></html>

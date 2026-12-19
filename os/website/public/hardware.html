@@ -16,6 +16,7 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div class="festive-bar" role="region" aria-label="Holiday greeting"><span class="festive-bar-in"><span class="festive-pill">🎄 Happy Holidays</span><span>Warm winter wishes from DoodleOS · 20-second hardware compatibility check</span></span></div>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="/" aria-label="DoodleOS home"><img src="/img/logo.svg" alt="" width="34" height="34">DoodleOS</a>
@@ -43,12 +44,25 @@
   </ul>
   <section aria-labelledby="need">
     <h2 id="need">What you need</h2>
-    <ul class="hw">
-      <li><div><b>Processor</b><span>64-bit Intel or AMD (x86_64), or ARM64</span></div></li>
-      <li><div><b>Memory</b><span>4 GB. 6 GB to install without a USB stick, and 8 GB or more for the AI</span></div></li>
-      <li><div><b>Disk</b><span>32 GB</span></div></li>
-      <li><div><b>Start-up</b><span>UEFI. Secure Boot can stay on for Intel and AMD PCs</span></div></li>
-    </ul>
+    <div class="need2">
+      <div><h3>Minimum <small>it runs</small></h3>
+      <ul class="hw">
+        <li><div><b>Processor</b><span>64-bit Intel or AMD (x86_64) with 2 cores, or ARM64</span></div></li>
+        <li><div><b>Memory</b><span>4 GB (6 GB to install without a USB stick)</span></div></li>
+        <li><div><b>Disk</b><span>32 GB</span></div></li>
+        <li><div><b>Start-up</b><span>UEFI. Secure Boot can stay on for Intel and AMD PCs</span></div></li>
+        <li><div><b>Graphics</b><span>Any. Without a working driver it still runs, only slower</span></div></li>
+      </ul></div>
+      <div class="rec"><h3>Recommended <small>fast and smooth</small></h3>
+      <ul class="hw">
+        <li><div><b>Processor</b><span>4 cores from 2018 on: Intel Core i5 8th gen, AMD Ryzen 3000, Intel N100, or newer</span></div></li>
+        <li><div><b>Memory</b><span>8 GB. 16 GB for the AI on this computer</span></div></li>
+        <li><div><b>Disk</b><span>128 GB SSD (a slow eMMC disk works, apps just open slower)</span></div></li>
+        <li><div><b>Graphics</b><span>Intel, AMD or Nvidia from the same years</span></div></li>
+        <li><div><b>Internet</b><span>For the first app from the App Store: about 2 GB, once</span></div></li>
+      </ul></div>
+    </div>
+    <p class="muted mt14">On the minimum, leave the AI off (it’s off unless you choose it in setup) and pick <b>Light</b> under <b>Settings › Appearance › Windows and shadows</b>.</p>
   </section>
   <section aria-labelledby="hw0">
     <h2 id="hw0">Computers</h2>
@@ -92,8 +106,14 @@
       <li><div><b>USB printers</b><span>Those that support driverless printing over USB. Some older ones need a driver from their maker.</span></div><span class="hw-b hw-s">Should work</span></li>
       <li><div><b>Webcams, keyboards, mice, trackpads, USB sticks</b><span>Standard USB devices need no extra driver.</span></div><span class="hw-b hw-s">Should work</span></li>
       <li><div><b>Touchscreens</b><span>Taps should work. There’s no on-screen keyboard.</span></div><span class="hw-b hw-l">Limited</span></li>
+<!--launch:before-->
       <li><div><b>Fingerprint readers and face unlock</b><span>Log in with your password.</span></div><span class="hw-b hw-n">Doesn’t work</span></li>
       <li><div><b>Scanners</b><span>No scanning app is included. Look for one in the App Store.</span></div><span class="hw-b hw-l">Limited</span></li>
+<!--/launch-->
+<!--launch:after-->
+      <li><div><b>Fingerprint readers and face unlock (Touch &amp; Face Unlock)</b><span>Offered automatically during first-boot Setup and in <b>Settings › Fingerprint &amp; Face</b> on supported built-in or USB fingerprint sensors and webcams (with on-device liveness). Using a Mini PC or desktop? Plug in any standard USB webcam or USB fingerprint reader and open <b>Settings › Fingerprint &amp; Face</b>.</span></div><span class="hw-b hw-s">Should work</span></li>
+      <li><div><b>Scanners</b><span>Driverless AirScan / eSCL network and USB scanners work straight in the built-in <b>Print &amp; Scan</b> app.</span></div><span class="hw-b hw-s">Should work</span></li>
+<!--/launch-->
     </ul>
   </section>
   <section aria-labelledby="try">
@@ -120,8 +140,8 @@
       <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="30" height="30">DoodleOS</a>
       <p class="about">A friendly, free operating system built on Debian 13.</p>
     </div>
-    <div><h4>Get it</h4><ul><li><a href="/#download">Download</a></li><li><a href="/docs/install">Install guide</a></li><li><a href="/hardware">Will it work on my computer?</a></li><li><a href="/docs/changelog">What’s new</a></li></ul></div>
-    <div><h4>Learn</h4><ul><li><a href="/docs/">Documentation</a></li><li><a href="/blog/">Blog</a></li><li><a href="%%DEV%%/learn" target="_blank" rel="noopener">Learn to code</a></li><li><a href="%%DEV%%/">Developers</a></li><li><a href="%%SOURCE%%" target="_blank" rel="noopener">Source code on GitHub</a></li><li><a href="/docs/links">All websites</a></li></ul></div>
+    <div><h4>Get it</h4><ul><li><a href="/#download">Download</a></li><li><a href="/docs/install">Install guide</a></li><li><a href="/hardware">Will it work on my computer?</a></li><li><a href="/docs/changelog">What’s new</a></li><li><a href="/help">Help and known issues</a></li></ul></div>
+    <div><h4>Learn</h4><ul><li><a href="/docs/">Documentation</a></li><li><a href="/blog/">Blog</a></li><li><a href="%%DEV%%/learn" target="_blank" rel="noopener">Learn to code</a></li><li><a href="%%DEV%%/">Developers</a></li><li><a href="%%SOURCE%%" target="_blank" rel="noopener">Source code on GitHub</a></li><li><a href="/docs/links">All websites</a></li><li><a href="/press">Press kit</a></li></ul></div>
   </div>
 </footer>
 <script src="/js/hardware.js" defer></script>

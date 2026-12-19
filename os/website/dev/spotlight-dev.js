@@ -1,7 +1,7 @@
 (function(){
   const SITE = document.querySelector('a[href$="/docs/sdk"]')?.href.replace(/\/docs\/sdk$/, '') || 'https://doodleos.kvchub.com';
   const ITEMS = [
-    {g:'On This Page', t:'Quick Start (SDK 1.0.4)', s:'Install doodle-sdk on macOS, Windows, or Linux and run your first app', u:'/#start', b:'Start'},
+    {g:'On This Page', t:'Quick Start (DoodleOS SDK)', s:'Install doodle-sdk on macOS, Windows, or Linux and run your first app', u:'/#start', b:'Start'},
     {g:'On This Page', t:'Interactive doodle.json Playground', s:'Toggle permissions and preview the live DoodleOS Install dialog', u:'/#playground', b:'Live'},
     {g:'On This Page', t:'App Check', s:'How DoodleOS verifies signatures, hashes, and developer keys offline', u:'/#appcheck', b:'Trust'},
     {g:'On This Page', t:'Signing & Doodle Signature', s:'Generate an Ed25519 key, pack a .doodle file, and notarize', u:'/#sign', b:'Sign'},

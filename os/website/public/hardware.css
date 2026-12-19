@@ -52,3 +52,5 @@
 .hwp .hwq-nav{margin-top:20px;display:flex;justify-content:space-between;align-items:center}
 .hwp .hwq-back{display:inline-flex;align-items:center;gap:6px;background:rgba(64,58,27,.06);border:0;color:var(--olive);font:600 14px/1 var(--f-ui);cursor:pointer;padding:9px 14px;border-radius:999px;transition:background .15s}
 .hwp .hwq-back:hover{background:rgba(64,58,27,.12)}
+
+.need2{display:grid;grid-template-columns:1fr 1fr;gap:22px}.need2 h3{margin:0 0 10px}.need2 h3 small{font-weight:500;color:var(--soft);font-size:.8em;margin-left:6px}.need2 .rec{background:var(--cream,#FFF8A8);border-radius:20px;padding:18px 20px;color:#403A1B}.need2 .rec small,.need2 .rec span{color:#5b5430}@media (max-width:760px){.need2{grid-template-columns:1fr}}

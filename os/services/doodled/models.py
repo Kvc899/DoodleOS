@@ -43,6 +43,7 @@ EXTRAS = [
     {"id": "search", "name": "File search", "model": ("bartowski/granite-embedding-107m-multilingual-GGUF", "granite-embedding-107m-multilingual-Q8_0.gguf", 121_020_096)},
     {"id": "voice", "name": "Voice", "model": ("ggerganov/whisper.cpp", "ggml-base-q5_1.bin", 59_707_625)},
     {"id": "voice-better", "name": "Voice, more exact", "model": ("ggerganov/whisper.cpp", "ggml-small-q5_1.bin", 190_085_487)},
+    {"id": "photos", "name": "Photo search", "model": ("Xenova/clip-vit-base-patch32", "onnx/vision_model_quantized.onnx", 89_117_001), "vision": ("Xenova/clip-vit-base-patch32", "onnx/text_model_quantized.onnx", 64_504_507)},
 ]
 on_ready = []       # told the id of every model that has arrived
 _jobs = {}          # id -> {"done":bytes, "total":bytes, "state":"downloading|verifying|error|done", "error":..}
@@ -57,8 +58,11 @@ def ram_gb():
         return 16.0
 
 def recommended():
+    """The best model for this computer's memory, or None when even the smallest is too big."""
     r = ram_gb()
+    if r < 5.5: return None
     if r < 7.5: return "gemma-4-e2b"
+    if (os.cpu_count() or 4) <= 4: return "gemma-4-e2b"    # small processors (Chromebooks, N100 mini PCs): the big ones answer too slowly
     if r < 20: return "gemma-4-e4b"
     if r < 28: return "gemma-4-12b"
     return "gemma-4-26b-a4b"

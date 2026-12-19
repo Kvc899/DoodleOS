@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Doodle Cloud · Zero-Knowledge Relay &amp; Community Store for DoodleOS</title>
+  <meta name="description" content="Doodle Cloud powers end-to-end encrypted Remote Help, the Community App Store, shared themes, and remote Family limits for DoodleOS — without storing passwords, emails, or IP addresses.">
+  <meta name="theme-color" content="#F2F1E6">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/cloud.css">
+  <script type="module" src="/cloud.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="festive-bar" role="region" aria-label="Holiday greeting">
+  <span class="festive-bar-in"><span class="festive-pill">🎄 Happy Holidays</span><span>Winter 2026 Holiday Release · Zero-knowledge, zero-storage tools for DoodleOS 2.0</span></span>
+</div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/favicon.svg" alt="" width="32" height="32">
+      <span>Doodle Cloud</span>
+    </a>
+    <span class="badge-status" aria-live="polite">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusText">Checking edge…</span>
+    </span>
+    <span class="grow"></span>
+    <nav class="nav" aria-label="Sections">
+      <a href="#features">What it does</a>
+      <a href="#browse">Store &amp; Themes</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#selfhost">Self-host</a>
+      <a href="https://doodleos.kvchub.com/">DoodleOS</a>
+      <a class="pill-help" href="/help/">Help somebody</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap">
+    <img class="hero-art" src="/favicon.svg" alt="" width="104" height="104">
+    <span class="eyebrow">Part of DoodleOS · Zero-Knowledge by Design</span>
+    <h1>Only for the things that<br>need two computers.</h1>
+    <p class="lead">
+      Everything on DoodleOS works offline on your own computer. Doodle Cloud is the small, optional bridge for
+      helping a family member’s screen, browsing community apps and themes, and changing a child’s screen-time limits from far away — without ever seeing your password, email, or files.
+    </p>
+    <div class="actions">
+      <a class="btn sun" href="/help/">Help somebody →</a>
+      <a class="btn ghost" href="/drop/">Doodle Drop</a>
+      <a class="btn ghost" href="/family/">Family Controls</a>
+      <a class="btn ghost" href="/phone-relay/">Phone Relay</a>
+      <a class="btn ghost" href="/lock/">Remote Lock</a>
+    </div>
+  </section>
+
+  <section id="features" class="block wrap">
+    <div class="sec-head">
+      <div>
+        <h2>Pass-through tools, zero cloud storage</h2>
+        <p class="sec-sub">You never need an account to use DoodleOS. Everything below passes encrypted bytes straight between your screens and keeps none of your files.</p>
+      </div>
+    </div>
+    <div class="grid-4">
+      <article class="card accent-help">
+        <div class="icon-box" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M8 21h8M12 17v4"/></svg>
+        </div>
+        <h3>Remote Help</h3>
+        <p class="soft">Someone opens <b>Settings › Remote Help</b> and reads you six digits and eight letters. Open this site in any browser to see their screen — locked end-to-end.</p>
+        <a class="card-link" href="/help/">Enter a help code →</a>
+      </article>
+
+      <article class="card">
+        <div class="icon-box" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        </div>
+        <h3>Doodle Drop</h3>
+        <p class="soft">Stream a file or note straight from one device to another in real time. Encrypted chunk-by-chunk in RAM with zero bytes ever saved on the server.</p>
+        <a class="card-link" href="/drop/">Open Doodle Drop →</a>
+      </article>
+
+      <article class="card">
+        <div class="icon-box" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 18h.01"/></svg>
+        </div>
+        <h3>Away-From-Home Phone</h3>
+        <p class="soft">Reach your home DoodleOS computer over 5G to beam clipboard links, stream a desktop file, or ask your home PC’s local Gemma AI a question.</p>
+        <a class="card-link" href="/phone-relay/">Connect Phone Relay →</a>
+      </article>
+
+      <article class="card">
+        <div class="icon-box" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h3>Family &amp; Remote Lock</h3>
+        <p class="soft">Approve extra screen time from your phone browser, or send a burn-on-delivery lock signal and return message to a misplaced laptop.</p>
+        <a class="card-link" href="/family/">Family Controls →</a>
+        <a class="card-link" href="/lock/" style="padding-top:0">Remote Lock →</a>
+      </article>
+    </div>
+  </section>
+
+  <section id="browse" class="block wrap">
+    <div class="sec-head">
+      <div>
+        <h2>Community Store &amp; Themes</h2>
+        <p class="sec-sub">Live catalog served straight from Doodle Cloud’s public directory.</p>
+      </div>
+    </div>
+
+    <div class="explorer">
+      <div class="toolbar">
+        <div class="tabs" role="tablist" aria-label="Catalog">
+          <button id="tabApps" class="tab active" type="button" role="tab" aria-selected="true">Apps</button>
+          <button id="tabThemes" class="tab" type="button" role="tab" aria-selected="false">Themes</button>
+        </div>
+        <div class="filters">
+          <input id="searchApps" class="search-in" type="search" placeholder="Search apps…" aria-label="Search apps" autocomplete="off">
+          <select id="sortSelect" class="sort-sel" aria-label="Sort order">
+            <option value="popular">Most downloaded</option>
+            <option value="top">Highest rated</option>
+            <option value="new">Newest</option>
+          </select>
+        </div>
+      </div>
+      <div id="explorerBody" aria-live="polite">
+        <div class="empty-box"><p>Loading directory…</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy" class="block wrap">
+    <div class="sec-head">
+      <div>
+        <h2>What Doodle Cloud <em>can’t</em> do</h2>
+        <p class="sec-sub">A server cannot leak or sell what it never receives. Every guarantee below is enforced in open-source code.</p>
+      </div>
+    </div>
+
+    <ul class="check-list">
+      <li>
+        <span class="check-tag">Zero Passwords</span>
+        <h3>Never sees your password</h3>
+        <p class="soft">Your computer turns your password into two separate keys locally: one signs in (stored only as a salted hash), and the other encrypts family messages and never leaves your machine.</p>
+      </li>
+      <li>
+        <span class="check-tag">Zero Identity</span>
+        <h3>No email, name, or IP log</h3>
+        <p class="soft">An account is just a username and an offline recovery code. Flood limits use a daily rotating hash of the network prefix that cannot be reversed and expires every 24 hours.</p>
+      </li>
+      <li>
+        <span class="check-tag">Blind Relay</span>
+        <h3>Cannot watch Remote Help</h3>
+        <p class="soft">The eight letters of a Remote Help code never touch this server. Both screens prove identity with <code>HMAC-SHA256</code> and lock every frame and keystroke with <code>ECDH + AES-GCM</code>.</p>
+      </li>
+      <li>
+        <span class="check-tag">Automatic Cleanup</span>
+        <h3>Nothing lingers</h3>
+        <p class="soft">Remote Help rooms close automatically after at most four hours and store zero frames. Queued family letters clear after 14 days, and optional crash reports expire after 90 days.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section id="selfhost" class="block wrap">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Run your own Doodle Cloud</h2>
+        <p class="soft">
+          Doodle Cloud isn’t a locked garden. The entire server is a single compact Cloudflare Worker (using free-tier D1, KV, and one Durable Object room class) inside the public DoodleOS repository.
+        </p>
+        <p class="soft">
+          You can run your own private instance on your home network in ten seconds, or host one for your school or team — and point any DoodleOS computer to it with one command.
+        </p>
+        <a class="card-link" href="https://github.com/KvcHub/DoodleOS">Read the source on GitHub →</a>
+      </div>
+
+      <div class="term-card">
+        <h3>Self-host on your own network</h3>
+        <p>From the DoodleOS source folder on any computer:</p>
+        <pre class="cmd-block"># Start your own local or LAN cloud server
+./os/services/cloud/run-local.sh --lan
+
+# Point any DoodleOS computer to it (or "off" to disconnect)
+doodlectl cloud http://192.168.1.10:8790</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div class="foot-row">
+    <span><b>Doodle Cloud</b> · Part of <a href="https://doodleos.kvchub.com/">DoodleOS</a>. No ads, no tracking, no lock-in.</span>
+    <nav class="foot-links" aria-label="DoodleOS family">
+      <a href="/help/">Remote Help</a>
+      <a href="https://doodleos.kvchub.com/">DoodleOS</a>
+      <a href="https://doodleos-dev.kvchub.com/">Developers</a>
+      <a href="https://doodleos-switch.kvchub.com/">SwitchToDoodleOS</a>
+      <a href="https://github.com/KvcHub/DoodleOS">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwitchToDoodleOS: bring your things to DoodleOS</title>
+<meta name="description" content="SwitchToDoodleOS copies your files, pictures, music, fonts and bookmarks from a Windows PC, a Mac or a Linux computer to your new DoodleOS computer. Free.">
+<meta name="theme-color" content="#F2F1E6">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="%%SWITCH%%/">
+<meta property="og:title" content="SwitchToDoodleOS">
+<meta property="og:description" content="Bring your files, pictures, music and bookmarks from Windows, a Mac or Linux to DoodleOS.">
+<meta property="og:image" content="%%SWITCH%%/icon.png">
+<link rel="preload" href="fonts/Outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="switch.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="festive-bar" role="region" aria-label="Holiday greeting"><span class="festive-bar-in"><span class="festive-pill">🎄 Happy Holidays</span><span>SwitchToDoodleOS · Move your files, photos &amp; bookmarks cleanly to DoodleOS 2.0</span></span></div>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="%%SITE%%/"><img src="logo.svg" alt="" width="30" height="30">DoodleOS</a>
+    <span class="grow"></span>
+    <nav aria-label="Pages"><a href="#how">How it works</a> &nbsp; <a href="#open">Opening it</a> &nbsp; <a href="%%SITE%%/">DoodleOS</a></nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero wrap">
+  <img class="icon" src="icon.png" alt="" width="112" height="112">
+  <span class="eyebrow">Free · Windows, Mac and Linux</span>
+  <h1>SwitchToDoodleOS</h1>
+  <p class="lead">Bring your files, pictures, music, fonts and bookmarks from your old computer to DoodleOS, over Wi-Fi, a cable or a USB drive.</p>
+  <div class="get" id="get">
+    <a class="btn sun" data-os="win" href="dl/SwitchToDoodleOS.exe" download>Download for Windows <small>%%SIZE_EXE%%</small></a>
+    <a class="btn sun" data-os="mac" href="dl/SwitchToDoodleOS-mac.zip" download>Download for Mac <small>%%SIZE_MAC%%</small></a>
+    <a class="btn sun" data-os="linux" href="dl/SwitchToDoodleOS-linux.tar.gz" download>Download for Linux <small>%%SIZE_LINUX%%</small></a>
+  </div>
+  <p class="fine">Windows 10 and 11 · macOS 12 and newer, Intel and Apple silicon · Linux on Intel, AMD and ARM64</p>
+</section>
+
+<section id="how" class="wrap">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><h3>On DoodleOS</h3><p class="soft">Open <b>Bring Your Things</b>. It shows this computer's name and address and waits.</p></li>
+    <li><h3>On the old computer</h3><p class="soft">Open SwitchToDoodleOS. It finds your DoodleOS computer on the same Wi-Fi or network cable.</p></li>
+    <li><h3>Choose and copy</h3><p class="soft">Pick what comes along and click Copy. If the connection breaks, it goes on where it stopped.</p></li>
+  </ol>
+  <div class="two mt">
+    <div class="card"><h3>Installing DoodleOS on the same computer?</h3><p class="soft">Copy onto a USB drive first. After installing, open Bring Your Things and plug the drive in.</p></div>
+    <div class="card"><h3>Your apps, too</h3><p class="soft">DoodleOS sees which apps you used and offers to install them.</p></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="two">
+    <div class="card"><h3>It only reads</h3><p class="soft">SwitchToDoodleOS changes nothing on the old computer. What it copies goes straight to your DoodleOS computer and nowhere else: no account, no cloud.</p></div>
+    <div class="card"><h3>Read its code</h3><p class="soft">Its source is part of DoodleOS's: <a href="%%REPO%%/tree/main/os/switch">os/switch on GitHub</a>.</p></div>
+  </div>
+</section>
+
+<section id="open" class="wrap">
+  <h2>Opening it the first time</h2>
+  <p class="soft">SwitchToDoodleOS isn't signed with a paid certificate from Microsoft or Apple, so they ask once whether you trust it.</p>
+  <div class="two">
+    <div class="card"><h3>Windows</h3><p class="soft">If “Windows protected your PC” appears, click <b>More info</b>, then <b>Run anyway</b>.</p></div>
+    <div class="card"><h3>Mac</h3><p class="soft">Open the zip and move the app to Applications. Open it; when the Mac says it can't check it, open <b>System Settings › Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</p></div>
+    <div class="card"><h3>Linux</h3><p class="soft">Unpack it and run <code>SwitchToDoodleOS</code> (or <code>SwitchToDoodleOS-arm64</code> on ARM computers). It opens in your browser.</p></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Check a download</h2>
+  <p class="soft">Compare its SHA-256 with this list: <code>Get-FileHash</code> on Windows, <code>shasum -a 256</code> on a Mac, <code>sha256sum</code> on Linux.</p>
+  <div class="scroll"><table class="files">
+    <thead><tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">SHA-256</th></tr></thead>
+    <tbody>
+      <tr><td>SwitchToDoodleOS.exe</td><td>%%SIZE_EXE%%</td><td><code>%%SHA_EXE%%</code></td></tr>
+      <tr><td>SwitchToDoodleOS-mac.zip</td><td>%%SIZE_MAC%%</td><td><code>%%SHA_MAC%%</code></td></tr>
+      <tr><td>SwitchToDoodleOS-linux.tar.gz</td><td>%%SIZE_LINUX%%</td><td><code>%%SHA_LINUX%%</code></td></tr>
+    </tbody>
+  </table></div>
+  <p class="soft mt">Already on DoodleOS? Your DoodleOS computer can hand the app out itself: Bring Your Things shows how.</p>
+</section>
+</main>
+
+<footer class="wrap">
+  <p>SwitchToDoodleOS is part of <a href="%%SITE%%/">DoodleOS</a>, a free, friendly operating system. <a href="%%REPO%%/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!-- One App Store picture for the 13-inch iPad: frame-ipad.html?shot=home&t=Title&s=Subtitle (1032×1376 at 2× = 2064×2752) -->
+<html lang="en"><head><meta charset="utf-8">
+<style>
+html,body{margin:0;width:1032px;height:1376px;overflow:hidden}
+body{background:#F5E636;font-family:system-ui,-apple-system,sans-serif;color:#403A1B;position:relative}
+body::before{content:"";position:absolute;inset:auto -200px -420px -200px;height:900px;background:#FFF8A8;border-radius:50%}
+h1{position:relative;margin:70px 80px 0;font-size:58px;line-height:1.05;letter-spacing:-1px;font-weight:800;text-align:center}
+p{position:relative;margin:16px 120px 0;font-size:25px;line-height:1.35;text-align:center;font-weight:500;opacity:.85}
+.pad{position:absolute;left:50%;top:300px;width:820px;height:1180px;margin-left:-410px;border-radius:44px;
+  box-shadow:0 0 0 18px #403A1B,0 0 0 20px #2a2611,0 50px 100px #403A1B55;overflow:hidden;background:#F2F1E6}
+iframe{border:0;width:820px;height:1180px;display:block}
+</style></head><body>
+<script>const q = new URLSearchParams(location.search);
+document.write(`<h1>${q.get('t')}</h1><p>${q.get('s')}</p><div class="pad"><iframe src="demo.html?device=ipad&shot=${q.get('shot')}"></iframe></div>`);</script>
+</body></html>

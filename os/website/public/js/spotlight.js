@@ -1,6 +1,6 @@
 (function(){
   const STATIC_ITEMS = [
-    {g:'Quick Actions', t:'Download DoodleOS 1.04', s:'Intel/AMD (x86_64) & ARM64 ISOs, checksums, and no-USB installers', u:'/#download', b:'Download'},
+    {g:'Quick Actions', t:'Download DoodleOS', s:'Intel/AMD (x86_64) & ARM64 ISOs, checksums, and no-USB installers', u:'/#download', b:'Download'},
     {g:'Quick Actions', t:'Will it work on my computer?', s:'Take the 20-second hardware compatibility check (PC, Mac, MrChromebox)', u:'/hardware', b:'Quiz'},
     {g:'Quick Actions', t:'Install without a USB stick', s:'Step-by-step Windows & Linux no-USB installation guide', u:'/docs/install', b:'Guide'},
     {g:'Quick Actions', t:'DoodleOS Blog', s:'15 long-form articles for everyday users and developers', u:'/blog/', b:'Blog'},
@@ -69,7 +69,13 @@
     docsLoaded = true;
     fetch('/docs/search.json').then(r => r.ok ? r.json() : []).then(arr => {
       if (!Array.isArray(arr)) return;
-      const mapped = arr.map(d => ({
+      const mapped = arr.map(d => Array.isArray(d) ? ({
+        g: 'Documentation',
+        t: d[2] ? `${d[1]} — ${d[2]}` : (d[1] || ''),
+        s: String(d[3] || '').slice(0, 110),
+        u: d[0] || '/docs/',
+        b: 'Docs'
+      }) : ({
         g: 'Documentation',
         t: d.title || d.t || '',
         s: (d.about || d.s || d.body || '').slice(0, 110),

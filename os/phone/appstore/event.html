@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- In-app event pictures (no text: the App Store puts the event's name on them). event.html?w=960&h=540: 960×540 at 2× = 1920×1080;
+     event.html?w=540&h=960: 540×960 at 2× = 1080×1920. Phones in the middle third, where nothing is covered. -->
+<html lang="en"><head><meta charset="utf-8">
+<style>
+html,body{margin:0;width:100vw;height:100vh;overflow:hidden;background:#F5E636;position:relative}
+.g{position:absolute;border-radius:50%;background:#FFF8A8}
+.ph{position:absolute;width:440px;height:956px;transform-origin:top left;border-radius:62px;
+  box-shadow:0 0 0 11px #403A1B,0 0 0 13px #2a2611,0 40px 80px #403A1B55;overflow:hidden;background:#F2F1E6}
+iframe{border:0;width:440px;height:956px;display:block}
+</style></head><body>
+<script>
+const q = new URLSearchParams(location.search), W = +q.get("w") || innerWidth, H = +q.get("h") || innerHeight, tall = H > W;
+const g = document.createElement('div'); g.className = 'g';
+g.style.cssText = `width:${W*1.6}px;height:${W*1.6}px;left:${-W*.3}px;top:${H*(tall?.45:.4)}px`; document.body.append(g);
+const sc = tall ? .42 : .44, pw = 440 * sc, cx = W / 2, y0 = tall ? H * .3 : H * .1;
+[['pad', -1.05, 6, .06], ['home', 0, 0, 0], ['ai', 1.05, -6, .06]].forEach(([shot, dx, rot, dy], i) => {
+  const d = document.createElement('div'); d.className = 'ph';
+  d.style.cssText = `left:${cx - pw / 2 + dx * pw * .78}px;top:${y0 + dy * H}px;transform:scale(${sc}) rotate(${-rot}deg);z-index:${i === 1 ? 2 : 1}`;
+  d.innerHTML = `<iframe src="demo.html?shot=${shot}"></iframe>`; document.body.append(d);
+});
+</script></body></html>
